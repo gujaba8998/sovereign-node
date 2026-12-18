@@ -139,7 +139,7 @@ const G = {
         if (this.queue.length && this.spawnT <= 0) {
           const gate = pick(World.gates.slice(0, 4).concat(World.gates)), grp = rndi(2, 4 + Math.floor(this.wave / 2)) + (this.surgeT > 0 ? 3 : 0);
           for (let gi = 0; gi < grp && this.queue.length; gi++) {
-            const s = this.queue.shift(); const g = s.t === 'enforcer' && gate === World.gates[4] ? World.gates[0] : gate;
+            const s = this.queue.shift(); if (!s) continue; const g = s.t === 'enforcer' && gate === World.gates[4] ? World.gates[0] : gate;
             spawnEnemy(s.t, g, s.elite);
           }
           this.spawnT = this.spawnGap * rnd(0.6, 1.4) * (this.surgeT > 0 ? 0.35 : 1);
@@ -813,7 +813,7 @@ function drawGameOver(ctx, t) {
 // ============================================================================
 let SCALE = 1, OFFX = 0, OFFY = 0;
 function resize() {
-  const dpr = window.devicePixelRatio || 1, w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
+  const dpr = EDPR(), w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
   DISP.width = w; DISP.height = h; DISP.style.width = innerWidth + 'px'; DISP.style.height = innerHeight + 'px';
   const fit = Math.min(w / VW, h / VH); SCALE = Math.max(1, Math.floor(fit)); if (fit / SCALE > 1.2 || IS_TOUCH) SCALE = fit;
   Touch.portrait = Touch.on && innerHeight > innerWidth * 1.05;
@@ -826,7 +826,7 @@ function present() {
   DX.drawImage(SCR, 0, 0, VW, VH, OFFX, OFFY, Math.round(VW * SCALE), Math.round(VH * SCALE));
 }
 function setupInput() {
-  const mv = e => { const dpr = window.devicePixelRatio || 1; Input.vx = clamp((e.clientX * dpr - OFFX) / SCALE, 0, VW - 1); Input.vy = clamp((e.clientY * dpr - OFFY) / SCALE, 0, VH - 1); };
+  const mv = e => { const dpr = EDPR(); Input.vx = clamp((e.clientX * dpr - OFFX) / SCALE, 0, VW - 1); Input.vy = clamp((e.clientY * dpr - OFFY) / SCALE, 0, VH - 1); };
   addEventListener('mousemove', mv);
   addEventListener('mousedown', e => { mv(e); Input.mb[e.button] = true; if (e.button === 0) Input.clicked = true; Audio.init(); });
   addEventListener('mouseup', e => { Input.mb[e.button] = false; });
@@ -835,7 +835,8 @@ function setupInput() {
   addEventListener('keydown', e => { if (!Input.k[e.code]) Input.pressed[e.code] = true; Input.k[e.code] = true; if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); Audio.init(); });
   addEventListener('keyup', e => { Input.k[e.code] = false; });
   addEventListener('blur', () => { Input.k = {}; Input.mb = [false, false, false]; });
-  addEventListener('resize', resize); document.addEventListener('fullscreenchange', () => setTimeout(resize, 50)); addEventListener('orientationchange', () => setTimeout(resize, 200));
+  addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', () => { try { if (Audio.ctx) { if (document.hidden) Audio.ctx.suspend(); else Audio.ctx.resume(); } } catch (e) { } }); document.addEventListener('fullscreenchange', () => setTimeout(resize, 50)); addEventListener('orientationchange', () => setTimeout(resize, 200));
 }
 
 const STEP = 1 / 60; let acc = 0, lastT = 0; const PERF = { frames: 0, t0: 0, fps: 0, worst: 0 };

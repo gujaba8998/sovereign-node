@@ -5,6 +5,8 @@
 const TS = 16, MAP = 52, WORLD = MAP * TS, VH = 270;
 // the original 576px district is centred horizontally in the bigger map: OX shifts its local coordinates
 const OX = 128;
+// effective device pixel ratio: phones cap the display buffer at ~1600px wide to save GPU memory
+const EDPR = () => Math.min(window.devicePixelRatio || 1, IS_TOUCH ? Math.max(1, 1600 / Math.max(innerWidth, innerHeight)) : 4);
 const md = (a, m) => ((a % m) + m) % m;
 // phones: coarse pointer. Widen the virtual screen to the phone's aspect (up to the whole map width) so there are no black side bars.
 const IS_TOUCH = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
@@ -65,7 +67,9 @@ const fbm = (x, y, s = 0) => vnoise(x, y, s) * 0.6 + vnoise(x * 2.1, y * 2.1, s 
 
 function mkCanvas(w, h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+  // CPU-backed on purpose: thousands of small sprite/buffer canvases must never each become a GPU texture
+  // (that exhausted GPU memory on phones and crashed the tab). Only the display canvas is GPU-backed.
+  const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false;
   return [c, x];
 }
 

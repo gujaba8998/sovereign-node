@@ -13,7 +13,7 @@ const WEAPON_ORDER = ['pistol', 'smg', 'shotgun', 'rail'];
 // FX helpers
 // ---------------------------------------------------------------------------
 const FX = {
-  part(o) { if (G.parts.length < 900) G.parts.push(Object.assign({ z: 0, vz: 0, g: 0, drag: 0.9, life: 0.5, max: 0.5, col: C.WHITE, em: false, size: 1 }, o)); },
+  part(o) { if (G.parts.length < (IS_TOUCH ? 450 : 900)) G.parts.push(Object.assign({ z: 0, vz: 0, g: 0, drag: 0.9, life: 0.5, max: 0.5, col: C.WHITE, em: false, size: 1 }, o)); },
   sparks(x, y, z, n, cols, spd = 90, dir = null, spread = Math.PI) {
     for (let i = 0; i < n; i++) {
       const a = dir === null ? rnd(0, Math.PI * 2) : dir + rnd(-spread, spread), s = rnd(0.3, 1) * spd;

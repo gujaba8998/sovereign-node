@@ -119,7 +119,7 @@ function drawFsButton(ctx, t) {
   for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const cx = x + sx * 4 - (sx > 0 ? 1 : 0), cy = y + sy * 4 - (sy > 0 ? 1 : 0); ctx.fillRect(Math.min(cx, cx - sx * 2), cy, 3, 1); ctx.fillRect(cx, Math.min(cy, cy - sy * 2), 1, 3); }
   if (G.state !== 'play' && Math.floor(t * 1.5) % 2 === 0) text(ctx, 'FULLSCREEN', x - 14, y - 2, C.OR3, 'r');
 }
-function touchToVirtual(tc) { const dpr = window.devicePixelRatio || 1; return [(tc.clientX * dpr - OFFX) / SCALE, (tc.clientY * dpr - OFFY) / SCALE]; }
+function touchToVirtual(tc) { const dpr = EDPR(); return [(tc.clientX * dpr - OFFX) / SCALE, (tc.clientY * dpr - OFFY) / SCALE]; }
 function setupTouch() {
   const opts = { passive: false };
   const modal = () => G.state !== 'play' || G.terminal || G.cards;
