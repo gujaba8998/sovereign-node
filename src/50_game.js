@@ -659,6 +659,7 @@ function drawRain(ctx, camX, camY, t) {
 // HUD / UI panels
 // ============================================================================
 function panel(ctx, x, y, w, h, edge = C.CY1, bg = C.MID, a = 0.88) {
+  if (ctx === SX && a >= 0.85 && TXQ.length) txOcclude(x, y, w, h);
   ctx.globalAlpha = a; ctx.fillStyle = PAL[bg]; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1;
   ctx.fillStyle = PAL[C.K]; ctx.fillRect(x - 1, y - 1, w + 2, 1); ctx.fillRect(x - 1, y + h, w + 2, 1); ctx.fillRect(x - 1, y, 1, h); ctx.fillRect(x + w, y, 1, h);
   ctx.fillStyle = PAL[edge]; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x, y, 1, h); ctx.fillRect(x + w - 1, y, 1, h);
@@ -758,7 +759,7 @@ function drawHUD(ctx, t, camX, camY) {
 }
 function drawTerminal(ctx, t) {
   const L = termLayout(), p = G.player;
-  ctx.globalAlpha = 0.55; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.55; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.55); ctx.globalAlpha = 1;
   panel(ctx, L.x, L.y, L.w, L.h, C.CY, C.K, 0.95);
   // scanlines
   ctx.fillStyle = 'rgba(31,209,224,0.05)'; for (let y = L.y + 2; y < L.y + L.h; y += 2) ctx.fillRect(L.x + 1, y, L.w - 2, 1);
@@ -788,7 +789,7 @@ function drawTerminal(ctx, t) {
   text(ctx, 'AUTO ' + Math.ceil(Math.max(0, G.interT)) + 'S', L.x + L.w / 2 - 20, L.deploy.y + 4, C.SL5, 'c');
 }
 function drawTitle(ctx, t) {
-  ctx.globalAlpha = 0.45; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.45; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.45); ctx.globalAlpha = 1;
   const lx = Math.round((VW - LOGO.width) / 2), ly = 50 + Math.round(Math.sin(t * 1.5));
   if (Math.random() < 0.04) { ctx.globalAlpha = 0.6; ctx.drawImage(LOGO, lx + rndi(-3, 3), ly); ctx.globalAlpha = 1; }
   ctx.drawImage(LOGO, lx, ly);
@@ -796,6 +797,7 @@ function drawTitle(ctx, t) {
   ctx.fillStyle = PAL[C.BTC]; ctx.fillRect(VW / 2 - 90, ly + 52, 180, 1);
   const lines = Touch.on ? [] : [['WASD', 'MOVE'], ['MOUSE', 'AIM'], ['LMB', 'FIRE'], ['RMB / SPACE', 'EMP BATON SHOVE'], ['R', 'RELOAD'], ['1-4 / WHEEL', 'WEAPONS'], ['Q', 'EMP GRENADE'], ['E / TAB', 'TERMINAL (BETWEEN WAVES)'], ['M', 'MUSIC ON/OFF']];
   lines.forEach(([k, v], i) => { text(ctx, k, VW / 2 - 6, ly + 62 + i * 10, C.OR2, 'r'); text(ctx, v, VW / 2 + 6, ly + 62 + i * 10, C.PALE); });
+  if (G.state === 'title') button(ctx, TITLE_BTN.lang, LANG === 'th' ? 'ภาษา: ไทย' : 'LANG: EN', false, C.CY1);
   if (G.state === 'title') { button(ctx, TITLE_BTN.start, 'BOOT NODE', Math.floor(t * 2) % 2 === 0); button(ctx, TITLE_BTN.vault, 'COLD VAULT', false, C.CY1); }
   text(ctx, 'VAULT ' + fmtNum(Meta.d.vault) + ' SATS   BEST WAVE ' + Meta.d.best, VW / 2, 226, C.OR2, 'c');
   if (Touch.on) text(ctx, 'TOUCH: LEFT STICK MOVES, AIM + FIRE ARE AUTOMATIC', VW / 2, 236, C.CY2, 'c');
@@ -803,7 +805,7 @@ function drawTitle(ctx, t) {
 }
 function drawGameOver(ctx, t) {
   const k = Math.min(1, G.overT * 1.5);
-  ctx.globalAlpha = 0.7 * k; ctx.fillStyle = PAL[C.RD0]; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = k;
+  ctx.globalAlpha = 0.7 * k; ctx.fillStyle = PAL[C.RD0]; ctx.fillRect(0, 0, VW, VH); txDim(0.7 * k); ctx.globalAlpha = k;
   text(ctx, 'CHAIN HALTED', VW / 2, 66, C.RD2, 'c', 3);
   text(ctx, 'EVERY NODE IN ' + World.stage.name + ' HAS FALLEN', VW / 2, 96, C.PALE, 'c');
   const s = G.stats, rows = [['WAVES SURVIVED', Math.max(0, G.phase === 'inter' ? G.wave : G.wave - 1)], ['BLOCK HEIGHT', fmtNum(G.height)], ['BLOCKS MINED', s.blocks], ['HALVINGS', G.epoch], ['HOSTILES PURGED', s.kills], ['SATS EARNED', fmtNum(s.earned)]];
@@ -829,6 +831,7 @@ function present() {
   if (Touch.portrait) { drawRotate(DX, DISP.width, DISP.height); return; }
   DX.imageSmoothingEnabled = false; DX.fillStyle = '#030306'; DX.fillRect(0, 0, DISP.width, DISP.height);
   DX.drawImage(SCR, 0, 0, VW, VH, OFFX, OFFY, Math.round(VW * SCALE), Math.round(VH * SCALE));
+  flushTX(DX, OFFX, OFFY, SCALE);
 }
 function setupInput() {
   const mv = e => { const dpr = EDPR(); Input.vx = clamp((e.clientX * dpr - OFFX) / SCALE, 0, VW - 1); Input.vy = clamp((e.clientY * dpr - OFFY) / SCALE, 0, VH - 1); };
@@ -860,7 +863,7 @@ function frame(now) {
     Input.pressed = {}; Input.clicked = false; Input.wheel = 0;
     acc -= STEP;
   }
-  render(); present();
+  TXQ.length = 0; render(); present();
 }
 
 function boot() {

@@ -164,7 +164,7 @@ function skillLights(L) {
 }
 // ---- level-up modal
 function drawLevelUp(ctx, t) {
-  ctx.globalAlpha = 0.6; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.6; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.6); ctx.globalAlpha = 1;
   const k = Math.min(1, G.cardT * 4);
   text(ctx, 'LEVEL UP!', VW / 2, 40 - Math.round((1 - k) * 10), Math.floor(t * 6) % 2 ? C.OR3 : C.BTC, 'c', 3);
   text(ctx, 'OPERATOR LV ' + G.player.lvl + (G.pendingLv > 1 ? '   +' + (G.pendingLv - 1) + ' MORE' : ''), VW / 2, 68, C.PALE, 'c');

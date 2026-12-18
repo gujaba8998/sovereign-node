@@ -150,11 +150,13 @@ function fontSheet(col) {
   });
   fontCache[col] = c; return c;
 }
-const textW = (s, sc = 1) => s.length * 6 * sc - sc;
+const textW = (s, sc = 1) => { { const t = tr(String(s).toUpperCase().replace(/[—–]/g, '-')); if (TH_RE.test(t)) return thW(t, sc); } return String(s).length * 6 * sc - sc; };
 // draw pixel text. opts: align 'l'|'c'|'r', sc (integer scale), sh (shadow colour index or -1)
 function text(ctx, s, x, y, col = C.WHITE, align = 'l', sc = 1, sh = C.K) {
-  s = String(s).toUpperCase().replace(/₿/g, '~').replace(/[—–]/g, '-');
-  const w = textW(s, sc);
+  s = String(s).toUpperCase().replace(/[—–]/g, '-');
+  { const t = tr(s); if (TH_RE.test(t)) return textTH(ctx, t, x, y, col, align, sc, sh); }
+  s = s.replace(/₿/g, '~');
+  const w = s.length * 6 * sc - sc;
   let ox = Math.round(align === 'c' ? x - w / 2 : align === 'r' ? x - w : x); y = Math.round(y);
   const draw = (sheet, dx, dy) => {
     for (let i = 0; i < s.length; i++) {

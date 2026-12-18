@@ -31,7 +31,7 @@ const Meta = {
 Meta.load();
 
 // ---- title / vault UI
-const TITLE_BTN = { start: { x: VW / 2 - 104, y: 200, w: 100, h: 18 }, vault: { x: VW / 2 + 4, y: 200, w: 100, h: 18 } };
+const TITLE_BTN = { start: { x: VW / 2 - 104, y: 200, w: 100, h: 18 }, vault: { x: VW / 2 + 4, y: 200, w: 100, h: 18 }, lang: { x: VW - 70, y: 6, w: 64, h: 16 } };
 function vaultLayout() { const w = 330, rh = 13, h = 44 + META_UPG.length * rh + 30, x = Math.round((VW - w) / 2), y = Math.round((VH - h) / 2); return { x, y, w, h, rh, y0: y + 34, back: { x: x + w / 2 - 40, y: y + h - 22, w: 80, h: 16 } }; }
 function updateTitle() {
   const I = Input;
@@ -49,6 +49,7 @@ function updateTitle() {
     return;
   }
   if (G.state === 'stages') { updateStages(); return; }
+  if ((I.clicked && inRect(I.vx, I.vy, TITLE_BTN.lang)) || I.pressed.KeyL) { setLang(LANG === 'th' ? 'en' : 'th'); Audio.init(); Audio.ui(); return; }
   if (I.clicked) {
     if (inRect(I.vx, I.vy, TITLE_BTN.start)) { G.state = 'stages'; Audio.init(); Audio.ui(); }
     else if (inRect(I.vx, I.vy, TITLE_BTN.vault)) { G.state = 'vault'; Audio.ui(); }
@@ -62,7 +63,7 @@ function button(ctx, r, label, hot, col = C.BTC) {
   text(ctx, label, r.x + r.w / 2, r.y + Math.round(r.h / 2) - 3, C.WHITE, 'c');
 }
 function drawVault(ctx, t) {
-  ctx.globalAlpha = 0.6; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.6; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.6); ctx.globalAlpha = 1;
   const L = vaultLayout();
   panel(ctx, L.x, L.y, L.w, L.h, C.BTC, C.K, 0.95);
   text(ctx, 'COLD VAULT - PERMANENT UPGRADES', L.x + 8, L.y + 7, C.OR2);

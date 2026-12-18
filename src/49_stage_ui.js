@@ -28,7 +28,7 @@ function stageSky(i, w, h) {
   return (SKY_CACHE[i] = p.toCanvas());
 }
 function drawStages(ctx, t) {
-  ctx.globalAlpha = 0.7; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.7; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.7); ctx.globalAlpha = 1;
   text(ctx, 'CHOOSE YOUR JURISDICTION', VW / 2, 8, C.OR2, 'c');
   button(ctx, STAGE_UI.back, 'BACK', false, C.CY1);
   const sel = G.stageSel === undefined ? 0 : G.stageSel, sb = Meta.d.sbest || {};
@@ -51,8 +51,9 @@ function drawStages(ctx, t) {
     ctx.fillStyle = PAL[on ? C.OR2 : C.SL3]; ctx.fillRect(wx, wy + wh, ww, 1);
     // flag + names
     ctx.drawImage(ATLAS.stage.flag[st.flag], r.x + 4, r.y + 104);
-    text(ctx, st.name.length > 8 ? st.name.split(' ')[0] : st.name, r.x + 33, r.y + 105, on ? C.WHITE : C.PALE);
-    if (st.name.length > 8) text(ctx, st.name.split(' ').slice(1).join(' '), r.x + 33, r.y + 114, on ? C.WHITE : C.PALE);
+    const split = st.name.length > 8 && !TH_RE.test(tr(st.name));
+    text(ctx, split ? st.name.split(' ')[0] : st.name, r.x + 33, r.y + 105, on ? C.WHITE : C.PALE);
+    if (split) text(ctx, st.name.split(' ').slice(1).join(' '), r.x + 33, r.y + 114, on ? C.WHITE : C.PALE);
     text(ctx, st.city, r.x + 6, r.y + 126, C.SL6);
     text(ctx, 'RISK ' + '*'.repeat(i + 1), r.x + 6, r.y + 138, [C.GR, C.OR2, C.BTC, C.RD2][i]);
     text(ctx, 'BEST W' + (sb[st.id] || 0), r.x + 6, r.y + 150, C.CY2);

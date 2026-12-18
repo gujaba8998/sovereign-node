@@ -63,3 +63,8 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - FINAL SURGE: from wave 3, when ~80% of a wave has spawned, a big extra swarm pours through every gate.
 - New weapons (keys 5-7): Block Bomber grenade launcher, Fee Burner flamethrower (sets enemies burning), Hash Cannon spin-up minigun (slows you while firing).
 - **Ajarn Tum** (appears with his permission, nickname only): a friendly Thai Bitcoin educator NPC who drops in on wave 2 and every even wave from 4, fires laser eyes at enemies, shares Bitcoin wisdom and leaves a gift: Laser Eyes, HODL Shield, Orange Pill or Cold Wallet.
+
+## v12 — Thai language
+- Title screen toggle `ภาษา: ไทย / LANG: EN` (or press L). Saved in localStorage; defaults to Thai when the browser language is Thai.
+- Thai text can't fit a 5x7 bitmap font, so `src/01_i18n.js` queues Thai strings and draws them at native display resolution over the scaled pixel frame. Strings live in `src/02_th.js` (exact table + regex patterns). Weapon/skill/boss names stay English.
+- Font: Chakra Petch SemiBold (Cadson Demak), SIL Open Font License 1.1, embedded as base64 woff2.
