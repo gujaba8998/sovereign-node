@@ -1,0 +1,338 @@
+// ============================================================================
+// WorldMap — 36x36 tile district, baked floor, facades, props, roofs, flow field
+// ============================================================================
+const World = {
+  floor: null, decal: null, decalX: null, emis: null, props: [], boxes: [], roofs: [], puddles: [], lamps: [], signs: [],
+  flow: null, gates: [], node: null, terminal: null,
+  PCLAMP: { x0: 12, x1: WORLD - 12, y0: 78, y1: WORLD - 12 },
+
+  build() {
+    const rng = mulberry32(1337);
+    this.puddles = [
+      { x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 },
+      { x: 90, y: 120, rx: 18, ry: 5 }, { x: 200, y: 420, rx: 26, ry: 9 }, { x: 380, y: 400, rx: 18, ry: 7 },
+      { x: 500, y: 330, rx: 20, ry: 7 }, { x: 288, y: 470, rx: 30, ry: 8 }, { x: 70, y: 380, rx: 15, ry: 6 }, { x: 520, y: 500, rx: 22, ry: 8 },
+    ];
+    this.bakeFloor(rng);
+    this.bakeFacade(rng);
+    [this.decal, this.decalX] = mkCanvas(WORLD, WORLD);
+    this.placeProps();
+    this.buildFlow();
+  },
+
+  zoneAt(x, y) { // floor zone by world px
+    if (y < 64) return 'facade';
+    if (y < 88) return 'walk';
+    if (y < 152) return 'road';
+    if (y < 168) return 'walk';
+    if (x >= 216 && x < 360 && y >= 252 && y < 376) return 'pad';
+    return 'lot';
+  },
+
+  bakeFloor(rng) {
+    const [c, ctx] = mkCanvas(WORLD, WORLD), im = ctx.createImageData(WORLD, WORLD), d = im.data;
+    const asph = [C.K, C.MID, C.SL1, C.SL2, C.SL3], walk = [C.SL2, C.SL3, C.SL4, C.SL5], pad = [C.MID, C.SL1, C.SL2, C.SL3, C.SL4];
+    const put = (x, y, ci) => { const i = (y * WORLD + x) * 4, p = PRGB[ci]; d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = 255; };
+    for (let y = 0; y < WORLD; y++) for (let x = 0; x < WORLD; x++) {
+      const z = this.zoneAt(x, y); let ci;
+      const n = fbm(x / 22, y / 22, 3), g = hash2(x, y, 11);
+      if (z === 'road' || z === 'lot' || z === 'facade') {
+        let t = 0.28 + n * 0.28 + (g - 0.5) * 0.18;
+        if (z === 'lot') t -= 0.04;
+        ci = Pnt.rampAt(asph, t, x, y);
+        if (g > 0.985) ci = C.SL4; // aggregate glints
+        if (z === 'road' && y >= 119 && y <= 120 && (x % 32) < 16) ci = (g > 0.25) ? C.OR1 : C.BR2;  // faded centre line
+        if (z === 'road' && x >= 252 && x < 324 && y >= 94 && y < 146 && (x % 12) < 7) ci = Pnt.rampAt([C.SL4, C.SL5, C.SL6], 0.3 + n * 0.6, x, y); // crosswalk
+        if (z === 'lot' && y > 400 && y < 404 && (x % 64) < 2 && x > 40) ci = C.SL4; // parking ticks
+        if (z === 'lot' && (x % 64) === 0 && y > 404 && y < 440) ci = (g > 0.3) ? C.SL4 : C.SL2;
+      } else if (z === 'walk') {
+        const lx = x % 24, ly = (y - 64) % 12;
+        let t = 0.45 + n * 0.3 + (g - 0.5) * 0.12; if (lx === 0 || ly === 0) t = 0.05; if (lx === 1 || ly === 1) t += 0.15;
+        ci = Pnt.rampAt(walk, t, x, y);
+        if (y === 87 || y === 152) ci = C.SL6; if (y === 88 || y === 153) ci = C.K; // curbs
+      } else { // node pad — steel plates + grating
+        const lx = (x - 216) % 32, ly = (y - 252) % 31;
+        let t = 0.4 + n * 0.25 + (g - 0.5) * 0.1;
+        if (lx === 0 || ly === 0) t = 0.02; if (lx === 1 || ly === 1) t = 0.8;
+        if ((lx === 4 || lx === 27) && (ly === 4 || ly === 26)) t = 1;
+        ci = Pnt.rampAt(pad, t, x, y);
+        const gx = x - 216, gy = y - 252;
+        if (gx < 3 || gx > 140 || gy < 3 || gy > 120) ci = (((gx + gy) >> 2) & 1) ? C.BTC : C.K; // hazard edge
+      }
+      put(x, y, ci);
+    }
+    ctx.putImageData(im, 0, 0);
+    // cracks
+    for (let k = 0; k < 70; k++) {
+      let x = rng() * WORLD, y = 70 + rng() * (WORLD - 70), a = rng() * 6.28;
+      const len = 10 + rng() * 40;
+      for (let i = 0; i < len; i++) {
+        a += (rng() - 0.5) * 0.9; x += Math.cos(a); y += Math.sin(a);
+        if (this.zoneAt(x, y) === 'pad') break;
+        ctx.fillStyle = PAL[C.K]; ctx.fillRect(x | 0, y | 0, 1, 1);
+        if (rng() < 0.35) { ctx.fillStyle = PAL[rng() < 0.3 ? C.GR0 : C.SL3]; ctx.fillRect((x | 0) + 1, (y | 0) + 1, 1, 1); }
+        if (rng() < 0.05) { const b = a + (rng() > 0.5 ? 1 : -1); for (let j = 0; j < 6; j++) { ctx.fillStyle = PAL[C.K]; ctx.fillRect((x + Math.cos(b) * j) | 0, (y + Math.sin(b) * j) | 0, 1, 1); } }
+      }
+    }
+    // oil stains
+    for (let k = 0; k < 16; k++) {
+      const ox = rng() * WORLD, oy = 180 + rng() * 380, r = 5 + rng() * 9;
+      if (this.zoneAt(ox, oy) === 'pad') continue;
+      for (let y = -r; y < r; y++) for (let x = -r * 1.6; x < r * 1.6; x++) {
+        const dd = (x * x) / (r * r * 2.5) + (y * y) / (r * r);
+        if (dd < 1 && bayer(ox + x, oy + y) > dd * 0.9) { ctx.fillStyle = PAL[dd < 0.3 && hash2(x, y, k) > 0.8 ? C.PU0 : C.K]; ctx.fillRect((ox + x) | 0, (oy + y) | 0, 1, 1); }
+      }
+    }
+    // manholes + drains
+    for (const [mx, my] of [[120, 120], [460, 126], [160, 520], [520, 260]]) {
+      for (let y = -6; y <= 6; y++) for (let x = -8; x <= 8; x++) {
+        const dd = (x * x) / 64 + (y * y) / 36; if (dd > 1) continue;
+        ctx.fillStyle = PAL[dd > 0.75 ? C.K : ((x + y) & 3) === 0 ? C.SL3 : (y < 0 ? C.SL2 : C.MID)]; ctx.fillRect(mx + x, my + y, 1, 1);
+      }
+    }
+    // puddles: dark glossy water with sheen edges
+    for (const p of this.puddles) {
+      for (let y = -p.ry; y <= p.ry; y++) for (let x = -p.rx; x <= p.rx; x++) {
+        const wob = Math.sin((x + p.x) * 0.3) * 0.08 + Math.sin((y + p.y) * 0.7) * 0.06;
+        const dd = (x * x) / (p.rx * p.rx) + (y * y) / (p.ry * p.ry) + wob; if (dd > 1) continue;
+        let ci = dd > 0.82 ? C.SL3 : Pnt.rampAt([C.MID, C.SL1, C.SL2], 0.25 + (1 - dd) * 0.35 - (y / p.ry) * 0.2, x + p.x, y + p.y);
+        if (dd > 0.82 && y < 0) ci = C.SL5;
+        ctx.fillStyle = PAL[ci]; ctx.fillRect(p.x + x, p.y + y, 1, 1);
+      }
+    }
+    // side fences (drawn flat at map edges)
+    for (let y = 168; y < WORLD; y++) {
+      if (y > 280 && y < 312) continue; // west gate
+      ctx.fillStyle = PAL[(y % 4 === 0) ? C.SL5 : C.SL2]; ctx.fillRect(2, y, 3, 1);
+    }
+    for (let y = 168; y < WORLD; y++) {
+      if (y > 214 && y < 246) continue; // east gate
+      ctx.fillStyle = PAL[(y % 4 === 0) ? C.SL5 : C.SL2]; ctx.fillRect(WORLD - 5, y, 3, 1);
+    }
+    // painted ₿ stencil on pad
+    ctx.fillStyle = PAL[C.OR1];
+    this.floor = c;
+  },
+
+  bakeFacade(rng) {
+    const H = 64, p = new Pnt(WORLD, H);
+    let x = 0; const segs = [];
+    while (x < WORLD) { let w = [80, 96, 112, 64][Math.floor(rng() * 4)]; if (x < 272 && x + w > 272) w = 272 - x; if (x >= 272 && x < 304) w = 32; segs.push([x, w]); x += w; }
+    const wallRamps = [[C.MID, C.SL1, C.SL2, C.SL3], [C.K, C.MID, C.PU0, C.SL1], [C.BR1, C.MID, C.SL1, C.SL2], [C.MID, C.SL1, C.CY0, C.SL2]];
+    segs.forEach(([sx, w], si) => {
+      if (sx === 272) { // alley: dark depth, steam pipes
+        for (let y = 0; y < H; y++) for (let i = 0; i < w; i++) p.set(sx + i, y, Pnt.rampAt([C.K, C.K, C.MID, C.SL1], y / H * 0.9 + (i === 0 || i === w - 1 ? 0.3 : 0), sx + i, y));
+        p.line(sx + 4, 10, sx + 4, 60, C.SL2); p.line(sx + 27, 4, sx + 27, 60, C.SL2);
+        p.glow = true; p.set(sx + 16, 8, C.RD); p.glow = false;
+        return;
+      }
+      const ramp = wallRamps[si % wallRamps.length];
+      for (let y = 0; y < H; y++) for (let i = 0; i < w; i++) {
+        const brick = ((y % 4) === 0) || (((i + (Math.floor(y / 4) % 2) * 4) % 8) === 0);
+        let t = 0.45 + fbm((sx + i) / 18, y / 18, si) * 0.35 - (brick ? 0.25 : 0) - (i < 2 ? -0.2 : 0) - (i > w - 3 ? 0.3 : 0);
+        p.set(sx + i, y, Pnt.rampAt(ramp, t, sx + i, y));
+      }
+      // upper windows
+      for (let wx = sx + 6; wx < sx + w - 12; wx += 16) {
+        for (let wy = 4; wy < 30; wy += 14) {
+          const lit = rng(), col = lit > 0.55 ? (lit > 0.85 ? C.CY1 : lit > 0.7 ? C.OR1 : C.BR2) : -1;
+          p.rect(wx - 1, wy - 1, 10, 9, C.K);
+          for (let yy = 0; yy < 7; yy++) for (let xx = 0; xx < 8; xx++) {
+            if (col < 0) p.set(wx + xx, wy + yy, (xx + yy) % 5 === 0 ? C.SL2 : C.MID);
+            else { p.glow = true; p.set(wx + xx, wy + yy, yy < 2 && rng() > 0.4 ? (col === C.CY1 ? C.CY : C.BTC) : col); p.glow = false; }
+          }
+          p.line(wx + 4, wy, wx + 4, wy + 6, C.K);
+          p.rect(wx - 1, wy + 8, 10, 1, C.SL4);
+        }
+      }
+      // AC units
+      if (rng() > 0.4) { const ax = sx + 8 + Math.floor(rng() * (w - 24)); p.block(ax, 18, 10, 2, 6, R.metal, R.slate); p.line(ax + 1, 23, ax + 8, 23, C.K); }
+      // shopfront at street level
+      const sw = w - 16, sxx = sx + 8;
+      p.rect(sxx - 1, 40, sw + 2, 24, C.K);
+      for (let yy = 0; yy < 22; yy++) for (let xx = 0; xx < sw; xx++) p.set(sxx + xx, 41 + yy, Pnt.rampAt([C.K, C.MID, C.SL1], 0.6 - yy / 30 + (hash2(xx, yy, si) - 0.5) * 0.3, sxx + xx, 41 + yy));
+      // roller shutter half-down
+      for (let yy = 41; yy < 41 + 8 + (si % 3) * 3; yy++) for (let xx = 0; xx < sw; xx++) p.set(sxx + xx, yy, yy % 2 ? C.SL3 : C.SL4);
+      // awning stripe
+      for (let xx = -2; xx < sw + 2; xx++) { p.set(sxx + xx, 38, C.SL5); p.set(sxx + xx, 39, ((xx >> 2) & 1) ? C.RD1 : C.SL2); }
+    });
+    // facade base shadow
+    for (let i = 0; i < WORLD; i++) { p.set(i, H - 1, C.K); if (hash2(i, 1, 2) > 0.5) p.set(i, H - 2, C.MID); }
+    const [fc, fx] = mkCanvas(WORLD, H); fx.drawImage(p.toCanvas(), 0, 0);
+    this.facade = fc;
+    // emissive layer: lit windows + neon signs
+    const [ec, ex] = mkCanvas(WORLD, H + 8); ex.drawImage(p.toCanvas(true), 0, 0);
+    this.signs = [];
+    const sign = (s, x, y, col, frame) => {
+      const w = textW(s) + 6; ex.fillStyle = PAL[C.K]; ex.fillRect(x - 3, y - 3, w, 13);
+      ex.fillStyle = PAL[frame]; ex.fillRect(x - 3, y - 3, w, 1); ex.fillRect(x - 3, y + 9, w, 1); ex.fillRect(x - 3, y - 3, 1, 13); ex.fillRect(x - 4 + w, y - 3, 1, 13);
+      text(ex, s, x, y, col, 'l', 1, -1);
+      this.signs.push({ x: x + w / 2, y: y + 4, col, flick: Math.random() });
+    };
+    sign('HODL', 40, 27, C.MAG, C.PU1); sign('NO KYC', 150, 27, C.CY, C.CY1); sign('~ ATM', 336, 27, C.BTC, C.OR1);
+    sign('24/7', 420, 27, C.RD2, C.RD1); sign('RAMEN', 500, 27, C.OR2, C.OR1);
+    this.facadeE = ec;
+  },
+
+  addProp(type, x, y, spr, box, opts = {}) {
+    const pr = Object.assign({ type, x, y, spr, box, flip: false, shoot: true }, opts);
+    if (box) { pr.bx = x - box[0] / 2; pr.by = y - box[1]; pr.bw = box[0]; pr.bh = box[1]; this.boxes.push(pr); }
+    this.props.push(pr); return pr;
+  },
+
+  placeProps() {
+    const P = ATLAS.props;
+    this.props = []; this.boxes = []; this.lamps = []; this.roofs = [];
+    // the Bitcoin Node + racks + terminal
+    this.node = this.addProp('node', 288, 318, P.node, [44, 14], { friendly: true });
+    this.addProp('rack', 246, 300, P.rack[0], [16, 7], { anim: P.rack, friendly: true });
+    this.addProp('rack', 330, 300, P.rack[1], [16, 7], { anim: P.rack, friendly: true });
+    this.addProp('rack', 246, 346, P.rack[1], [16, 7], { anim: P.rack, friendly: true });
+    this.terminal = this.addProp('terminal', 330, 348, P.terminal, [12, 6], { friendly: true });
+    // pad barriers / sandbags (gaps at the 4 sides)
+    for (const [x, y] of [[238, 268], [338, 268], [238, 386], [338, 386]]) this.addProp('barrier', x, y, P.barrier, [32, 8], { shoot: false });
+    for (const [x, y] of [[206, 290], [206, 356], [372, 290], [372, 356]]) this.addProp('sandbags', x, y, P.sandbags, [24, 8], { shoot: false });
+    // street props
+    this.addProp('car', 120, 256, P.car, [46, 13]);
+    this.addProp('car', 470, 470, P.car, [46, 13], { flip: true });
+    this.addProp('dumpster', 486, 214, P.dumpster, [32, 11]);
+    this.addProp('trash', 512, 220, P.trash, null); this.addProp('trash', 462, 222, P.trash, null);
+    for (const [x, y] of [[420, 314], [438, 314], [150, 480], [168, 480], [159, 466]]) this.addProp('crate', x, y, P.crate, [16, 9]);
+    for (const [x, y] of [[100, 330], [470, 360]]) this.addProp('barrier', x, y, P.barrierS, [18, 8], { shoot: false });
+    for (const [x, y] of [[248, 132], [264, 140], [338, 128], [80, 210], [520, 390]]) this.addProp('cone', x, y, P.cone, null);
+    // lamps
+    const lamp = (x, y, cy) => { const pr = this.addProp('lamp', x, y, cy ? P.lampC : P.lampO, [6, 4]); pr.light = { x: x + 14, y: y, col: cy ? 'cy' : 'or', ph: Math.random() * 10, head: { x: x + 9, y: y - 52 } }; this.lamps.push(pr); };
+    lamp(48, 162, 0); lamp(204, 162, 1); lamp(392, 162, 0); lamp(540, 162, 1);
+    lamp(92, 420, 1); lamp(470, 420, 0); lamp(300, 520, 1); lamp(28, 260, 0);
+    // shelters with fading roofs
+    this.addRoof(152, 172, 80, 34, 30, 'bus');
+    this.addRoof(392, 438, 112, 56, 32, 'market');
+    this.addRoof(36, 444, 96, 80, 34, 'garage');
+    // south fence (gaps for gates)
+    for (let x = 0; x < WORLD; x += 32) {
+      if ((x >= 160 && x < 192) || (x >= 416 && x < 448)) continue;
+      this.addProp('fence', x, 574, P.fenceS, null);
+    }
+    // gates: spawn outside → entry point inside
+    this.gates = [
+      { sx: -16, sy: 296, ex: 22, ey: 296 }, { sx: WORLD + 16, sy: 230, ex: WORLD - 22, ey: 230 },
+      { sx: 176, sy: WORLD + 18, ex: 176, ey: WORLD - 24 }, { sx: 432, sy: WORLD + 18, ex: 432, ey: WORLD - 24 },
+      { sx: 288, sy: 30, ex: 288, ey: 92 },
+    ];
+  },
+
+  addRoof(x, y, w, h, H, style) {
+    const P = ATLAS.props, p = new Pnt(w, h + 6);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const sh = 0.75 - Math.floor(j / h * 3) / 3 * 0.35;
+      let ci;
+      if (style === 'market') { // striped awning: flat bands, crisp seams
+        const stripe = ((i >> 3) & 1), m = i % 8, band = j < h * 0.35 ? 2 : j < h * 0.75 ? 1 : 0;
+        ci = stripe ? [C.RD0, C.RD0, C.RD1][band] : [C.K, C.MID, C.MID][band];
+        if (m === 0) ci = C.K; if (m === 1 && j % 3 === 0) ci = stripe ? C.RD1 : C.SL1;
+      } else if (style === 'bus') { // smoked glass canopy with frame
+        const fr = i < 2 || i > w - 3 || j < 2 || (i % 20) === 0;
+        ci = fr ? (j < 1 ? C.SL6 : C.SL4) : Pnt.rampAt([C.CY0, C.SL2, C.SL3, C.CY1], sh * 0.8 + (((i + j * 2) % 24) < 3 ? 0.45 : 0), i, j);
+      } else { // corrugated garage tin with rust
+        const m = i % 4; ci = Pnt.rampAt([C.MID, C.SL1, C.SL2, C.SL3, C.SL4], sh + (m === 0 ? -0.35 : m === 1 ? 0.2 : m === 2 ? 0.05 : -0.1), i, j);
+        const rust = fbm(i / 7, j / 7, 9); if (rust > 0.66) ci = m === 1 ? C.BR2 : m === 0 ? C.K : C.BR1;
+        if (j % 26 === 25) ci = C.K;
+      }
+      p.set(i, j, ci);
+    }
+    p.boxV(0, h, w, 5, [C.K, C.MID, C.SL2, C.SL3], 0.8, 0.1);
+    p.glow = true; for (let i = 2; i < w - 2; i++) if (style !== 'garage' || i % 6 < 4) p.set(i, h + 2, style === 'market' ? C.MAG : style === 'bus' ? C.CY : C.BTC); p.glow = false;
+    if (style === 'bus') { p.rect(Math.floor(w / 2) - 12, 6, 24, 9, C.K); }
+    p.outline(C.K);
+    const roof = { x, y, w, h, H, spr: mkSpr(p, 0, 0), alpha: 1, style };
+    if (style === 'bus') { // ad panel text baked into roof top
+      const x2 = roof.spr.c.getContext('2d'); text(x2, 'BUS', Math.floor(w / 2) - 9, 7, C.CY2, 'l', 1, -1);
+    }
+    this.roofs.push(roof);
+    for (const [px, py] of [[x + 3, y + 2], [x + w - 3, y + 2], [x + 3, y + h], [x + w - 3, y + h]]) this.addProp('post', px, py, P.post, [4, 3], { shoot: false });
+  },
+
+  // ---- collision helpers (foot-level AABBs)
+  collideCircle(e, r) {
+    for (const b of this.boxes) {
+      const cx = clamp(e.x, b.bx, b.bx + b.bw), cy = clamp(e.y, b.by, b.by + b.bh);
+      const dx = e.x - cx, dy = e.y - cy, d2 = dx * dx + dy * dy;
+      if (d2 < r * r) {
+        if (d2 > 0.0001) { const d = Math.sqrt(d2), push = r - d; e.x += dx / d * push; e.y += dy / d * push; }
+        else { // centre inside box: push out along shortest axis
+          const l = e.x - b.bx, rr = b.bx + b.bw - e.x, t = e.y - b.by, bb = b.by + b.bh - e.y, m = Math.min(l, rr, t, bb);
+          if (m === l) e.x = b.bx - r; else if (m === rr) e.x = b.bx + b.bw + r; else if (m === t) e.y = b.by - r; else e.y = b.by + b.bh + r;
+        }
+      }
+    }
+  },
+  pointBlocked(x, y) {
+    for (const b of this.boxes) if (b.shoot && x >= b.bx && x <= b.bx + b.bw && y >= b.by - 2 && y <= b.by + b.bh) return b;
+    return null;
+  },
+  distToNode(x, y) {
+    const b = this.node; const cx = clamp(x, b.bx, b.bx + b.bw), cy = clamp(y, b.by, b.by + b.bh);
+    return Math.hypot(x - cx, y - cy);
+  },
+
+  // ---- BFS flow field toward the node
+  buildFlow() {
+    const N = MAP, blocked = new Uint8Array(N * N), dist = new Int32Array(N * N).fill(1e9);
+    for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
+      const cx = tx * TS + 8, cy = ty * TS + 8;
+      if (cy < 64 && !(tx === 17 || tx === 18)) { blocked[ty * N + tx] = 1; continue; }
+      for (const b of this.boxes) if (b !== this.node && cx > b.bx - 5 && cx < b.bx + b.bw + 5 && cy > b.by - 5 && cy < b.by + b.bh + 5) { blocked[ty * N + tx] = 1; break; }
+    }
+    const q = [];
+    for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
+      if (blocked[ty * N + tx]) continue;
+      if (this.distToNode(tx * TS + 8, ty * TS + 8) < 14) { dist[ty * N + tx] = 0; q.push(ty * N + tx); }
+    }
+    for (let qi = 0; qi < q.length; qi++) {
+      const i = q[qi], tx = i % N, ty = (i / N) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = tx + dx, ny = ty + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+        const j = ny * N + nx; if (blocked[j] || dist[j] <= dist[i] + 1) continue;
+        dist[j] = dist[i] + 1; q.push(j);
+      }
+    }
+    this.flow = dist; this.blocked = blocked;
+  },
+  // desired direction for an enemy at x,y following the flow field
+  flowDir(x, y) {
+    const N = MAP, tx = clamp(Math.floor(x / TS), 0, N - 1), ty = clamp(Math.floor(y / TS), 0, N - 1);
+    const here = this.flow[ty * N + tx];
+    if (here === 0 || here >= 1e9) { const nx = this.node.x - x, ny = this.node.y - 7 - y, d = Math.hypot(nx, ny) || 1; return [nx / d, ny / d]; }
+    let best = here, bx = 0, by = 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const nx = tx + dx, ny = ty + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+      if (dx && dy && (this.blocked[ty * N + nx] || this.blocked[ny * N + tx])) continue;
+      const v = this.flow[ny * N + nx]; if (v < best) { best = v; bx = dx; by = dy; }
+    }
+    const txp = (tx + bx) * TS + 8 - x, typ = (ty + by) * TS + 8 - y, d = Math.hypot(txp, typ) || 1;
+    return [txp / d, typ / d];
+  },
+
+  // ---- persistent decals
+  stamp(type, x, y, a = 0) {
+    const g = this.decalX; x = Math.round(x); y = Math.round(y);
+    if (type === 'scorch' || type === 'crater') {
+      const r = type === 'crater' ? 16 : 9;
+      for (let j = -r; j <= r; j++) for (let i = -r * 1.4; i <= r * 1.4; i++) {
+        const dd = (i * i) / (r * r * 1.96) + (j * j) / (r * r * 0.5); if (dd > 1) continue;
+        if (bayer(x + i, y + j) * 1.1 < 1 - dd) { g.fillStyle = PAL[dd < 0.2 && type === 'crater' ? C.BR1 : C.K]; g.globalAlpha = 0.55 + (1 - dd) * 0.4; g.fillRect(x + i, y + j, 1, 1); }
+      }
+      g.globalAlpha = 1;
+      if (type === 'crater') for (let k = 0; k < 10; k++) { const aa = k / 10 * 6.28; g.fillStyle = PAL[C.SL3]; g.fillRect(Math.round(x + Math.cos(aa) * r * 1.3), Math.round(y + Math.sin(aa) * r * 0.65), 2, 1); }
+    } else if (type === 'ecto') {
+      const elite = a;
+      for (let k = 0; k < 18; k++) { const r = Math.random() * 7, aa = Math.random() * 6.28; g.fillStyle = PAL[elite ? pick([C.PU0, C.PU1]) : pick([C.GR0, C.GR1])]; g.fillRect(Math.round(x + Math.cos(aa) * r * 1.4), Math.round(y + Math.sin(aa) * r * 0.6), 1 + (Math.random() > 0.6), 1); }
+    } else if (type === 'oil') {
+      for (let k = 0; k < 10; k++) { g.fillStyle = PAL[pick([C.K, C.PU0])]; g.fillRect(Math.round(x + rnd(-5, 5)), Math.round(y + rnd(-2, 2)), 2, 1); }
+    } else if (type === 'spr') { // a resting sprite (casing/debris)
+      g.drawImage(a.c, x - a.ox, y - a.oy);
+    } else if (type === 'px') {
+      g.fillStyle = PAL[a]; g.fillRect(x, y, 1, 1);
+    }
+  },
+};
