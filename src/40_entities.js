@@ -4,9 +4,10 @@
 const WEAPONS = {
   pistol: { name: 'PULSE PISTOL', mag: 12, rate: 0.2, dmg: 26, spd: 430, spread: 0.015, pellets: 1, kb: 90, reload: 0.85, life: 0.7, kick: 2.2, recoil: 2, fx: 'pistol', proj: 'pulse' },
   smg: { name: 'LIGHTNING SMG', mag: 40, rate: 0.072, dmg: 9, spd: 400, spread: 0.08, pellets: 1, kb: 35, reload: 1.25, life: 0.55, kick: 1.2, recoil: 1, fx: 'smg', proj: 'spark', chain: 2 },
+  rail: { name: 'HASH RAILGUN', mag: 4, rate: 0.85, dmg: 95, spd: 0, spread: 0, pellets: 1, kb: 260, reload: 1.7, life: 0, kick: 7, recoil: 4, fx: 'pistol', proj: 'rail', hitscan: true },
   shotgun: { name: 'COLD-STORAGE SG', mag: 6, rate: 0.68, dmg: 12, spd: 360, spread: 0.34, pellets: 8, kb: 230, reload: 1.5, life: 0.32, kick: 6, recoil: 4, fx: 'shotgun', proj: 'pellet' },
 };
-const WEAPON_ORDER = ['pistol', 'smg', 'shotgun'];
+const WEAPON_ORDER = ['pistol', 'smg', 'shotgun', 'rail'];
 
 // ---------------------------------------------------------------------------
 // FX helpers
@@ -51,7 +52,7 @@ const FX = {
 function makePlayer() {
   return {
     x: World.node.x, y: World.node.y + 46, vx: 0, vy: 0, r: 5, hp: 100, maxhp: 100, aim: 0, dir: 0, flip: false,
-    animT: 0, moving: false, weapon: 'pistol', owned: { pistol: true }, ammo: { pistol: 12, smg: 40, shotgun: 6 },
+    animT: 0, moving: false, weapon: 'pistol', owned: { pistol: true }, ammo: { pistol: 12, smg: 40, shotgun: 6, rail: 4 }, emp: 1,
     reloading: 0, reloadMax: 1, cd: 0, meleeCd: 0, meleeT: 0, recoil: 0, inv: 0, dead: 0, flash: 0,
     helmet: 0, armor: 0, dmgMult: 1, magMult: 1, muzzle: 0, step: 0,
   };
@@ -90,13 +91,14 @@ function updatePlayer(p, dt) {
     if (p.reloading <= 0) { p.ammo[p.weapon] = playerMag(p, p.weapon); Audio.osc('square', 1100, 1100, 0.03, 0.05); }
   }
   if (I.pressed.KeyR && p.reloading <= 0 && p.ammo[p.weapon] < playerMag(p, p.weapon)) startReload(p);
-  for (let i = 0; i < 3; i++) if (I.pressed['Digit' + (i + 1)] && p.owned[WEAPON_ORDER[i]] && p.weapon !== WEAPON_ORDER[i]) { p.weapon = WEAPON_ORDER[i]; p.reloading = 0; p.cd = 0.15; Audio.pump(); }
+  for (let i = 0; i < 4; i++) if (I.pressed['Digit' + (i + 1)] && p.owned[WEAPON_ORDER[i]] && p.weapon !== WEAPON_ORDER[i]) { p.weapon = WEAPON_ORDER[i]; p.reloading = 0; p.cd = 0.15; Audio.pump(); }
   if (I.wheel) { const own = WEAPON_ORDER.filter(w => p.owned[w]); if (own.length > 1) { const i = own.indexOf(p.weapon); p.weapon = own[(i + (I.wheel > 0 ? 1 : own.length - 1)) % own.length]; p.reloading = 0; p.cd = 0.15; Audio.pump(); } }
   // fire
   if (I.mb[0] && p.cd <= 0 && p.reloading <= 0 && p.meleeT <= 0) {
     if (p.ammo[p.weapon] > 0) fireWeapon(p, W);
     else { Audio.empty(); startReload(p); }
   }
+  if (I.pressed.KeyQ) throwNade(p);
   // melee shove
   if ((I.mb[2] || I.pressed.Space) && p.meleeCd <= 0) melee(p);
 }
@@ -110,18 +112,19 @@ function muzzlePos(p) {
 function fireWeapon(p, W) {
   p.cd = W.rate; p.ammo[p.weapon]--; p.recoil = W.recoil; p.muzzle = 0.05;
   const [mx, my] = muzzlePos(p);
-  for (let i = 0; i < W.pellets; i++) {
+  if (W.hitscan) railShot(p, mx, my);
+  else for (let i = 0; i < W.pellets; i++) {
     const a = p.aim + rnd(-W.spread, W.spread) * (W.pellets > 1 ? 1 : 1);
     const sp = W.spd * (W.pellets > 1 ? rnd(0.85, 1.1) : 1);
-    G.proj.push({ x: mx, y: my + 11, z: 11, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: W.life * (W.pellets > 1 ? rnd(0.8, 1.1) : 1), dmg: W.dmg * p.dmgMult, kb: W.kb, owner: 'p', kind: W.proj, wpn: p.weapon, px: mx, py: my + 11 });
+    G.proj.push({ x: mx, y: my + 11, z: 11, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: W.life * (W.pellets > 1 ? rnd(0.8, 1.1) : 1), dmg: W.dmg * p.dmgMult, kb: W.kb, owner: 'p', kind: W.proj, wpn: p.weapon, chain: W.chain, px: mx, py: my + 11 });
   }
-  FX.flash(mx, my + 11, p.weapon === 'shotgun' ? 70 : 46, p.weapon === 'pistol' ? 'cy' : 'or', 0.06, 1.2);
+  FX.flash(mx, my + 11, p.weapon === 'shotgun' || p.weapon === 'rail' ? 70 : 46, p.weapon === 'pistol' || p.weapon === 'rail' ? 'cy' : 'or', 0.06, 1.2);
   FX.shake(W.kick * 0.04, -Math.cos(p.aim) * W.kick, -Math.sin(p.aim) * W.kick);
   // ejected casing (brass for SG/SMG, energy cell for pistol)
   const ea = p.aim + (Math.cos(p.aim) > 0 ? -Math.PI / 2 : Math.PI / 2) + rnd(-0.4, 0.4);
-  const ccol = p.weapon === 'pistol' ? C.CY : p.weapon === 'shotgun' ? C.RD : C.OR2;
+  const ccol = p.weapon === 'pistol' || p.weapon === 'rail' ? C.CY : p.weapon === 'shotgun' ? C.RD : C.OR2;
   FX.part({ x: p.x, y: p.y, z: 12, vx: Math.cos(ea) * rnd(30, 60), vy: Math.sin(ea) * rnd(15, 30), vz: rnd(40, 70), g: 320, life: 6, max: 6, col: ccol, kind: 'casing', drag: 0.98, bounce: 2, size: p.weapon === 'shotgun' ? 2 : 1 });
-  if (p.weapon === 'pistol') Audio.pistol(); else if (p.weapon === 'smg') Audio.smg(); else Audio.shotgun();
+  if (p.weapon === 'pistol') Audio.pistol(); else if (p.weapon === 'smg') Audio.smg(); else if (p.weapon === 'shotgun') Audio.shotgun();
   if (p.ammo[p.weapon] <= 0) setTimeout(() => { if (G.player === p && p.reloading <= 0 && p.ammo[p.weapon] <= 0) startReload(p); }, 160);
 }
 function melee(p) {
@@ -130,13 +133,13 @@ function melee(p) {
   for (const e of G.enemies) {
     if (e.dead) continue;
     const dx = e.x - gx, dy = (e.y - (e.type === 'drone' ? 0 : 4)) - gy, d = Math.hypot(dx, dy);
-    if (d > reach + e.r) continue;
+    if (d > reach + (e.hb ? e.hb[0] : e.r)) continue;
     const da = Math.abs(angWrap(Math.atan2(dy, dx) - p.aim));
     if (da > 1.1 && d > 10) continue;
     hits++;
     const nx = dx / (d || 1), ny = dy / (d || 1);
     hurtEnemy(e, 22 * p.dmgMult, nx, ny, 300, 'melee');
-    e.stun = Math.max(e.stun, 0.7);
+    e.stun = Math.max(e.stun, e.boss ? 0.1 : 0.7);
     FX.sparks(e.x, e.y, 10, 8, [C.CY, C.CY2, C.WHITE], 110, Math.atan2(ny, nx), 0.7);
   }
   const ex = gx + Math.cos(p.aim) * 16, ey = gy + Math.sin(p.aim) * 16;
@@ -183,18 +186,21 @@ function spawnEnemy(type, gate, elite) {
   if (type === 'wraith') Object.assign(e, { hp: 22 * m, r: 5, spd: rnd(52, 62) * (elite ? 1.3 : 1), kbRes: 0, latched: false, sats: 2 });
   if (type === 'drone') Object.assign(e, { hp: 40 * m, r: 6, spd: 60, kbRes: 0.3, z: 16, state: 'move', st: rnd(1, 2), lock: null, sats: 6, orbit: rnd(0, 6.28) });
   if (type === 'enforcer') Object.assign(e, { hp: 190 * m * (elite ? 1.3 : 1), r: 9, spd: 24, kbRes: 0.8, state: 'walk', st: 0, sats: 15 });
-  e.maxhp = e.hp; G.enemies.push(e); return e;
+  if (type === 'printer') Object.assign(e, { hp: 1100 * m, r: 15, spd: 20, kbRes: 0.97, state: 'walk', st: 0, sprayT: 3, printT: 5, slamT: 2, sats: 0, boss: true, hb: [17, 38, 4] });
+  if (type === 'cbdc') Object.assign(e, { hp: 3000 * m, r: 20, spd: 34, kbRes: 1, state: 'idle', st: 2, z: 26, orbit: -Math.PI / 2, phase: 1, sats: 0, boss: true, hb: [22, 90, 6] });
+  e.maxhp = e.hp; G.enemies.push(e); if (e.boss) G.boss = e; return e;
 }
 function hurtEnemy(e, dmg, nx, ny, kb, src) {
   if (e.dead) return;
   e.hp -= dmg; e.flash = 2;
   e.kvx += nx * kb * (1 - e.kbRes); e.kvy += ny * kb * (1 - e.kbRes);
-  if (src !== 'arc') FX.pop(e.x + rnd(-4, 4), e.y - (e.type === 'enforcer' ? 34 : 26) - (e.z || 0), Math.round(dmg), dmg >= 20 ? C.OR3 : C.WHITE);
+  if (src !== 'arc') FX.pop(e.x + rnd(-4, 4), e.y - (e.hb ? e.hb[1] : e.type === 'enforcer' ? 34 : 26) - (e.z || 0), Math.round(dmg), dmg >= 20 ? C.OR3 : C.WHITE);
   Audio.hit();
   if (e.hp <= 0) killEnemy(e, src, nx, ny);
 }
 function killEnemy(e, src, nx = 0, ny = 0) {
   e.dead = true; G.stats.kills++;
+  if (e.boss) { killBoss(e); if (G.boss === e) G.boss = null; return; }
   const pan = clamp((e.x - G.cam.x - VW / 2) / VW * 2, -1, 1);
   if (e.type === 'wraith') {
     Audio.wraithDie(pan);
@@ -227,6 +233,7 @@ function updateEnemy(e, dt) {
   // knockback velocity
   e.x += e.kvx * dt; e.y += e.kvy * dt; const kd = Math.pow(0.0008, dt); e.kvx *= kd; e.kvy *= kd;
   if (!e.entered && dist(e.x, e.y, e.entry.x, e.entry.y) < 10) e.entered = true;
+  if (e.boss) { if (e.stun <= 0) updateBoss(e, dt); else if (e.type === 'cbdc') e.z = Math.max(8, e.z - dt * 20); if (e.entered) { e.x = clamp(e.x, 20, WORLD - 20); e.y = clamp(e.y, 80, WORLD - 14); } return; }
   const stunned = e.stun > 0, alive = p.dead <= 0;
   const pd = dist(e.x, e.y, p.x, p.y);
   if (e.type === 'wraith') {
@@ -299,9 +306,9 @@ function updateEnemy(e, dt) {
 function separateEnemies() {
   const E = G.enemies;
   for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) {
-    const a = E[i], b = E[j]; if (a.dead || b.dead || (a.type === 'drone') !== (b.type === 'drone')) continue;
+    const a = E[i], b = E[j]; if (a.dead || b.dead || (a.type === 'drone' || a.type === 'cbdc') !== (b.type === 'drone' || b.type === 'cbdc')) continue;
     const dx = b.x - a.x, dy = b.y - a.y, r = a.r + b.r, d2 = dx * dx + dy * dy;
-    if (d2 < r * r && d2 > 0.01) { const d = Math.sqrt(d2), o = (r - d) / 2, nx = dx / d, ny = dy / d; const wa = a.type === 'enforcer' ? 0.2 : 1, wb = b.type === 'enforcer' ? 0.2 : 1; a.x -= nx * o * wa; a.y -= ny * o * wa; b.x += nx * o * wb; b.y += ny * o * wb; }
+    if (d2 < r * r && d2 > 0.01) { const d = Math.sqrt(d2), o = (r - d) / 2, nx = dx / d, ny = dy / d; const wa = a.boss ? 0 : a.type === 'enforcer' ? 0.2 : 1, wb = b.boss ? 0 : b.type === 'enforcer' ? 0.2 : 1; a.x -= nx * o * wa; a.y -= ny * o * wa; b.x += nx * o * wb; b.y += ny * o * wb; }
   }
 }
 
@@ -322,18 +329,17 @@ function updateProj(b, dt) {
     if (b.owner === 'p') {
       for (const e of G.enemies) {
         if (e.dead) continue;
-        const rr = e.r + (b.kind === 'pellet' ? 2 : 1), ey = e.y - (e.type === 'enforcer' ? 6 : 2);
-        if (dist2(b.x, b.y, e.x, ey) < rr * rr * (e.type === 'enforcer' ? 2.2 : 1.6)) {
+        if (enemyHit(e, b.x, b.y, b.kind === 'pellet' ? 2 : 1)) {
           const sp = Math.hypot(b.vx, b.vy) || 1;
           hurtEnemy(e, b.dmg, b.vx / sp, b.vy / sp, b.kb, b.wpn);
           FX.sparks(b.x, b.y, b.z, b.kind === 'pellet' ? 3 : 5, b.kind === 'pulse' ? [C.CY, C.CY2, C.WHITE] : [C.OR2, C.OR3, C.WHITE], 90, Math.atan2(b.vy, b.vx), 0.6);
-          if (b.kind === 'spark') chainArc(e, b.dmg * 0.6, 2);
+          if (b.chain) chainArc(e, b.dmg * 0.6, b.chain);
           b.life = 0; return;
         }
       }
     } else {
       const p = G.player;
-      if (p.dead <= 0 && dist2(b.x, b.y, p.x, p.y - 4) < 49) { const sp = Math.hypot(b.vx, b.vy); hurtPlayer(p, b.dmg, b.vx / sp, b.vy / sp); b.life = 0; return; }
+      if (p.dead <= 0 && dist2(b.x, b.y, p.x, p.y - 4) < (b.kind === 'orb' ? 64 : 49)) { const sp = Math.hypot(b.vx, b.vy); hurtPlayer(p, b.dmg, b.vx / sp, b.vy / sp); b.life = 0; return; }
       if (World.distToNode(b.x, b.y) < 2) { damageNode(b.dmg, b.x, b.y); b.life = 0; FX.sparks(b.x, b.y, 12, 6, [C.CY, C.CY2], 70); return; }
     }
   }

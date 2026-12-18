@@ -6,6 +6,10 @@ const Input = { k: {}, pressed: {}, mb: [false, false, false], clicked: false, v
 const SHOP = [
   { id: 'smg', name: 'LIGHTNING SMG', desc: 'RAPID FIRE. HITS CHAIN-ARC TO 2 NEARBY TARGETS.', cost: () => 150, avail: p => !p.owned.smg, buy: p => { p.owned.smg = true; p.weapon = 'smg'; p.ammo.smg = playerMag(p, 'smg'); }, tag: p => p.owned.smg ? 'OWNED [2]' : null },
   { id: 'shotgun', name: 'COLD-STORAGE SHOTGUN', desc: '8-PELLET SPREAD. MASSIVE KNOCKBACK. CLEARS SWARMS.', cost: () => 220, avail: p => !p.owned.shotgun, buy: p => { p.owned.shotgun = true; p.weapon = 'shotgun'; p.ammo.shotgun = playerMag(p, 'shotgun'); }, tag: p => p.owned.shotgun ? 'OWNED [3]' : null },
+  { id: 'rail', name: 'HASH RAILGUN', desc: 'CHARGED BEAM PIERCES EVERY TARGET IN LINE. BOSS KILLER.', cost: () => 300, avail: p => !p.owned.rail, buy: p => { p.owned.rail = true; p.weapon = 'rail'; p.ammo.rail = playerMag(p, 'rail'); }, tag: p => p.owned.rail ? 'OWNED [4]' : null },
+  { id: 'turret', name: 'SENTRY TURRET', desc: 'AUTO-TURRET GUARDS THE NODE. UP TO 4.', cost: () => Math.round(140 * Math.pow(1.35, G.turrets.length)), avail: () => G.turrets.length < 4, buy: () => { const s = TURRET_SLOTS[G.turrets.length]; G.turrets.push({ x: s[0], y: s[1], aim: 0, cd: 0, flash: 0 }); FX.ring(s[0], s[1], 16, C.CY, 0.4); }, lvl: () => G.turrets.length, max: 4 },
+  { id: 'buddy', name: 'HODL DRONE', desc: 'COMPANION DRONE ORBITS YOU AND SNIPES HOSTILES.', cost: () => 200, avail: () => !G.buddy, buy: p => { G.buddy = { x: p.x, y: p.y, t: 0, cd: 0 }; }, tag: () => G.buddy ? 'ACTIVE' : null },
+  { id: 'emp', name: 'EMP GRENADE x3', desc: '[Q] THROW: STUNS + FRIES BULLETS IN AREA. MAX 9.', cost: () => 60, avail: p => (p.emp || 0) < 9, buy: p => { p.emp = Math.min(9, (p.emp || 0) + 3); } },
   { id: 'helmet', name: 'VISOR HELMET', desc: '-20% DAMAGE. VISOR HUD SHOWS ENEMY HP. WIDER BEAM.', cost: () => 120, avail: p => !p.helmet, buy: p => { p.helmet = 1; }, tag: p => p.helmet ? 'EQUIPPED' : null },
   { id: 'armor', name: 'ARMORED JACKET', desc: '-25% DAMAGE AND +30 MAX OPERATOR HP.', cost: () => 160, avail: p => !p.armor, buy: p => { p.armor = 1; p.maxhp += 30; p.hp += 30; }, tag: p => p.armor ? 'EQUIPPED' : null },
   { id: 'asic', name: 'ASIC MINER', desc: '+25% HASHRATE. OUT-MINE THE HALVING.', cost: () => Math.round(90 * Math.pow(1.45, G.upg.asic || 0)), avail: () => (G.upg.asic || 0) < 6, buy: () => { G.upg.asic = (G.upg.asic || 0) + 1; }, lvl: () => G.upg.asic || 0, max: 6 },
@@ -21,7 +25,7 @@ const G = {
   state: 'title', t: 0, cam: { x: 0, y: 0, tx: 0, ty: 0, trauma: 0, kx: 0, ky: 0 }, hitstop: 0,
   reset() {
     this.enemies = []; this.proj = []; this.parts = []; this.picks = []; this.flashes = []; this.pops = []; this.rings = []; this.arcs = []; this.swings = [];
-    this.player = makePlayer(); this.upg = {}; this.sats = 40; this.hashParts = 0; this.epoch = 0; this.wave = 0;
+    this.player = makePlayer(); this.upg = {}; this.turrets = []; this.buddy = null; this.nades = []; this.beams = []; this.timers = []; this.boss = null; this.sats = 40; this.hashParts = 0; this.epoch = 0; this.wave = 0;
     this.nodeS = { hp: 400, maxHp: 400, shield: 80, maxShield: 80, lastHit: 9, shieldFx: 0, hitFx: 0, pulse: 0 };
     this.height = 840000; this.blockProg = 0.35; this.phase = 'inter'; this.interT = 6; this.queue = []; this.spawnT = 0;
     this.banners = []; this.toasts = []; this.ambT = 0; this.halvingFx = 0; this.hurtFx = 0; this.coinCombo = 0; this.coinComboT = 0; this.satsFx = 0;
@@ -46,7 +50,16 @@ const G = {
     if (this.wave > 1 && (this.wave - 1) % 3 === 0) this.halving();
     else { this.banner('WAVE ' + this.wave, this.wave === 1 ? 'INFLATION WRAITHS INBOUND' : this.wave === 2 ? 'SURVEILLANCE DRONES DETECTED' : this.wave === 3 ? 'MALWARE ENFORCERS BREACHING' : 'HOSTILES INBOUND', C.WHITE); Audio.waveStart(); }
     const w = this.wave, q = [], eliteP = Math.min(0.7, this.epoch * 0.28);
-    const nW = 5 + w * 3, nD = w >= 2 ? 1 + Math.floor((w - 1) * 0.7) : 0, nE = w >= 3 ? Math.floor((w - 1) / 2) : 0;
+    const boss = w % 10 === 0 ? 'cbdc' : w % 5 === 0 ? 'printer' : null, bm = boss ? 0.45 : 1;
+    const nW = Math.round((5 + w * 3) * bm), nD = w >= 2 ? Math.round((1 + Math.floor((w - 1) * 0.7)) * bm) : 0, nE = w >= 3 ? Math.round(Math.floor((w - 1) / 2) * bm) : 0;
+    if (boss) {
+      const halv = this.banners[0] && this.banners[0].big === 'HALVING';
+      this.banner(BOSS_INFO[boss].name, BOSS_INFO[boss].sub, boss === 'cbdc' ? C.RD2 : C.GR2, 4);
+      if (halv) this.toast('HALVING: SUBSIDY NOW ' + fmtSats(this.blockReward()) + ' SATS', C.BTC, 4);
+      if (boss === 'cbdc') Audio.siren(); else { Audio.slamWarn(); Audio.waveStart(); }
+      FX.shake(0.4);
+      this.bossPending = boss; this.bossT = 2.5;
+    }
     for (let i = 0; i < nW; i++) q.push('wraith'); for (let i = 0; i < nD; i++) q.push('drone'); for (let i = 0; i < nE; i++) q.push('enforcer');
     for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
     this.queue = q.map(t => ({ t, elite: Math.random() < eliteP }));
@@ -109,7 +122,8 @@ const G = {
           spawnEnemy(s.t, pick(gates), s.elite);
           this.spawnT = this.spawnGap * rnd(0.6, 1.4);
         }
-        if (!this.queue.length && !this.enemies.length) this.endWave();
+        if (this.bossPending) { this.bossT -= dt; if (this.bossT <= 0) { const g = this.bossPending === 'cbdc' ? World.gates[4] : pick(World.gates.slice(0, 4)); spawnEnemy(this.bossPending, g, false); this.bossPending = null; } }
+        if (!this.queue.length && !this.enemies.length && !this.bossPending && !this.timers.length) this.endWave();
       }
       // mining
       this.blockProg += this.hashrate() / 100 * dt / 11;
@@ -118,6 +132,7 @@ const G = {
       N.lastHit += dt; if (N.lastHit > 3 && N.shield < N.maxShield) N.shield = Math.min(N.maxShield, N.shield + (6 + 3 * (this.upg.shield || 0)) * dt);
     }
     N.shieldFx -= dt; N.hitFx -= dt; N.pulse = Math.max(0, N.pulse - dt * 1.5);
+    if (!frozen) updateHelpers(dt); else { for (const tm of this.timers) { tm.t -= dt; if (tm.t <= 0 && !tm.done) { tm.done = true; tm.fn(); } } this.timers = this.timers.filter(tm => !tm.done); }
     for (const e of this.enemies) updateEnemy(e, dt);
     separateEnemies();
     this.enemies = this.enemies.filter(e => !e.dead);
@@ -135,6 +150,7 @@ const G = {
     // camera: follow with aim look-ahead + trauma shake
     const c = this.cam, look = p.dead > 0 ? 0 : 0.22;
     c.tx = p.x + (Input.wx - p.x) * look - VW / 2; c.ty = p.y - 10 + (Input.wy - p.y) * look - VH / 2;
+    if (this.boss && !this.boss.dead && this.boss.entered && p.dead <= 0) { const B = this.boss; c.tx += clamp((B.x - p.x) * 0.25, -60, 60); c.ty += clamp((B.y - 40 - p.y) * 0.25, -40, 40); }
     c.x = lerp(c.x, c.tx, Math.min(1, dt * 7)); c.y = lerp(c.y, c.ty, Math.min(1, dt * 7));
     c.x = clamp(c.x, 0, WORLD - VW); c.y = clamp(c.y, 0, WORLD - VH);
     c.trauma = Math.max(0, c.trauma - dt * 1.6); c.kx *= Math.pow(0.001, dt); c.ky *= Math.pow(0.001, dt);
@@ -166,7 +182,7 @@ const G = {
 const fmtNum = n => Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const fmtSats = n => (Math.round(n * 100) / 100).toString();
 const inRect = (x, y, r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
-function termLayout() { const w = 330, h = 236, x = Math.round((VW - w) / 2), y = Math.round((VH - h) / 2); return { x, y, w, h, y0: y + 34, rh: 14, deploy: { x: x + w - 128, y: y + h - 22, w: 120, h: 15 }, close: { x: x + 8, y: y + h - 22, w: 70, h: 15 } }; }
+function termLayout() { const rh = 11, w = 330, h = 34 + SHOP.length * rh + 40, x = Math.round((VW - w) / 2), y = Math.round((VH - h) / 2); return { x, y, w, h, y0: y + 34, rh, deploy: { x: x + w - 128, y: y + h - 22, w: 120, h: 15 }, close: { x: x + 8, y: y + h - 22, w: 70, h: 15 } }; }
 
 // ============================================================================
 // Lighting — dithered, banded light sprites on a 480x270 light buffer
@@ -275,11 +291,17 @@ function render(alpha) {
   }
   for (const e of G.enemies) {
     if (!inView(e.x, e.y)) continue;
-    const s = enemySprite(e), z = e.type === 'wraith' ? 3 + Math.round(Math.sin(e.t * 4) * 1.5) : e.type === 'drone' ? Math.round(e.z) : 0;
-    const jx = e.type === 'enforcer' && e.state === 'wind' ? (Math.floor(t * 30) % 2 ? 1 : -1) : 0;
-    shadows.push([e.x, e.y, e.type === 'enforcer' ? 11 : e.type === 'drone' ? 6 : 6]);
+    const s = enemySprite(e), z = e.type === 'wraith' ? 3 + Math.round(Math.sin(e.t * 4) * 1.5) : (e.type === 'drone' || e.type === 'cbdc') ? Math.round(e.z) : 0;
+    const jx = (e.type === 'enforcer' || e.type === 'printer') && (e.state === 'wind' || e.state === 'print') ? (Math.floor(t * 30) % 2 ? 1 : -1) : 0;
+    shadows.push([e.x, e.y, e.boss ? 24 : e.type === 'enforcer' ? 11 : 6]);
     addDraw(e.y, g => drawSpr(g, s, e.x + jx, e.y - z, e.flip, e.flash > 0), g => drawSprE(g, s, e.x + jx, e.y - z, e.flip), true);
   }
+  for (const tu of G.turrets) {
+    shadows.push([tu.x, tu.y, 6]);
+    addDraw(tu.y, g => { drawSpr(g, ATLAS.turret, tu.x, tu.y); drawSpr(g, ATLAS.weapons.smg.frames[rotIndex(tu.aim)], tu.x, tu.y - 12); }, g => { drawSprE(g, ATLAS.turret, tu.x, tu.y); drawSprE(g, ATLAS.weapons.smg.frames[rotIndex(tu.aim)], tu.x, tu.y - 12); if (tu.flash > 0) drawSpr(g, ATLAS.fx.flash.smg[0], tu.x + Math.cos(tu.aim) * 12, tu.y - 12 + Math.sin(tu.aim) * 12); }, true);
+  }
+  if (G.buddy && p.dead <= 0) { const b = G.buddy, s = ATLAS.buddy[Math.floor(t * 20) % 2], bz = 16 + Math.round(Math.sin(t * 5) * 2); shadows.push([b.x, b.y, 4]); addDraw(b.y, g => drawSpr(g, s, b.x, b.y - bz), g => drawSprE(g, s, b.x, b.y - bz), false); }
+  for (const n of G.nades) { shadows.push([n.x, n.y, 4]); addDraw(n.y, g => drawSpr(g, ATLAS.nade, n.x, n.y - n.z), g => { if (Math.floor(n.t * 16) % 2) drawSprE(g, ATLAS.nade, n.x, n.y - n.z); }, false); }
   for (const k of G.picks) {
     if (!inView(k.x, k.y)) continue;
     const blink = k.life < 5 && Math.floor(t * 8) % 2 === 0; if (blink) continue;
@@ -346,6 +368,12 @@ function render(alpha) {
     ctx.fillStyle = PAL[C.CY];
     for (let i = 0; i < a.pts.length - 1; i++) pxLine(ctx, a.pts[i][0] + 1, a.pts[i][1], a.pts[i + 1][0] + 1, a.pts[i + 1][1]);
   }
+  for (const bm of G.beams) {
+    const k = bm.life / bm.max, w = Math.max(1, Math.round(bm.w * (0.4 + k)));
+    const c1 = bm.col === 'rd' ? C.RD : C.CY, c2 = bm.col === 'rd' ? C.RD2 : C.CY2;
+    ctx.fillStyle = PAL[c1]; pxLine(ctx, bm.x0, bm.y0 - Math.floor(w / 2), bm.x1, bm.y1 - Math.floor(w / 2), w + 1);
+    ctx.fillStyle = PAL[k > 0.5 ? C.WHITE : c2]; pxLine(ctx, bm.x0, bm.y0, bm.x1, bm.y1, Math.max(1, w - 1));
+  }
   // melee swing arc
   for (const s of G.swings) {
     const k = 1 - s.life / 0.14; ctx.fillStyle = PAL[k < 0.5 ? C.CY2 : C.CY];
@@ -360,7 +388,7 @@ function render(alpha) {
   if (p.muzzle > 0 && p.dead <= 0) { const [mx, my] = muzzlePos(p); drawSpr(ctx, ATLAS.fx.flash[WEAPONS[p.weapon].fx][Math.floor(t * 60) % 2], mx, my); }
   // enemy hp bars (visor HUD)
   if (p.helmet) for (const e of G.enemies) {
-    if (e.hp >= e.maxhp) continue; const z = e.type === 'drone' ? e.z : 0, w = e.type === 'enforcer' ? 20 : 12, top = e.y - z - (e.type === 'enforcer' ? 38 : e.type === 'drone' ? 14 : 28);
+    if (e.hp >= e.maxhp || e.boss) continue; const z = e.type === 'drone' ? e.z : 0, w = e.type === 'enforcer' ? 20 : 12, top = e.y - z - (e.type === 'enforcer' ? 38 : e.type === 'drone' ? 14 : 28);
     ctx.fillStyle = PAL[C.K]; ctx.fillRect(Math.round(e.x - w / 2) - 1, Math.round(top) - 1, w + 2, 4);
     ctx.fillStyle = PAL[C.RD1]; ctx.fillRect(Math.round(e.x - w / 2), Math.round(top), w, 2);
     ctx.fillStyle = PAL[C.CY]; ctx.fillRect(Math.round(e.x - w / 2), Math.round(top), Math.max(0, Math.round(w * e.hp / e.maxhp)), 2);
@@ -415,6 +443,8 @@ function enemySprite(e) {
   const el = e.elite ? 1 : 0;
   if (e.type === 'wraith') return ATLAS.wraith[el][Math.floor(e.t * 7) % 4];
   if (e.type === 'drone') return ATLAS.drone[el][Math.floor(e.t * 24) % 2];
+  if (e.type === 'printer') { const A = ATLAS.printer; return e.state === 'print' ? A.print : (e.state === 'wind' || e.state === 'slam') ? A.slam : A.walk[Math.floor(e.t * 4) % 4]; }
+  if (e.type === 'cbdc') return ATLAS.cbdc[(e.phase || 1) - 1][Math.floor(e.t * 6) % 4];
   const A = ATLAS.enforcer[el];
   if (e.state === 'wind') return A.wind; if (e.state === 'slam') return A.slam;
   return A.walk[Math.floor(e.t * 5) % 4];
@@ -425,6 +455,8 @@ function drawProjGlow(ctx, b) {
   if (b.kind === 'pulse') { ctx.fillStyle = PAL[C.CY]; pxLine(ctx, x - dx * 7, y - dy * 7, x, y); ctx.fillStyle = PAL[C.CY2]; pxLine(ctx, x - dx * 3, y - dy * 3, x, y); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
   else if (b.kind === 'spark') { ctx.fillStyle = PAL[C.OR2]; pxLine(ctx, x - dx * 5, y - dy * 5, x, y); ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); }
   else if (b.kind === 'pellet') { ctx.fillStyle = PAL[C.BTC]; pxLine(ctx, x - dx * 3, y - dy * 3, x, y); ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); }
+  else if (b.kind === 'bill') { ctx.fillStyle = PAL[C.GR1]; ctx.fillRect(x - 2, y - 1, 5, 3); ctx.fillStyle = PAL[C.GR]; ctx.fillRect(x - 1, y - 1, 3, 2); ctx.fillStyle = PAL[C.GR2]; ctx.fillRect(x, y - 1, 1, 1); }
+  else if (b.kind === 'orb') { ctx.fillStyle = PAL[C.RD1]; ctx.fillRect(x - 2, y - 1, 5, 3); ctx.fillRect(x - 1, y - 2, 3, 5); ctx.fillStyle = PAL[C.RD2]; ctx.fillRect(x - 1, y - 1, 3, 3); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
   else { ctx.fillStyle = PAL[C.RD]; pxLine(ctx, x - dx * 6, y - dy * 6, x, y); ctx.fillStyle = PAL[C.RD2]; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
 }
 function drawTelegraphs(ctx, t) {
@@ -437,6 +469,14 @@ function drawTelegraphs(ctx, t) {
       pxLine(ctx, sx, sy, sx + Math.cos(a) * L, sy + Math.sin(a) * L, 1, late ? 0 : 3, Math.floor(t * 40));
       ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(Math.round(e.lockX) - 1, Math.round(e.lockY), 3, 1); ctx.fillRect(Math.round(e.lockX), Math.round(e.lockY) - 1, 1, 3);
     }
+    if (e.type === 'cbdc' && (e.state === 'beam' && !e.fired || e.state === 'dash' && !e.dashing)) {
+      const sx = e.x, sy = e.y, a = Math.atan2(e.lockY - sy, e.lockX - sx), L = e.state === 'beam' ? 420 : dist(sx, sy, e.lockX, e.lockY);
+      ctx.fillStyle = PAL[e.st < 0.4 ? C.RD2 : C.RD1]; if (e.st < 0.4 || Math.floor(t * 20) % 2) pxLine(ctx, sx, sy, sx + Math.cos(a) * L, sy + Math.sin(a) * L, e.st < 0.4 ? 2 : 1, e.st < 0.4 ? 0 : 4, Math.floor(t * 40));
+      ctx.fillStyle = PAL[C.RD2]; pxLine(ctx, sx, sy - e.z - 30, sx, sy, 1, 2);
+    }
+    if (e.type === 'cbdc' && e.state === 'ring' && Math.floor(t * 16) % 2) { ctx.fillStyle = PAL[C.RD2]; pxRing(ctx, e.x, e.y, 30 * (1 - e.st / 0.7) + 6, 0.62); }
+    if (e.type === 'printer' && e.state === 'wind') { const k = 1 - e.st / 0.9; ctx.fillStyle = PAL[C.GR1]; pxRing(ctx, e.x, e.y, 64, 0.62, 2); ctx.fillStyle = PAL[Math.floor(t * 20) % 2 ? C.GR2 : C.RD2]; pxRing(ctx, e.x, e.y, 64 * k, 0.62); }
+    if (e.type === 'printer' && e.state === 'print') { ctx.fillStyle = PAL[C.GR2]; pxRing(ctx, e.x, e.y, 22 + Math.sin(t * 20) * 3, 0.62, 2); }
     if (e.type === 'enforcer' && e.state === 'wind') {
       const R = e.elite ? 60 : 48, k = 1 - e.st / 1.05;
       ctx.fillStyle = PAL[C.RD1]; pxRing(ctx, e.x, e.y, R, 0.62, 2);
@@ -503,10 +543,15 @@ function drawLighting(camX, camY) {
   }
   // dynamic lights
   for (const f of G.flashes) L(f.x, f.y, f.r, f.col, f.int * (f.life / f.max));
-  for (const b of G.proj) L(b.x, b.y - b.z, b.kind === 'pellet' ? 14 : 22, b.owner === 'e' ? 'rd' : b.kind === 'pulse' ? 'cy' : 'or', 0.7);
+  for (const b of G.proj) L(b.x, b.y - b.z, b.kind === 'pellet' ? 14 : 22, b.kind === 'bill' ? 'gr' : b.owner === 'e' ? 'rd' : b.kind === 'pulse' ? 'cy' : 'or', 0.7);
+  for (const bm of G.beams) { const n = 6; for (let i = 0; i <= n; i++) L(lerp(bm.x0, bm.x1, i / n), lerp(bm.y0, bm.y1, i / n), 34, bm.col, bm.life / bm.max); }
+  for (const tu of G.turrets) L(tu.x, tu.y - 8, 26, 'cy', 0.45);
+  if (G.buddy && p.dead <= 0) L(G.buddy.x, G.buddy.y - 16, 26, 'or', 0.5);
   for (const e of G.enemies) {
     if (e.type === 'wraith') L(e.x, e.y - 10, 22, e.elite ? 'mg' : 'gr', 0.45);
     else if (e.type === 'drone') { L(e.x, e.y - e.z, 20, 'rd', 0.5); if (e.state === 'lock') L(e.lockX, e.lockY, 16, 'rd', 0.9); }
+    else if (e.type === 'printer') { L(e.x, e.y - 20, 70, 'gr', 0.7); if (e.state === 'wind') L(e.x, e.y, 70, 'rd', 1 - e.st); }
+    else if (e.type === 'cbdc') { L(e.x, e.y - e.z - 30, 110, 'rd', 0.9); L(e.x, e.y, 50, 'rd', 0.4); if ((e.state === 'beam' || e.state === 'dash') && !e.fired) L(e.lockX, e.lockY, 26, 'rd', 1); }
     else { L(e.x, e.y - 24, 24, 'rd', 0.5); if (e.state === 'wind') L(e.x, e.y, 60, 'rd', 1 - e.st); }
   }
   for (const k of G.picks) L(k.x, k.y - 3, k.type === 'coin' ? 14 : 18, k.type === 'coin' ? 'or' : k.type === 'part' ? 'cy' : 'rd', 0.6);
@@ -568,6 +613,13 @@ function drawHUD(ctx, t, camX, camY) {
   }
   // weapon slots
   WEAPON_ORDER.forEach((w, i) => { const x = 4 + i * 14, y = 45; panel(ctx, x, y, 12, 10, p.weapon === w ? C.BTC : C.SL3, C.K, 0.7); text(ctx, String(i + 1), x + 4, y + 2, p.owned[w] ? (p.weapon === w ? C.OR3 : C.PALE) : C.SL3, 'l', 1, -1); });
+  panel(ctx, 62, 45, 30, 10, (p.emp || 0) > 0 ? C.CY1 : C.SL3, C.K, 0.7); text(ctx, 'Q:' + (p.emp || 0), 65, 47, (p.emp || 0) > 0 ? C.CY2 : C.SL4, 'l', 1, -1);
+  if (G.boss && !G.boss.dead) {
+    const B = G.boss, bw = 220, bx = Math.round(VW / 2 - bw / 2), by = 36;
+    panel(ctx, bx - 4, by - 2, bw + 8, 20, B.type === 'cbdc' ? C.RD : C.GR1, C.K, 0.85);
+    text(ctx, BOSS_INFO[B.type].name + (B.type === 'cbdc' ? '  PHASE ' + B.phase : ''), VW / 2, by + 1, B.type === 'cbdc' ? C.RD2 : C.GR2, 'c');
+    bar(ctx, bx, by + 11, bw, 3, B.hp / B.maxhp, B.flash > 0 ? C.WHITE : B.type === 'cbdc' ? C.RD : C.GR, C.MID, 22);
+  }
   // --- chain status (top-centre)
   const cx = VW / 2;
   panel(ctx, cx - 84, 4, 168, 26, C.OR1);
@@ -611,7 +663,7 @@ function drawHUD(ctx, t, camX, camY) {
     ctx.fillStyle = PAL[C.BTC]; for (let i = 0; i < 4; i++) ctx.fillRect(Math.round(ex + Math.cos(a) * (8 + i)), Math.round(ey + Math.sin(a) * (8 + i)), 1, 1);
   }
   // toasts (right side)
-  G.toasts.forEach((b, i) => { const a = Math.min(1, b.t * 3, (b.max - b.t) * 6); ctx.globalAlpha = a; text(ctx, b.msg, VW - 8, 36 + i * 10, b.col, 'r'); ctx.globalAlpha = 1; });
+  const ty0 = G.boss ? 62 : 36; G.toasts.forEach((b, i) => { const a = Math.min(1, b.t * 3, (b.max - b.t) * 6); ctx.globalAlpha = a; text(ctx, b.msg, VW - 8, ty0 + i * 10, b.col, 'r'); ctx.globalAlpha = 1; });
   // banners
   for (const b of G.banners) {
     const k = 1 - b.t / b.max, a = Math.min(1, b.t * 2, k * 8);
@@ -648,7 +700,7 @@ function drawTerminal(ctx, t) {
   const dy = L.y0 + SHOP.length * L.rh;
   ctx.fillStyle = PAL[C.CY1]; ctx.fillRect(L.x + 6, dy - 1, L.w - 12, 1);
   if (G.hover >= 0) text(ctx, SHOP[G.hover].desc, L.x + 8, dy + 4, C.CY2);
-  else text(ctx, 'CLICK TO BUY  [1-3] SWAP WEAPONS IN FIELD', L.x + 8, dy + 4, C.SL5);
+  else text(ctx, 'CLICK TO BUY  [1-4] WEAPONS  [Q] EMP', L.x + 8, dy + 4, C.SL5);
   const hd = inRect(Input.vx, Input.vy, L.deploy), hc = inRect(Input.vx, Input.vy, L.close);
   panel(ctx, L.deploy.x, L.deploy.y, L.deploy.w, L.deploy.h, hd ? C.OR3 : C.BTC, hd ? C.OR1 : C.BR1, 1);
   text(ctx, 'DEPLOY WAVE ' + (G.wave + 1), L.deploy.x + L.deploy.w / 2, L.deploy.y + 4, C.WHITE, 'c');
@@ -663,7 +715,7 @@ function drawTitle(ctx, t) {
   ctx.drawImage(LOGO, lx, ly);
   text(ctx, 'A CYPHERPUNK NODE DEFENSE', VW / 2, ly + 40, C.CY2, 'c');
   ctx.fillStyle = PAL[C.BTC]; ctx.fillRect(VW / 2 - 90, ly + 52, 180, 1);
-  const lines = [['WASD', 'MOVE'], ['MOUSE', 'AIM'], ['LMB', 'FIRE'], ['RMB / SPACE', 'EMP BATON SHOVE'], ['R', 'RELOAD'], ['1-3 / WHEEL', 'WEAPONS'], ['E / TAB', 'TERMINAL (BETWEEN WAVES)']];
+  const lines = [['WASD', 'MOVE'], ['MOUSE', 'AIM'], ['LMB', 'FIRE'], ['RMB / SPACE', 'EMP BATON SHOVE'], ['R', 'RELOAD'], ['1-4 / WHEEL', 'WEAPONS'], ['Q', 'EMP GRENADE'], ['E / TAB', 'TERMINAL (BETWEEN WAVES)']];
   lines.forEach(([k, v], i) => { text(ctx, k, VW / 2 - 6, ly + 62 + i * 10, C.OR2, 'r'); text(ctx, v, VW / 2 + 6, ly + 62 + i * 10, C.PALE); });
   if (Math.floor(t * 2) % 2 === 0) text(ctx, 'CLICK TO BOOT NODE', VW / 2, VH - 30, C.WHITE, 'c', 1);
   text(ctx, 'DEFEND THE HASHRATE. STACK SATS. SURVIVE THE HALVING.', VW / 2, VH - 16, C.SL6, 'c');
@@ -745,9 +797,9 @@ function setupAutotest() {
   window.__autobot = on => {
     window.__bot = on ? () => {
       const p = G.player; let best = null, bd = 1e9;
-      for (const e of G.enemies) { if (!e.entered) continue; const d = dist2(e.x, e.y, p.x, p.y); if (d < bd) { bd = d; best = e; } }
+      for (const e of G.enemies) { if (!e.entered) continue; const d = dist2(e.x, e.y, p.x, p.y); if (d < bd) { bd = d; best = e; } } if (G.boss && G.boss.entered && dist(G.boss.x, G.boss.y, p.x, p.y) < 170 && Math.random() < 0.7) { best = G.boss; bd = dist2(best.x, best.y, p.x, p.y); }
       Input.k = {};
-      if (best) { Input.wx = best.x; Input.wy = best.y - 8; Input.vx = Input.wx - G.cam.x; Input.vy = Input.wy - G.cam.y; Input.mb[0] = true; const d = Math.sqrt(bd); if (d < 40) { Input.k.KeyS = best.y < p.y; Input.k.KeyW = best.y > p.y; Input.k.KeyA = best.x > p.x; Input.k.KeyD = best.x < p.x; } if (d < 22) Input.pressed.Space = true; }
+      if (best) { Input.wx = best.x; Input.wy = best.y - (best.hb ? 20 : 8); Input.vx = Input.wx - G.cam.x; Input.vy = Input.wy - G.cam.y; Input.mb[0] = true; const d = Math.sqrt(bd); if (d < 40) { Input.k.KeyS = best.y < p.y; Input.k.KeyW = best.y > p.y; Input.k.KeyA = best.x > p.x; Input.k.KeyD = best.x < p.x; } if (d < 22) Input.pressed.Space = true; }
       else { Input.mb[0] = false; const c = G.picks[0]; const tx = c ? c.x : World.node.x + Math.cos(G.t * 0.5) * 60, ty = c ? c.y : World.node.y + 40; Input.k.KeyA = p.x > tx + 6; Input.k.KeyD = p.x < tx - 6; Input.k.KeyW = p.y > ty + 6; Input.k.KeyS = p.y < ty - 6; }
       if (p.hp < 40) p.hp = p.maxhp; // god-mode for the soak test
     } : null;
