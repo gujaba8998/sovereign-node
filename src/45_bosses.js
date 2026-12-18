@@ -127,6 +127,7 @@ function killBoss(e) {
   for (let i = 0; i < 16; i++) dropPickup('coin', e.x, e.y, Math.round(sats / 16));
   for (let i = 0; i < (big ? 4 : 2); i++) dropPickup('part', e.x, e.y);
   dropPickup('med', e.x, e.y);
+  for (let i = 0; i < 10; i++) dropPickup('xp', e.x + rnd(-10, 10), e.y + rnd(-6, 6), big ? 8 : 4);
   G.player.emp = Math.min(9, (G.player.emp || 0) + 2);
   G.banner(BOSS_INFO[e.type].name + ' DOWN', big ? 'THE EYE IS BLIND. +400 SATS, +2 EMP' : 'THE PRESSES ARE SILENT. +150 SATS, +2 EMP', C.OR2, 3.5);
   Audio.block();
@@ -206,10 +207,10 @@ function railShot(p, mx, my) {
     const x = mx + Math.cos(a) * s, y = my + 11 + Math.sin(a) * s;
     const blk = World.pointBlocked(x, y);
     if (blk && !blk.friendly) { ex = x; ey = y - 11; FX.sparks(x, y, 11, 10, [C.CY2, C.WHITE], 110, a + Math.PI, 1); break; }
-    for (const e of G.enemies) if (!e.dead && !hit.has(e) && enemyHit(e, x, y, 3)) hit.add(e);
+    for (const e of G.enemies) if (!e.dead && !hit.has(e) && enemyHit(e, x, y, 3 + wBonus(p, 'rail') * 3)) hit.add(e);
   }
-  for (const e of hit) { hurtEnemy(e, WEAPONS.rail.dmg * p.dmgMult, Math.cos(a), Math.sin(a), WEAPONS.rail.kb, 'rail'); FX.sparks(e.x, e.y, 12, 10, [C.CY, C.CY2, C.WHITE], 120, a, 0.6); }
-  G.beams.push({ x0: mx, y0: my, x1: ex, y1: ey, life: 0.16, max: 0.16, col: 'cy', w: 2 });
+  for (const e of hit) { hurtEnemy(e, WEAPONS.rail.dmg * p.dmgMult * wDmg(p, 'rail'), Math.cos(a), Math.sin(a), WEAPONS.rail.kb, 'rail'); FX.sparks(e.x, e.y, 12, 10, [C.CY, C.CY2, C.WHITE], 120, a, 0.6); }
+  G.beams.push({ x0: mx, y0: my, x1: ex, y1: ey, life: 0.16, max: 0.16, col: 'cy', w: 2 + wBonus(p, 'rail') * 2 });
   if (hit.size >= 2) { G.hitstop = Math.max(G.hitstop, 0.045); FX.pop(p.x, p.y - 34, 'PIERCE x' + hit.size, C.CY2); }
   Audio.boom(0.4); Audio.osc('sawtooth', 3000, 200, 0.25, 0.12); Audio.osc('sine', 90, 40, 0.3, 0.4);
 }

@@ -113,6 +113,7 @@ function bakeBosses() {
   ATLAS.turret = mkSpr(paintTurretBase(), 9, 17);
   ATLAS.buddy = [0, 1].map(f => mkSpr(paintBuddy(f), 7, 9));
   ATLAS.nade = mkSpr(paintNade(), 3, 5);
+  ATLAS.fx.xp = [0, 1].map(f => { const p = new Pnt(7, 9); p.glow = true; ['0001000', '0011100', '0112210', '1122221', '0122210', '0012100', '0001000'].forEach((r, y) => { for (let x = 0; x < 7; x++) if (r[x] !== '0') p.set(x, y + 1, f && r[x] === '2' ? C.WHITE : [0, C.CY1, C.CY, C.CY2][+r[x]]); }); p.glow = false; return mkSpr(p.outline(C.CY0), 3, 8); });
   // railgun weapon (added to the rotation-baked set)
   const p = new Pnt(21, 7), gx = 3, gy = 4;
   p.boxV(1, 2, 19, 2, [C.SL3, C.SL4, C.SL5, C.SL6, C.PALE], 0.95, 0.4);

@@ -25,7 +25,7 @@ const G = {
   state: 'title', t: 0, cam: { x: 0, y: 0, tx: 0, ty: 0, trauma: 0, kx: 0, ky: 0 }, hitstop: 0,
   reset() {
     this.enemies = []; this.proj = []; this.parts = []; this.picks = []; this.flashes = []; this.pops = []; this.rings = []; this.arcs = []; this.swings = [];
-    this.player = makePlayer(); this.upg = {}; this.turrets = []; this.buddy = null; this.nades = []; this.beams = []; this.timers = []; this.boss = null; this.sats = 40; this.hashParts = 0; this.epoch = 0; this.wave = 0;
+    this.player = makePlayer(); this.upg = {}; this.turrets = []; this.buddy = null; this.nades = []; this.beams = []; this.timers = []; this.boss = null; this.cards = null; this.pendingLv = 0; this.sats = 40; this.hashParts = 0; this.epoch = 0; this.wave = 0;
     this.nodeS = { hp: 400, maxHp: 400, shield: 80, maxShield: 80, lastHit: 9, shieldFx: 0, hitFx: 0, pulse: 0 };
     this.height = 840000; this.blockProg = 0.35; this.phase = 'inter'; this.interT = 6; this.queue = []; this.spawnT = 0;
     this.banners = []; this.toasts = []; this.ambT = 0; this.halvingFx = 0; this.hurtFx = 0; this.coinCombo = 0; this.coinComboT = 0; this.satsFx = 0;
@@ -100,6 +100,7 @@ const G = {
     if (this.state === 'over') { this.overT += dt; this.updateWorld(dt, true); if (this.overT > 1.2 && (I.clicked || I.pressed.Enter)) this.start(); return; }
     // terminal modal
     const p = this.player, nearTerm = dist(p.x, p.y, World.terminal.x, World.terminal.y) < 34;
+    if (this.cards) { updateLevelUp(dt); return; }
     if (this.terminal) {
       this.updateTerminal(); return;
     }
@@ -132,7 +133,7 @@ const G = {
       N.lastHit += dt; if (N.lastHit > 3 && N.shield < N.maxShield) N.shield = Math.min(N.maxShield, N.shield + (6 + 3 * (this.upg.shield || 0)) * dt);
     }
     N.shieldFx -= dt; N.hitFx -= dt; N.pulse = Math.max(0, N.pulse - dt * 1.5);
-    if (!frozen) updateHelpers(dt); else { for (const tm of this.timers) { tm.t -= dt; if (tm.t <= 0 && !tm.done) { tm.done = true; tm.fn(); } } this.timers = this.timers.filter(tm => !tm.done); }
+    if (!frozen) { updateHelpers(dt); updateSkills(dt); } else { for (const tm of this.timers) { tm.t -= dt; if (tm.t <= 0 && !tm.done) { tm.done = true; tm.fn(); } } this.timers = this.timers.filter(tm => !tm.done); }
     for (const e of this.enemies) updateEnemy(e, dt);
     separateEnemies();
     this.enemies = this.enemies.filter(e => !e.dead);
@@ -305,7 +306,7 @@ function render(alpha) {
   for (const k of G.picks) {
     if (!inView(k.x, k.y)) continue;
     const blink = k.life < 5 && Math.floor(t * 8) % 2 === 0; if (blink) continue;
-    const s = k.type === 'coin' ? ATLAS.fx.coin[Math.floor(k.t * 10 + k.x) % 4] : k.type === 'part' ? ATLAS.fx.part : ATLAS.fx.med;
+    const s = k.type === 'coin' ? ATLAS.fx.coin[Math.floor(k.t * 10 + k.x) % 4] : k.type === 'xp' ? ATLAS.fx.xp[Math.floor(k.t * 3 + k.x) % 7 === 0 ? 1 : 0] : k.type === 'part' ? ATLAS.fx.part : ATLAS.fx.med;
     const bob = k.z > 0 ? Math.round(k.z) : Math.round(Math.sin(k.t * 4 + k.x) * 1 + 1);
     shadows.push([k.x, k.y, 4]);
     addDraw(k.y, g => drawSpr(g, s, k.x, k.y - bob), g => drawSprE(g, s, k.x, k.y - bob), false);
@@ -354,6 +355,7 @@ function render(alpha) {
   for (const s of World.signs) { const f = signFlicker(s, t); if (f < 1) { ctx.globalAlpha = 1 - f; ctx.fillStyle = PAL[C.K]; ctx.fillRect(s.x - 18, s.y - 7, 36, 13); ctx.globalAlpha = 1; } }
   for (const d of L) if (d.efn) d.efn(ctx);
   for (const r of World.roofs) { ctx.globalAlpha = r.alpha; if (r.spr.e) ctx.drawImage(r.spr.e, r.x, r.y - r.H); ctx.globalAlpha = 1; }
+  drawSkills(ctx, t);
   drawTelegraphs(ctx, t);
   for (const b of G.proj) drawProjGlow(ctx, b);
   for (const q of G.parts) {
@@ -404,10 +406,10 @@ function render(alpha) {
   if (G.hurtFx > 0) { ctx.globalAlpha = G.hurtFx; ctx.fillStyle = PAL[C.RD]; for (let i = 0; i < VW; i++) { if (bayer(i, 0) < 0.5) continue; ctx.fillRect(i, 0, 1, 3); ctx.fillRect(i, VH - 3, 1, 3); } for (let j = 0; j < VH; j++) { ctx.fillRect(0, j, 3, 1); ctx.fillRect(VW - 3, j, 3, 1); } ctx.globalAlpha = 1; }
   // ---- UI
   if (G.state === 'title') drawTitle(ctx, t);
-  else { drawHUD(ctx, t, camX, camY); if (G.terminal) drawTerminal(ctx, t); if (G.state === 'over') drawGameOver(ctx, t); }
+  else { drawHUD(ctx, t, camX, camY); if (G.terminal) drawTerminal(ctx, t); if (G.cards) drawLevelUp(ctx, t); if (G.state === 'over') drawGameOver(ctx, t); }
   // crosshair
   if (G.state !== 'title') {
-    if (G.terminal || G.state === 'over') { drawCursor(ctx); }
+    if (G.terminal || G.cards || G.state === 'over') { drawCursor(ctx); }
     else {
       const ex = p.reloading > 0 ? 2 : Math.round(p.recoil); const cs = ATLAS.fx.cross;
       const cx = Math.round(Input.vx), cy = Math.round(Input.vy);
@@ -554,7 +556,8 @@ function drawLighting(camX, camY) {
     else if (e.type === 'cbdc') { L(e.x, e.y - e.z - 30, 110, 'rd', 0.9); L(e.x, e.y, 50, 'rd', 0.4); if ((e.state === 'beam' || e.state === 'dash') && !e.fired) L(e.lockX, e.lockY, 26, 'rd', 1); }
     else { L(e.x, e.y - 24, 24, 'rd', 0.5); if (e.state === 'wind') L(e.x, e.y, 60, 'rd', 1 - e.st); }
   }
-  for (const k of G.picks) L(k.x, k.y - 3, k.type === 'coin' ? 14 : 18, k.type === 'coin' ? 'or' : k.type === 'part' ? 'cy' : 'rd', 0.6);
+  skillLights(L);
+  for (const k of G.picks) L(k.x, k.y - 3, k.type === 'coin' || k.type === 'xp' ? 12 : 18, k.type === 'coin' ? 'or' : k.type === 'part' || k.type === 'xp' ? 'cy' : 'rd', 0.6);
   for (const q of G.parts) if (q.em && q.kind === 'smoke') L(q.x, q.y - q.z, 12, 'or', 0.4 * q.life / q.max);
   for (const a of G.arcs) { const m = a.pts[a.pts.length >> 1]; L(m[0], m[1], 30, 'cy', 0.8); }
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
@@ -601,10 +604,12 @@ function bar(ctx, x, y, w, h, k, col, back = C.RD0, seg = 0) {
 }
 function drawHUD(ctx, t, camX, camY) {
   const p = G.player, N = G.nodeS, F = ATLAS.fx;
+  // --- XP bar (full width, survivor-style)
+  { const k = p.xp / xpNeed(p.lvl); ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, 3); ctx.fillStyle = PAL[C.CY0]; ctx.fillRect(0, 0, VW, 2); ctx.fillStyle = PAL[C.CY]; ctx.fillRect(0, 0, Math.round(VW * k), 2); ctx.fillStyle = PAL[C.CY2]; ctx.fillRect(Math.max(0, Math.round(VW * k) - 2), 0, 2, 2); }
   // --- operator (top-left)
   panel(ctx, 4, 4, 122, 38);
   ctx.drawImage(F.icoHeart, 9, 9); bar(ctx, 19, 10, 100, 4, p.hp / p.maxhp, p.hp / p.maxhp < 0.3 && Math.floor(t * 6) % 2 ? C.RD2 : C.RD, C.RD0, 10);
-  text(ctx, WEAPONS[p.weapon].name, 9, 18, C.CY2);
+  text(ctx, WEAPONS[p.weapon].name + (p.wl[p.weapon] > 1 ? ' +' + (p.wl[p.weapon] - 1) : ''), 9, 18, C.CY2);
   const mag = playerMag(p, p.weapon), am = p.ammo[p.weapon];
   if (p.reloading > 0) { text(ctx, 'RELOADING', 9, 29, Math.floor(t * 8) % 2 ? C.OR2 : C.BTC); bar(ctx, 66, 31, 52, 3, 1 - p.reloading / p.reloadMax, C.CY, C.SL1); }
   else {
@@ -613,6 +618,9 @@ function drawHUD(ctx, t, camX, camY) {
   }
   // weapon slots
   WEAPON_ORDER.forEach((w, i) => { const x = 4 + i * 14, y = 45; panel(ctx, x, y, 12, 10, p.weapon === w ? C.BTC : C.SL3, C.K, 0.7); text(ctx, String(i + 1), x + 4, y + 2, p.owned[w] ? (p.weapon === w ? C.OR3 : C.PALE) : C.SL3, 'l', 1, -1); });
+  panel(ctx, 96, 45, 30, 10, C.CY, C.K, 0.7); text(ctx, 'LV' + p.lvl, 98, 47, C.CY2, 'l', 1, -1);
+  // skill pips
+  Object.keys(SKILLS).forEach((id, i) => { const l = p.skills[id] || 0; if (!l) return; const x = 4 + i * 30, y = 58; panel(ctx, x, y, 28, 9, SKILLS[id].col, C.K, 0.6); text(ctx, id.slice(0, 2) + l, x + 3, y + 1, SKILLS[id].col, 'l', 1, -1); });
   panel(ctx, 62, 45, 30, 10, (p.emp || 0) > 0 ? C.CY1 : C.SL3, C.K, 0.7); text(ctx, 'Q:' + (p.emp || 0), 65, 47, (p.emp || 0) > 0 ? C.CY2 : C.SL4, 'l', 1, -1);
   if (G.boss && !G.boss.dead) {
     const B = G.boss, bw = 220, bx = Math.round(VW / 2 - bw / 2), by = 36;
@@ -799,6 +807,7 @@ function setupAutotest() {
       const p = G.player; let best = null, bd = 1e9;
       for (const e of G.enemies) { if (!e.entered) continue; const d = dist2(e.x, e.y, p.x, p.y); if (d < bd) { bd = d; best = e; } } if (G.boss && G.boss.entered && dist(G.boss.x, G.boss.y, p.x, p.y) < 170 && Math.random() < 0.7) { best = G.boss; bd = dist2(best.x, best.y, p.x, p.y); }
       Input.k = {};
+      if (G.cards) { pickCard(0); return; }
       if (best) { Input.wx = best.x; Input.wy = best.y - (best.hb ? 20 : 8); Input.vx = Input.wx - G.cam.x; Input.vy = Input.wy - G.cam.y; Input.mb[0] = true; const d = Math.sqrt(bd); if (d < 40) { Input.k.KeyS = best.y < p.y; Input.k.KeyW = best.y > p.y; Input.k.KeyA = best.x > p.x; Input.k.KeyD = best.x < p.x; } if (d < 22) Input.pressed.Space = true; }
       else { Input.mb[0] = false; const c = G.picks[0]; const tx = c ? c.x : World.node.x + Math.cos(G.t * 0.5) * 60, ty = c ? c.y : World.node.y + 40; Input.k.KeyA = p.x > tx + 6; Input.k.KeyD = p.x < tx - 6; Input.k.KeyW = p.y > ty + 6; Input.k.KeyS = p.y < ty - 6; }
       if (p.hp < 40) p.hp = p.maxhp; // god-mode for the soak test
