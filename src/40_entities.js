@@ -63,7 +63,7 @@ function playerMag(p, w) { return Math.round(WEAPONS[w].mag * p.magMult); }
 function updatePlayer(p, dt) {
   if (p.dead > 0) {
     p.dead -= dt;
-    if (p.dead <= 0) { p.hp = p.maxhp; p.x = World.node.x; p.y = World.node.y + 46; p.inv = 2; FX.ring(p.x, p.y, 30, C.CY, 0.5); FX.pop(p.x, p.y - 30, 'REBOOTED', C.CY2); }
+    if (p.dead <= 0) { const RN = World.nearNode(p.x, p.y), rp = RN ? RN.pr : World.node; p.hp = p.maxhp; p.x = rp.x; p.y = rp.y + 46; p.inv = 2; FX.ring(p.x, p.y, 30, C.CY, 0.5); FX.pop(p.x, p.y - 30, 'REBOOTED', C.CY2); }
     return;
   }
   const I = Input;
@@ -174,35 +174,27 @@ function hurtPlayer(p, dmg, dx = 0, dy = 0) {
 // ---------------------------------------------------------------------------
 // NODE
 // ---------------------------------------------------------------------------
-function damageNode(amount, x, y) {
-  if (G.state !== 'play') return;
-  const N = G.nodeS; N.lastHit = 0;
-  if (N.shield > 0) {
-    N.shield -= amount; Audio.shieldHit();
-    if (x !== undefined && Math.random() < 0.5) FX.sparks(x, y, 10, 3, [C.CY, C.CY2], 60);
-    N.shieldFx = 0.15;
-    if (N.shield < 0) { N.hp += N.shield; N.shield = 0; }
-  } else { N.hp -= amount; if (x !== undefined && Math.random() < 0.6) FX.sparks(x, y, 14, 3, [C.BTC, C.OR2, C.WHITE], 70); N.hitFx = 0.12; }
-  if (N.hp <= 0) { N.hp = 0; G.gameOver(); }
-}
+// damageNode lives in 37_nodes.js (multi-node network)
 
 // ---------------------------------------------------------------------------
 // ENEMIES
 // ---------------------------------------------------------------------------
 function spawnEnemy(type, gate, elite) {
-  const ep = G.epoch, m = 1 + ep * 0.4 + (G.wave - 1) * 0.07;
+  const ep = G.epoch, m = (1 + ep * 0.4 + (G.wave - 1) * 0.07) * (World.stage ? World.stage.diff : 1);
   const e = { type, x: gate.sx + rnd(-6, 6), y: gate.sy + rnd(-6, 6), entry: { x: gate.ex + rnd(-8, 8), y: gate.ey + rnd(-6, 6) }, entered: false, kvx: 0, kvy: 0, flash: 0, stun: 0, t: rnd(0, 10), dead: false, elite: !!elite, flip: false, atk: 0 };
   if (type === 'wraith') Object.assign(e, { hp: 11 * m, r: 5, spd: rnd(50, 64) * (elite ? 1.3 : 1), kbRes: 0, latched: false, sats: Math.random() < 0.55 ? 1 : 0 });
   if (type === 'drone') Object.assign(e, { hp: 40 * m, r: 6, spd: 60, kbRes: 0.3, z: 16, state: 'move', st: rnd(1, 2), lock: null, sats: 6, orbit: rnd(0, 6.28) });
   if (type === 'enforcer') Object.assign(e, { hp: 150 * m * (elite ? 1.3 : 1), r: 9, spd: 24, kbRes: 0.8, state: 'walk', st: 0, sats: 15 });
   if (type === 'printer') Object.assign(e, { hp: 1100 * m, r: 15, spd: 20, kbRes: 0.97, state: 'walk', st: 0, sprayT: 3, printT: 5, slamT: 2, sats: 0, boss: true, hb: [17, 38, 4] });
   if (type === 'cbdc') Object.assign(e, { hp: 3000 * m, r: 20, spd: 34, kbRes: 1, state: 'idle', st: 2, z: 26, orbit: -Math.PI / 2, phase: 1, sats: 0, boss: true, hb: [22, 90, 6] });
+  spawnExtra(e, type, m, elite);
   e.maxhp = e.hp; G.enemies.push(e); if (e.boss) G.boss = e; return e;
 }
 function hurtEnemy(e, dmg, nx, ny, kb, src) {
   if (e.dead) return;
   let crit = false; if (G.player.crit && src !== 'aura' && Math.random() < G.player.crit) { dmg *= 2; crit = true; }
   e.hp -= dmg; e.flash = 2;
+  if (e.type === 'quantum') e.crack = Math.max(0, e.crack - dmg / e.maxhp * 320);
   e.kvx += nx * kb * (1 - e.kbRes); e.kvy += ny * kb * (1 - e.kbRes);
   if (src !== 'arc') FX.pop(e.x + rnd(-4, 4), e.y - (e.hb ? e.hb[1] : e.type === 'enforcer' ? 34 : 26) - (e.z || 0), crit ? Math.round(dmg) + '!' : Math.round(dmg), crit ? C.RD2 : dmg >= 20 ? C.OR3 : C.WHITE);
   Audio.hit();
@@ -223,13 +215,15 @@ function killEnemy(e, src, nx = 0, ny = 0) {
     for (let i = 0; i < 5; i++) FX.part({ x: e.x, y: e.y, z: e.z, vx: rnd(-60, 60), vy: rnd(-40, 40), vz: rnd(20, 70), g: 260, life: 4, max: 4, kind: 'debris', spr: pick(ATLAS.fx.debris), bounce: 1, drag: 0.97 });
     G.hitstop = Math.max(G.hitstop, 0.045);
     if (Math.random() < 0.3) dropPickup('part', e.x, e.y);
+  } else if (e.type === 'scam' || e.type === 'hacker' || e.type === 'aidecoy') {
+    killEnemy2(e, src, nx, ny);
   } else {
     FX.explode(e.x, e.y - 6, 1.4); World.stamp('crater', e.x, e.y); World.stamp('oil', e.x + 8, e.y + 2);
     for (let i = 0; i < 8; i++) FX.part({ x: e.x, y: e.y, z: 14, vx: rnd(-80, 80), vy: rnd(-50, 50), vz: rnd(30, 90), g: 260, life: 5, max: 5, kind: 'debris', spr: pick(ATLAS.fx.debris), bounce: 1, drag: 0.97 });
     G.hitstop = Math.max(G.hitstop, 0.045); FX.shake(0.5);
     dropPickup('part', e.x, e.y); if (Math.random() < 0.35) dropPickup('med', e.x + 6, e.y);
   }
-  const xpv = e.type === 'wraith' ? 1 : e.type === 'drone' ? 3 : 6;
+  const xpv = e.type === 'wraith' ? 1 : e.type === 'scam' || e.type === 'aidecoy' ? 2 : e.type === 'drone' ? 3 : e.type === 'hacker' ? 4 : 6;
   dropPickup('xp', e.x + rnd(-3, 3), e.y, xpv);
   // transaction fees
   const fee = Math.round(e.sats * G.rewardScale());
@@ -240,12 +234,18 @@ function enemyMove(e, tx, ty, spd, dt) {
   e.x += dx / d * spd * dt; e.y += dy / d * spd * dt; if (Math.abs(dx) > 1) e.flip = dx < 0;
 }
 function updateEnemy(e, dt) {
-  const p = G.player, N = World.node;
+  const p = G.player, N = World.nearNode(e.x, e.y) || World.node;
   e.t += dt; if (e.flash > 0) e.flash--; e.stun -= dt;
   // knockback velocity
   e.x += e.kvx * dt; e.y += e.kvy * dt; const kd = Math.pow(0.0008, dt); e.kvx *= kd; e.kvy *= kd;
   if (!e.entered && dist(e.x, e.y, e.entry.x, e.entry.y) < 10) e.entered = true;
-  if (e.boss) { if (e.stun <= 0) updateBoss(e, dt); else if (e.type === 'cbdc') e.z = Math.max(8, e.z - dt * 20); if (e.entered) { e.x = clamp(e.x, 20, WORLD - 20); e.y = clamp(e.y, 80, WORLD - 14); } return; }
+  if (e.boss) { if (e.stun <= 0) updateBoss(e, dt); else if (e.fly) e.z = Math.max(8, e.z - dt * 20); if (e.entered) { e.x = clamp(e.x, 20, WORLD - 20); e.y = clamp(e.y, 80, WORLD - 14); } return; }
+  if (e.type === 'scam' || e.type === 'hacker' || e.type === 'aidecoy') {
+    updateEnemy2(e, dt);
+    if (!e.fly && e.entered) World.collideCircle(e, e.r);
+    if (e.entered) { e.x = clamp(e.x, 8, WORLD - 8); e.y = clamp(e.y, 70, WORLD - 8); }
+    return;
+  }
   const stunned = e.stun > 0, alive = p.dead <= 0;
   const pd = dist(e.x, e.y, p.x, p.y);
   if (e.type === 'wraith') {
@@ -318,7 +318,7 @@ function updateEnemy(e, dt) {
 function separateEnemies() {
   const E = G.enemies;
   for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) {
-    const a = E[i], b = E[j]; if (a.dead || b.dead || (a.type === 'drone' || a.type === 'cbdc') !== (b.type === 'drone' || b.type === 'cbdc')) continue;
+    const a = E[i], b = E[j]; if (a.dead || b.dead || !!a.fly !== !!b.fly) continue;
     const dx = b.x - a.x, dy = b.y - a.y, r = a.r + b.r, d2 = dx * dx + dy * dy;
     if (d2 < r * r && d2 > 0.01) { const d = Math.sqrt(d2), o = (r - d) / 2, nx = dx / d, ny = dy / d; const wa = a.boss ? 0 : a.type === 'enforcer' ? 0.2 : 1, wb = b.boss ? 0 : b.type === 'enforcer' ? 0.2 : 1; a.x -= nx * o * wa; a.y -= ny * o * wa; b.x += nx * o * wb; b.y += ny * o * wb; }
   }
@@ -333,7 +333,7 @@ function updateProj(b, dt) {
     b.px = b.x; b.py = b.y;
     b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
     const blk = World.pointBlocked(b.x, b.y);
-    if (blk && !(b.owner === 'e' && blk === World.node) && !(b.owner === 'p' && blk.friendly)) {
+    if (blk && !(b.owner === 'e' && blk.type === 'node') && !(b.owner === 'p' && blk.friendly)) {
       FX.sparks(b.x, b.y, b.z, 5, b.owner === 'e' ? [C.RD, C.RD2] : [C.OR2, C.WHITE, C.CY2], 80, Math.atan2(-b.vy, -b.vx), 1);
       FX.flash(b.x, b.y, 18, b.owner === 'e' ? 'rd' : 'or', 0.05); Audio.clink();
       b.life = 0; return;
@@ -351,7 +351,7 @@ function updateProj(b, dt) {
       }
     } else {
       const p = G.player;
-      if (p.dead <= 0 && dist2(b.x, b.y, p.x, p.y - 4) < (b.kind === 'orb' ? 64 : 49)) { const sp = Math.hypot(b.vx, b.vy); hurtPlayer(p, b.dmg, b.vx / sp, b.vy / sp); b.life = 0; return; }
+      if (p.dead <= 0 && dist2(b.x, b.y, p.x, p.y - 4) < (b.kind === 'orb' || b.kind === 'qbit' ? 64 : 49)) { const sp = Math.hypot(b.vx, b.vy); hurtPlayer(p, b.dmg, b.vx / sp, b.vy / sp); b.life = 0; return; }
       if (World.distToNode(b.x, b.y) < 2) { damageNode(b.dmg, b.x, b.y); b.life = 0; FX.sparks(b.x, b.y, 12, 6, [C.CY, C.CY2], 70); return; }
     }
   }
@@ -384,7 +384,7 @@ function updatePick(k, dt) {
   const p = G.player;
   k.t += dt; k.life -= dt;
   k.vz -= 300 * dt; k.z += k.vz * dt; if (k.z < 0) { k.z = 0; k.vz = -k.vz * 0.45; if (Math.abs(k.vz) < 15) k.vz = 0; k.vx *= 0.7; k.vy *= 0.7; if (k.type === 'coin' && Math.abs(k.vz) > 10) Audio.clink(); }
-  k.x += k.vx * dt; k.y += k.vy * dt; k.vx *= Math.pow(0.2, dt); k.vy *= Math.pow(0.2, dt);
+  k.x += k.vx * dt; k.y += k.vy * dt; k.vx *= Math.pow(0.2, dt); k.vy *= Math.pow(0.2, dt); k.x = clamp(k.x, 6, WORLD - 6); k.y = clamp(k.y, 70, WORLD - 6);
   if (p.dead > 0) return;
   const d = dist(k.x, k.y, p.x, p.y - 4), mag = 34 + (G.upg.magnet || 0) * 20 + p.magBonus + (k.type === 'xp' ? 14 : 0) + (p.evo && p.evo.orbs ? 40 : 0);
   if (d < mag && k.t > 0.35) { const f = (1 - d / mag) * 600 + 80; k.x += (p.x - k.x) / d * f * dt; k.y += (p.y - 4 - k.y) / d * f * dt; }

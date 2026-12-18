@@ -6,14 +6,17 @@ const World = {
   flow: null, gates: [], node: null, terminal: null,
   PCLAMP: { x0: 12, x1: WORLD - 12, y0: 78, y1: WORLD - 12 },
 
-  build() {
+  stage: null,
+  build(stage) {
+    this.stage = stage || STAGES[0];
     const rng = mulberry32(1337);
     this.puddles = [
       { x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 },
       { x: 90, y: 120, rx: 18, ry: 5 }, { x: 200, y: 420, rx: 26, ry: 9 }, { x: 380, y: 400, rx: 18, ry: 7 },
-      { x: 500, y: 330, rx: 20, ry: 7 }, { x: 288, y: 470, rx: 30, ry: 8 }, { x: 70, y: 380, rx: 15, ry: 6 }, { x: 520, y: 500, rx: 22, ry: 8 },
+      { x: 500, y: 330, rx: 20, ry: 7 }, { x: 300, y: 432, rx: 30, ry: 8 }, { x: 70, y: 380, rx: 15, ry: 6 }, { x: 520, y: 500, rx: 22, ry: 8 },
     ];
     this.bakeFloor(rng);
+    paintSlotPlates(this.floor.getContext('2d'));
     this.bakeFacade(rng);
     [this.decal, this.decalX] = mkCanvas(WORLD, WORLD);
     this.placeProps();
@@ -156,6 +159,8 @@ const World = {
       // awning stripe
       for (let xx = -2; xx < sw + 2; xx++) { p.set(sxx + xx, 38, C.SL5); p.set(sxx + xx, 39, ((xx >> 2) & 1) ? C.RD1 : C.SL2); }
     });
+    // national flags on parapet poles
+    for (const fx of [22, 124, 246, 314, 452, 556]) { p.line(fx, 1, fx, 16, C.SL5); p.set(fx, 0, C.OR2); paintFlag(p, fx + 1, 2, this.stage.flag, 11, 7, fx * 0.1); }
     // facade base shadow
     for (let i = 0; i < WORLD; i++) { p.set(i, H - 1, C.K); if (hash2(i, 1, 2) > 0.5) p.set(i, H - 2, C.MID); }
     const [fc, fx] = mkCanvas(WORLD, H); fx.drawImage(p.toCanvas(), 0, 0);
@@ -169,8 +174,8 @@ const World = {
       text(ex, s, x, y, col, 'l', 1, -1);
       this.signs.push({ x: x + w / 2, y: y + 4, col, flick: Math.random() });
     };
-    sign('HODL', 40, 27, C.MAG, C.PU1); sign('NO KYC', 150, 27, C.CY, C.CY1); sign('~ ATM', 336, 27, C.BTC, C.OR1);
-    sign('24/7', 420, 27, C.RD2, C.RD1); sign('RAMEN', 500, 27, C.OR2, C.OR1);
+    const SG = this.stage.signs, SX0 = [40, 150, 336, 420, 494];
+    SG.forEach(([s, col, fr], i) => sign(s, SX0[i] - (i === 4 ? Math.max(0, textW(s) - 40) : 0), 27, col, fr));
     this.facadeE = ec;
   },
 
@@ -184,7 +189,10 @@ const World = {
     const P = ATLAS.props;
     this.props = []; this.boxes = []; this.lamps = []; this.roofs = [];
     // the Bitcoin Node + racks + terminal
-    this.node = this.addProp('node', 288, 318, P.node, [44, 14], { friendly: true });
+    this.node = this.addProp('node', 288, 318, P.node, [44, 14], { friendly: true, nodeIdx: 0 });
+    this.nodeProps = [this.node];
+    NODE_SLOTS.slice(1).forEach((sl, i) => this.nodeProps.push(this.addProp('node', sl.x, sl.y, P.node, [44, 14], { friendly: true, nodeIdx: i + 1, off: true })));
+    const st = this.stage;
     this.addProp('rack', 246, 300, P.rack[0], [16, 7], { anim: P.rack, friendly: true });
     this.addProp('rack', 330, 300, P.rack[1], [16, 7], { anim: P.rack, friendly: true });
     this.addProp('rack', 246, 346, P.rack[1], [16, 7], { anim: P.rack, friendly: true });
@@ -193,11 +201,11 @@ const World = {
     for (const [x, y] of [[238, 268], [338, 268], [238, 386], [338, 386]]) this.addProp('barrier', x, y, P.barrier, [32, 8], { shoot: false });
     for (const [x, y] of [[206, 290], [206, 356], [372, 290], [372, 356]]) this.addProp('sandbags', x, y, P.sandbags, [24, 8], { shoot: false });
     // street props
-    this.addProp('car', 120, 256, P.car, [46, 13]);
-    this.addProp('car', 470, 470, P.car, [46, 13], { flip: true });
-    this.addProp('dumpster', 486, 214, P.dumpster, [32, 11]);
+    if (st.id !== 'th' && st.id !== 'us') this.addProp('car', 120, 256, P.car, [46, 13]);
+    this.addProp('car', 470, 470, st.id === 'us' ? ATLAS.stage.taxi : P.car, [46, 13], { flip: true });
+    if (st.id !== 'jp') this.addProp('dumpster', 486, 214, P.dumpster, [32, 11]);
     this.addProp('trash', 512, 220, P.trash, null); this.addProp('trash', 462, 222, P.trash, null);
-    for (const [x, y] of [[420, 314], [438, 314], [150, 480], [168, 480], [159, 466]]) this.addProp('crate', x, y, P.crate, [16, 9]);
+    for (const [x, y] of [[392, 306], [150, 480], [168, 480], [159, 466]]) this.addProp('crate', x, y, P.crate, [16, 9]);
     for (const [x, y] of [[100, 330], [470, 360]]) this.addProp('barrier', x, y, P.barrierS, [18, 8], { shoot: false });
     for (const [x, y] of [[248, 132], [264, 140], [338, 128], [80, 210], [520, 390]]) this.addProp('cone', x, y, P.cone, null);
     // lamps
@@ -219,6 +227,7 @@ const World = {
       { sx: 176, sy: WORLD + 18, ex: 176, ey: WORLD - 24 }, { sx: 432, sy: WORLD + 18, ex: 432, ey: WORLD - 24 },
       { sx: 288, sy: 30, ex: 288, ey: 92 },
     ];
+    placeStageProps(this, st);
   },
 
   addRoof(x, y, w, h, H, style) {
@@ -255,6 +264,7 @@ const World = {
   // ---- collision helpers (foot-level AABBs)
   collideCircle(e, r) {
     for (const b of this.boxes) {
+      if (b.off) continue;
       const cx = clamp(e.x, b.bx, b.bx + b.bw), cy = clamp(e.y, b.by, b.by + b.bh);
       const dx = e.x - cx, dy = e.y - cy, d2 = dx * dx + dy * dy;
       if (d2 < r * r) {
@@ -267,12 +277,20 @@ const World = {
     }
   },
   pointBlocked(x, y) {
-    for (const b of this.boxes) if (b.shoot && x >= b.bx && x <= b.bx + b.bw && y >= b.by - 2 && y <= b.by + b.bh) return b;
+    for (const b of this.boxes) if (b.shoot && !b.off && x >= b.bx && x <= b.bx + b.bw && y >= b.by - 2 && y <= b.by + b.bh) return b;
     return null;
   },
+  boxDist(b, x, y) { const cx = clamp(x, b.bx, b.bx + b.bw), cy = clamp(y, b.by, b.by + b.bh); return Math.hypot(x - cx, y - cy); },
+  // nearest ALIVE node state (G.nodes entry) to a world point
+  nearNode(x, y) {
+    if (!G.nodes) return null;
+    let best = null, bd = 1e9;
+    for (const n of G.nodes) { if (n.state !== 'alive') continue; const d = this.boxDist(n.pr, x, y); if (d < bd) { bd = d; best = n; } }
+    return best;
+  },
   distToNode(x, y) {
-    const b = this.node; const cx = clamp(x, b.bx, b.bx + b.bw), cy = clamp(y, b.by, b.by + b.bh);
-    return Math.hypot(x - cx, y - cy);
+    if (!G.nodes) return this.boxDist(this.node, x, y);
+    const n = this.nearNode(x, y); return n ? this.boxDist(n.pr, x, y) : 1e9;
   },
 
   // ---- BFS flow field toward the node
@@ -281,7 +299,7 @@ const World = {
     for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
       const cx = tx * TS + 8, cy = ty * TS + 8;
       if (cy < 64 && !(tx === 17 || tx === 18)) { blocked[ty * N + tx] = 1; continue; }
-      for (const b of this.boxes) if (b !== this.node && cx > b.bx - 5 && cx < b.bx + b.bw + 5 && cy > b.by - 5 && cy < b.by + b.bh + 5) { blocked[ty * N + tx] = 1; break; }
+      for (const b of this.boxes) if (b.type !== 'node' && !b.off && cx > b.bx - 5 && cx < b.bx + b.bw + 5 && cy > b.by - 5 && cy < b.by + b.bh + 5) { blocked[ty * N + tx] = 1; break; }
     }
     const q = [];
     for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
@@ -302,7 +320,7 @@ const World = {
   flowDir(x, y) {
     const N = MAP, tx = clamp(Math.floor(x / TS), 0, N - 1), ty = clamp(Math.floor(y / TS), 0, N - 1);
     const here = this.flow[ty * N + tx];
-    if (here === 0 || here >= 1e9) { const nx = this.node.x - x, ny = this.node.y - 7 - y, d = Math.hypot(nx, ny) || 1; return [nx / d, ny / d]; }
+    if (here === 0 || here >= 1e9) { const N = (this.nearNode(x, y) || { pr: this.node }).pr, nx = N.x - x, ny = N.y - 7 - y, d = Math.hypot(nx, ny) || 1; return [nx / d, ny / d]; }
     let best = here, bx = 0, by = 0;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const nx = tx + dx, ny = ty + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;

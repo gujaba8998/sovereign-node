@@ -18,9 +18,29 @@ Max a skill and own its paired passive to unlock an evolution card: Satoshi Orbs
 ## Music
 Procedural synthwave soundtrack that shifts between calm, combat and boss intensity (M to toggle).
 
+## Countries
+Pick a jurisdiction before each run. Each one has its own landmark, flags, street props, weather, enemy mix and wave-10 boss.
+- **Thailand / Bangkok** — temple hall with a golden chedi, tuk-tuks, monsoon rain. Scam coins everywhere. Boss: CBDC Leviathan.
+- **Japan / Tokyo** — five-storey pagoda, torii gate, vending machines, falling sakura. Hackers from wave 2. Boss: A.G.I. Overmind.
+- **El Salvador / San Salvador** — column monument with globe, palm trees, volcanic embers. +30% block reward. Boss: CBDC Leviathan.
+- **USA / New York** — copper statue with torch, yellow cabs, snow. Hardest. Boss: Q-Breaker.
+Waves 20 and 30 cycle through the other big bosses.
+
+## Node network
+The main node sits on the central pad. Two hazard plates can host extra nodes (200 / 300 sats, press **E** or tap **BUILD** on the plate).
+Extra nodes add hashrate and split the enemies. A destroyed node leaves a wreck you can rebuild (120 sats, main node 180).
+The run ends only when every node is down.
+
+## Hostiles
+- **Inflation Wraiths**, **Surveillance Drones**, **Malware Enforcers** (original three).
+- **Scam coins** ($RUG / $HYPE / $PONZI parodies) — hop in, pump up in size every few seconds and RUG PULL (explode) when fully pumped. Touching you steals sats; kill the coin to recover them.
+- **Hackers** — stand back and cryptojack a node: steal sats, cut hashrate, chip integrity through shields. They blink away (leaving a logic bomb) when you get close and exfiltrate after 16 s.
+
 ## Bosses
 - Every 5th wave: **The Money Printer** (mini-boss) — sprays fiat bills, prints wraiths, slams the node.
-- Every 10th wave: **CBDC Leviathan** (big boss, 3 phases) — bullet rings, surveillance beam, drone swarms, ram dashes.
+- **CBDC Leviathan** (3 phases) — bullet rings, surveillance beam, drone swarms, ram dashes.
+- **A.G.I. Overmind** (3 phases) — telegraphed laser lattices, shots that lead your movement, summons hackers, spawns deepfake copies.
+- **Q-Breaker** quantum computer (3 phases) — runs a KEY CRACK meter; at 100% it steals 40% of your wallet and hits every node. Damage pushes the meter back. Qubit rings, entangled shots, superposition teleports.
 
 ## Level-up (survivor-style)
 Kills drop XP shards. Each level pauses the game and offers 3 cards: auto-skills (Satoshi Orbs, Fee Aura, Lightning Network, Cold Storage Nova — 5 levels, max level evolves), weapon upgrades (+damage/fire rate, bonus at LV3/LV5) and passives (HP, speed, magnet, armor, overclock, crit).

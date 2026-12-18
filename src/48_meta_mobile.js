@@ -21,12 +21,11 @@ const Meta = {
     p.maxhp += 12 * this.l('vital'); p.hp = p.maxhp;
     p.armorX += 0.04 * this.l('guard'); p.crit += 0.03 * this.l('luck');
     G.sats += 40 * this.l('capital');
-    G.nodeS.maxHp += 50 * this.l('firewall'); G.nodeS.hp = G.nodeS.maxHp;
   },
   bank() { // end of run → vault sats
     const s = G.stats, waves = Math.max(0, G.phase === 'inter' ? G.wave : G.wave - 1);
     const v = Math.floor(s.earned * 0.12 + waves * 12 + s.kills * 0.15 + (s.bosses || 0) * 80);
-    this.d.vault += v; this.d.runs++; this.d.best = Math.max(this.d.best, waves); this.save(); return v;
+    this.d.vault += v; this.d.runs++; this.d.best = Math.max(this.d.best, waves); this.d.sbest = this.d.sbest || {}; const sid = World.stage.id; this.d.sbest[sid] = Math.max(this.d.sbest[sid] || 0, waves); this.save(); return v;
   },
 };
 Meta.load();
@@ -49,11 +48,12 @@ function updateTitle() {
     if (I.pressed.Escape) G.state = 'title';
     return;
   }
+  if (G.state === 'stages') { updateStages(); return; }
   if (I.clicked) {
-    if (inRect(I.vx, I.vy, TITLE_BTN.start)) G.start();
+    if (inRect(I.vx, I.vy, TITLE_BTN.start)) { G.state = 'stages'; Audio.init(); Audio.ui(); }
     else if (inRect(I.vx, I.vy, TITLE_BTN.vault)) { G.state = 'vault'; Audio.ui(); }
   }
-  if (I.pressed.Enter || I.pressed.Space) G.start();
+  if (I.pressed.Enter || I.pressed.Space) { G.state = 'stages'; Audio.init(); Audio.ui(); }
   if (I.pressed.KeyV) G.state = 'vault';
 }
 function button(ctx, r, label, hot, col = C.BTC) {
@@ -93,6 +93,7 @@ function touchButtons() {
     B.push({ id: 'term', x: VW - 40, y: VH - 104, r: 15, label: 'SHOP', sub: '' });
     B.push({ id: 'deploy', x: VW - 86, y: VH - 112, r: 15, label: 'GO', sub: '' });
   }
+  if (G.state === 'play' && G.buildHint && !G.terminal && !G.cards) B.push({ id: 'build', x: VW - 132, y: VH - 46, r: 16, label: 'BUILD', sub: '' });
   B.push({ id: 'music', x: VW - 16, y: 76, r: 9, label: Music.on ? 'M' : 'X', sub: '' });
   return B;
 }
@@ -115,6 +116,7 @@ function setupTouch() {
         if (b.id === 'swap') Input.wheel = 1;
         if (b.id === 'term') Input.pressed.Tab = true;
         if (b.id === 'deploy') Input.pressed.Enter = true;
+        if (b.id === 'build') Input.pressed.KeyE = true;
         if (b.id === 'music') Music.toggle();
         continue;
       }
@@ -154,7 +156,7 @@ function drawTouchUI(ctx, t) {
     const down = Object.values(Touch.btnDown).includes(b.id);
     ctx.globalAlpha = down ? 0.95 : 0.6;
     ctx.fillStyle = PAL[C.K]; for (let r = 1; r < b.r; r += 2) pxRing(ctx, b.x, b.y, r, 1);
-    ctx.fillStyle = PAL[b.id === 'melee' ? C.CY : b.id === 'nade' ? C.CY2 : b.id === 'deploy' ? C.BTC : b.id === 'term' ? C.GR2 : C.PALE]; pxRing(ctx, b.x, b.y, b.r, 1); pxRing(ctx, b.x, b.y, b.r - 1, 1, 2);
+    ctx.fillStyle = PAL[b.id === 'melee' ? C.CY : b.id === 'nade' ? C.CY2 : b.id === 'deploy' ? C.BTC : b.id === 'term' ? C.GR2 : b.id === 'build' ? C.CY2 : C.PALE]; pxRing(ctx, b.x, b.y, b.r, 1); pxRing(ctx, b.x, b.y, b.r - 1, 1, 2);
     if (b.id === 'melee' && p.meleeCd > 0) { ctx.fillStyle = PAL[C.SL3]; pxRing(ctx, b.x, b.y, b.r * clamp(p.meleeCd / 0.5, 0, 1), 1); }
     ctx.globalAlpha = 1;
     text(ctx, b.id === 'nade' ? 'Q' + (p.emp || 0) : b.label, b.x, b.y - (b.sub ? 7 : 3), C.WHITE, 'c');

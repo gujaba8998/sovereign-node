@@ -8,17 +8,18 @@ const BOSS_INFO = {
 // hitbox test shared by bullets / beams. Bosses use a tall box covering their body.
 function enemyHit(e, x, y, pad = 1) {
   if (e.hb) return Math.abs(x - e.x) < e.hb[0] + pad && y > e.y - e.hb[1] - pad && y < e.y + e.hb[2] + pad;
-  const rr = e.r + pad, ey = e.y - (e.type === 'enforcer' ? 6 : 2);
-  return dist2(x, y, e.x, ey) < rr * rr * (e.type === 'enforcer' ? 2.2 : 1.6);
+  const rr = e.r + pad, ey = e.y - (e.type === 'enforcer' ? 6 : e.type === 'hacker' ? 9 : e.type === 'scam' ? (e.hz || 0) + e.r * 0.9 : 2);
+  return dist2(x, y, e.x, ey) < rr * rr * (e.type === 'enforcer' || e.type === 'hacker' ? 2.2 : e.type === 'scam' ? 2 : 1.6);
 }
 function bossProj(e, x, y, a, spd, kind, dmg) {
   G.proj.push({ x, y, z: 10, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 3, dmg, kb: 0, owner: 'e', kind, px: x, py: y });
 }
-function bossTarget(e) { const p = G.player; return p.dead <= 0 ? { x: p.x, y: p.y } : { x: World.node.x, y: World.node.y - 6 }; }
+function bossTarget(e) { const p = G.player; if (p.dead <= 0) return { x: p.x, y: p.y }; const N = World.nearNode(e.x, e.y) || World.node; return { x: N.x, y: N.y - 6 }; }
 
 function updateBoss(e, dt) {
   const p = G.player, alive = p.dead <= 0, T = bossTarget(e);
   const pd = dist(e.x, e.y, p.x, p.y);
+  if (e.type === 'ai' || e.type === 'quantum') { updateBoss2(e, dt); return; }
   if (e.type === 'printer') {
     const nd = World.distToNode(e.x, e.y);
     e.sprayT -= dt; e.printT -= dt; e.slamT -= dt;
@@ -119,7 +120,7 @@ function updateBoss(e, dt) {
 }
 function killBoss(e) {
   G.stats.bosses = (G.stats.bosses || 0) + 1;
-  const big = e.type === 'cbdc';
+  const big = e.type !== 'printer';
   G.hitstop = 0.12; FX.shake(1);
   const n = big ? 8 : 4;
   for (let i = 0; i < n; i++) G.timers.push({ t: i * 0.18, fn: () => FX.explode(e.x + rnd(-24, 24), e.y + rnd(-10, 10) - (big ? 20 : 8), 1.3) });
@@ -130,7 +131,8 @@ function killBoss(e) {
   dropPickup('med', e.x, e.y);
   for (let i = 0; i < 10; i++) dropPickup('xp', e.x + rnd(-10, 10), e.y + rnd(-6, 6), big ? 8 : 4);
   G.player.emp = Math.min(9, (G.player.emp || 0) + 2);
-  G.banner(BOSS_INFO[e.type].name + ' DOWN', big ? 'THE EYE IS BLIND. +400 SATS, +2 EMP' : 'THE PRESSES ARE SILENT. +150 SATS, +2 EMP', C.OR2, 3.5);
+  G.banner(BOSS_INFO[e.type].name + ' DOWN', BOSS_INFO[e.type].dead, C.OR2, 3.5);
+  for (const o of G.enemies) if (o.type === 'aidecoy') o.life = 0;
   Audio.block();
 }
 
