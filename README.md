@@ -5,7 +5,18 @@ Pixel-art cypherpunk action-survival game about Bitcoin. Defend your hidden full
 **Play:** https://gujaba8998.github.io/sovereign-node/
 
 ## Controls
-WASD move · Mouse aim · LMB fire · RMB/Space EMP baton shove · R reload · 1-4 / wheel switch weapon · Q EMP grenade · E/Tab terminal between waves · Enter deploy next wave
+**Phone/tablet (landscape):** left-side virtual stick moves; aim and fire are automatic at the nearest hostile; buttons for EMP baton, EMP grenade, weapon swap, shop and deploy.
+
+**Desktop:** WASD move · Mouse aim · LMB fire · RMB/Space EMP baton shove · R reload · 1-4 / wheel switch weapon · Q EMP grenade · E/Tab terminal between waves · Enter deploy next wave
+
+## Meta-progression
+Every run banks sats into the **Cold Vault** (saved in your browser). Spend them on permanent upgrades from the title screen: might, vitality, guard, greed, growth, hashpower, seed capital, node armor, fast reboot, nonce luck.
+
+## Evolutions
+Max a skill and own its paired passive to unlock an evolution card: Satoshi Orbs + Sats Magnet = Genesis Ring, Fee Aura + Hardened Body = Mempool Inferno, Lightning Network + Overclock = Lightning Storm, Cold Storage Nova + Multisig Armor = Absolute Zero.
+
+## Music
+Procedural synthwave soundtrack that shifts between calm, combat and boss intensity (M to toggle).
 
 ## Bosses
 - Every 5th wave: **The Money Printer** (mini-boss) — sprays fiat bills, prints wraiths, slams the node.

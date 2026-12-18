@@ -70,6 +70,7 @@ function updatePlayer(p, dt) {
   let mx = (I.k.KeyD || I.k.ArrowRight ? 1 : 0) - (I.k.KeyA || I.k.ArrowLeft ? 1 : 0);
   let my = (I.k.KeyS || I.k.ArrowDown ? 1 : 0) - (I.k.KeyW || I.k.ArrowUp ? 1 : 0);
   const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
+  if (Touch.on) { const [tx, ty] = touchMove(); if (tx || ty) { mx = tx; my = ty; } }
   const spd = 86 * p.spdMult, acc = 14;
   p.vx = lerp(p.vx, mx * spd, Math.min(1, acc * dt)); p.vy = lerp(p.vy, my * spd, Math.min(1, acc * dt));
   p.x += p.vx * dt; p.y += p.vy * dt;
@@ -80,7 +81,13 @@ function updatePlayer(p, dt) {
   if (p.moving) { p.step -= dt; if (p.step <= 0) { p.step = 0.3; if (Math.random() < 0.5) FX.part({ x: p.x + rnd(-3, 3), y: p.y, z: 1, vx: rnd(-10, 10), vy: rnd(-5, 5), vz: 20, g: 200, life: 0.25, max: 0.25, col: C.SL4 }); } }
   // aim
   const gx = p.x, gy = p.y - 11;
-  p.aim = Math.atan2(I.wy - gy, I.wx - gx);
+  let firing = I.mb[0];
+  if (Touch.on) {
+    const tg = touchAim(p);
+    if (tg) { const ty = tg.y - (tg.hb ? 22 : tg.type === 'drone' ? tg.z * 0.6 : 6); p.aim = Math.atan2(ty - gy, tg.x - gx); firing = true; }
+    else { if (Math.abs(p.vx) + Math.abs(p.vy) > 20) p.aim = Math.atan2(p.vy, p.vx); firing = false; }
+    I.wx = gx + Math.cos(p.aim) * 50; I.wy = gy + Math.sin(p.aim) * 50;
+  } else p.aim = Math.atan2(I.wy - gy, I.wx - gx);
   const s = Math.sin(p.aim), c = Math.cos(p.aim);
   p.dir = s < -0.72 ? 1 : s > 0.72 ? 0 : 2; p.flip = c < 0;
   // timers
@@ -95,9 +102,9 @@ function updatePlayer(p, dt) {
   for (let i = 0; i < 4; i++) if (I.pressed['Digit' + (i + 1)] && p.owned[WEAPON_ORDER[i]] && p.weapon !== WEAPON_ORDER[i]) { p.weapon = WEAPON_ORDER[i]; p.reloading = 0; p.cd = 0.15; Audio.pump(); }
   if (I.wheel) { const own = WEAPON_ORDER.filter(w => p.owned[w]); if (own.length > 1) { const i = own.indexOf(p.weapon); p.weapon = own[(i + (I.wheel > 0 ? 1 : own.length - 1)) % own.length]; p.reloading = 0; p.cd = 0.15; Audio.pump(); } }
   // fire
-  if (I.mb[0] && p.cd <= 0 && p.reloading <= 0 && p.meleeT <= 0) {
+  if (firing && p.cd <= 0 && p.reloading <= 0 && p.meleeT <= 0) {
     if (p.ammo[p.weapon] > 0) fireWeapon(p, W);
-    else { Audio.empty(); startReload(p); }
+    else { if (!Touch.on) Audio.empty(); startReload(p); }
   }
   if (I.pressed.KeyQ) throwNade(p);
   // melee shove
@@ -157,7 +164,7 @@ function hurtPlayer(p, dmg, dx = 0, dy = 0) {
   Audio.hurt(); FX.shake(0.32, dx * 4, dy * 4); G.hurtFx = 0.3;
   FX.sparks(p.x, p.y, 10, 8, [C.RD, C.RD2, C.WHITE], 90);
   if (p.hp <= 0) {
-    p.hp = 0; p.dead = 4; G.stats.deaths++;
+    p.hp = 0; p.dead = 4 - 0.6 * Meta.l('reboot'); G.stats.deaths++;
     FX.explode(p.x, p.y, 0.8); FX.pop(p.x, p.y - 30, 'OPERATOR DOWN', C.RD2);
     const lost = Math.floor(G.sats * 0.2); if (lost > 0) { G.sats -= lost; FX.pop(p.x, p.y - 20, '-' + lost + ' SATS', C.BTC); }
     G.toast('OPERATOR DOWN — REBOOT IN 4S', C.RD2);
@@ -185,9 +192,9 @@ function damageNode(amount, x, y) {
 function spawnEnemy(type, gate, elite) {
   const ep = G.epoch, m = 1 + ep * 0.4 + (G.wave - 1) * 0.07;
   const e = { type, x: gate.sx + rnd(-6, 6), y: gate.sy + rnd(-6, 6), entry: { x: gate.ex + rnd(-8, 8), y: gate.ey + rnd(-6, 6) }, entered: false, kvx: 0, kvy: 0, flash: 0, stun: 0, t: rnd(0, 10), dead: false, elite: !!elite, flip: false, atk: 0 };
-  if (type === 'wraith') Object.assign(e, { hp: 22 * m, r: 5, spd: rnd(52, 62) * (elite ? 1.3 : 1), kbRes: 0, latched: false, sats: 2 });
+  if (type === 'wraith') Object.assign(e, { hp: 11 * m, r: 5, spd: rnd(50, 64) * (elite ? 1.3 : 1), kbRes: 0, latched: false, sats: Math.random() < 0.55 ? 1 : 0 });
   if (type === 'drone') Object.assign(e, { hp: 40 * m, r: 6, spd: 60, kbRes: 0.3, z: 16, state: 'move', st: rnd(1, 2), lock: null, sats: 6, orbit: rnd(0, 6.28) });
-  if (type === 'enforcer') Object.assign(e, { hp: 190 * m * (elite ? 1.3 : 1), r: 9, spd: 24, kbRes: 0.8, state: 'walk', st: 0, sats: 15 });
+  if (type === 'enforcer') Object.assign(e, { hp: 150 * m * (elite ? 1.3 : 1), r: 9, spd: 24, kbRes: 0.8, state: 'walk', st: 0, sats: 15 });
   if (type === 'printer') Object.assign(e, { hp: 1100 * m, r: 15, spd: 20, kbRes: 0.97, state: 'walk', st: 0, sprayT: 3, printT: 5, slamT: 2, sats: 0, boss: true, hb: [17, 38, 4] });
   if (type === 'cbdc') Object.assign(e, { hp: 3000 * m, r: 20, spd: 34, kbRes: 1, state: 'idle', st: 2, z: 26, orbit: -Math.PI / 2, phase: 1, sats: 0, boss: true, hb: [22, 90, 6] });
   e.maxhp = e.hp; G.enemies.push(e); if (e.boss) G.boss = e; return e;
@@ -225,8 +232,8 @@ function killEnemy(e, src, nx = 0, ny = 0) {
   const xpv = e.type === 'wraith' ? 1 : e.type === 'drone' ? 3 : 6;
   dropPickup('xp', e.x + rnd(-3, 3), e.y, xpv);
   // transaction fees
-  const fee = Math.max(1, Math.round(e.sats * G.rewardScale()));
-  for (let i = 0; i < Math.min(fee, 4); i++) dropPickup('coin', e.x, e.y, Math.ceil(fee / Math.min(fee, 4)));
+  const fee = Math.round(e.sats * G.rewardScale());
+  if (fee > 0) for (let i = 0; i < Math.min(fee, 4); i++) dropPickup('coin', e.x, e.y, Math.ceil(fee / Math.min(fee, 4)));
 }
 function enemyMove(e, tx, ty, spd, dt) {
   const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1;
@@ -249,7 +256,7 @@ function updateEnemy(e, dt) {
       else if (alive && pd < 64) { enemyMove(e, p.x, p.y, spd * 1.1, dt); if (pd < e.r + p.r + 3 && e.atk <= 0) { hurtPlayer(p, e.elite ? 11 : 7, (p.x - e.x) / pd, (p.y - e.y) / pd); e.atk = 0.8; } }
       else {
         const nd = World.distToNode(e.x, e.y);
-        if (nd < e.r + 4) { e.latched = true; damageNode((e.elite ? 5.5 : 3.5) * dt, e.x, e.y - 8); Audio.wraithHiss(); if (Math.random() < dt * 6) FX.part({ x: e.x, y: e.y, z: 10, vx: (N.x - e.x) * 0.8, vy: (N.y - 14 - e.y) * 0.8, vz: 0, life: 0.3, max: 0.3, col: C.BTC, em: true, drag: 0.9 }); }
+        if (nd < e.r + 4) { e.latched = true; damageNode((e.elite ? 3.6 : 2.6) / Math.sqrt(Math.max(1, G.latchedN || 1)) * dt, e.x, e.y - 8); Audio.wraithHiss(); if (Math.random() < dt * 6) FX.part({ x: e.x, y: e.y, z: 10, vx: (N.x - e.x) * 0.8, vy: (N.y - 14 - e.y) * 0.8, vz: 0, life: 0.3, max: 0.3, col: C.BTC, em: true, drag: 0.9 }); }
         else { const [fx, fy] = World.flowDir(e.x, e.y); e.x += fx * spd * dt; e.y += fy * spd * dt; if (Math.abs(fx) > 0.2) e.flip = fx < 0; }
       }
     }
@@ -379,11 +386,11 @@ function updatePick(k, dt) {
   k.vz -= 300 * dt; k.z += k.vz * dt; if (k.z < 0) { k.z = 0; k.vz = -k.vz * 0.45; if (Math.abs(k.vz) < 15) k.vz = 0; k.vx *= 0.7; k.vy *= 0.7; if (k.type === 'coin' && Math.abs(k.vz) > 10) Audio.clink(); }
   k.x += k.vx * dt; k.y += k.vy * dt; k.vx *= Math.pow(0.2, dt); k.vy *= Math.pow(0.2, dt);
   if (p.dead > 0) return;
-  const d = dist(k.x, k.y, p.x, p.y - 4), mag = 34 + (G.upg.magnet || 0) * 20 + p.magBonus + (k.type === 'xp' ? 14 : 0);
+  const d = dist(k.x, k.y, p.x, p.y - 4), mag = 34 + (G.upg.magnet || 0) * 20 + p.magBonus + (k.type === 'xp' ? 14 : 0) + (p.evo && p.evo.orbs ? 40 : 0);
   if (d < mag && k.t > 0.35) { const f = (1 - d / mag) * 600 + 80; k.x += (p.x - k.x) / d * f * dt; k.y += (p.y - 4 - k.y) / d * f * dt; }
   if (d < 7 && k.t > 0.35) {
     k.life = 0;
-    if (k.type === 'coin') { G.sats += k.val; G.stats.earned += k.val; G.coinCombo = Math.min(G.coinCombo + 1, 16); G.coinComboT = 0.6; Audio.coin(G.coinCombo); FX.pop(k.x, k.y - 12, '+' + k.val, C.OR2); G.satsFx = 0.2; }
+    if (k.type === 'coin') { const gv = Math.round(k.val * (1 + 0.1 * Meta.l('greed'))); G.sats += gv; G.stats.earned += gv; G.coinCombo = Math.min(G.coinCombo + 1, 16); G.coinComboT = 0.6; Audio.coin(G.coinCombo); FX.pop(k.x, k.y - 12, '+' + gv, C.OR2); G.satsFx = 0.2; }
     if (k.type === 'xp') { gainXP(k.val); Audio.osc('sine', 1800 + Math.min(G.coinCombo, 12) * 60, 2400, 0.04, 0.035); }
     if (k.type === 'part') { G.hashParts++; Audio.part(); FX.pop(k.x, k.y - 14, 'ASIC +5% HASH', C.CY2); FX.ring(k.x, k.y, 14, C.CY, 0.3); }
     if (k.type === 'med') { p.hp = Math.min(p.maxhp, p.hp + 30); Audio.part(); FX.pop(k.x, k.y - 14, '+30 HP', C.RD2); }

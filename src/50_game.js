@@ -13,7 +13,7 @@ const SHOP = [
   { id: 'helmet', name: 'VISOR HELMET', desc: '-20% DAMAGE. VISOR HUD SHOWS ENEMY HP. WIDER BEAM.', cost: () => 120, avail: p => !p.helmet, buy: p => { p.helmet = 1; }, tag: p => p.helmet ? 'EQUIPPED' : null },
   { id: 'armor', name: 'ARMORED JACKET', desc: '-25% DAMAGE AND +30 MAX OPERATOR HP.', cost: () => 160, avail: p => !p.armor, buy: p => { p.armor = 1; p.maxhp += 30; p.hp += 30; }, tag: p => p.armor ? 'EQUIPPED' : null },
   { id: 'asic', name: 'ASIC MINER', desc: '+25% HASHRATE. OUT-MINE THE HALVING.', cost: () => Math.round(90 * Math.pow(1.45, G.upg.asic || 0)), avail: () => (G.upg.asic || 0) < 6, buy: () => { G.upg.asic = (G.upg.asic || 0) + 1; }, lvl: () => G.upg.asic || 0, max: 6 },
-  { id: 'fw', name: 'FIRMWARE PATCH', desc: '+20% DAMAGE FOR ALL WEAPONS AND BATON.', cost: () => Math.round(120 * Math.pow(1.6, G.upg.fw || 0)), avail: () => (G.upg.fw || 0) < 4, buy: p => { G.upg.fw = (G.upg.fw || 0) + 1; p.dmgMult = 1 + 0.2 * G.upg.fw; }, lvl: () => G.upg.fw || 0, max: 4 },
+  { id: 'fw', name: 'FIRMWARE PATCH', desc: '+20% DAMAGE FOR ALL WEAPONS AND BATON.', cost: () => Math.round(120 * Math.pow(1.6, G.upg.fw || 0)), avail: () => (G.upg.fw || 0) < 4, buy: p => { G.upg.fw = (G.upg.fw || 0) + 1; p.dmgMult = (1 + 0.2 * G.upg.fw) * p.metaDmg; }, lvl: () => G.upg.fw || 0, max: 4 },
   { id: 'mags', name: 'EXTENDED MAGS', desc: '+50% MAGAZINE CAPACITY.', cost: () => 110, avail: p => p.magMult < 1.5, buy: p => { p.magMult = 1.5; for (const w of WEAPON_ORDER) p.ammo[w] = playerMag(p, w); }, tag: p => p.magMult > 1 ? 'INSTALLED' : null },
   { id: 'shield', name: 'NODE FIREWALL', desc: '+40 NODE SHIELD CAPACITY. FASTER REGEN.', cost: () => Math.round(90 * Math.pow(1.5, G.upg.shield || 0)), avail: () => (G.upg.shield || 0) < 4, buy: () => { G.upg.shield = (G.upg.shield || 0) + 1; G.nodeS.maxShield += 40; G.nodeS.shield = G.nodeS.maxShield; }, lvl: () => G.upg.shield || 0, max: 4 },
   { id: 'repair', name: 'REPAIR NODE', desc: 'RESTORE 40% NODE INTEGRITY.', cost: () => 60, avail: () => G.nodeS.hp < G.nodeS.maxHp, buy: () => { G.nodeS.hp = Math.min(G.nodeS.maxHp, G.nodeS.hp + G.nodeS.maxHp * 0.4); } },
@@ -30,6 +30,7 @@ const G = {
     this.height = 840000; this.blockProg = 0.35; this.phase = 'inter'; this.interT = 6; this.queue = []; this.spawnT = 0;
     this.banners = []; this.toasts = []; this.ambT = 0; this.halvingFx = 0; this.hurtFx = 0; this.coinCombo = 0; this.coinComboT = 0; this.satsFx = 0;
     this.stats = { kills: 0, earned: 0, deaths: 0, blocks: 0 }; this.terminal = false; this.hover = -1; this.firstInter = true;
+    Meta.apply(this.player); this.banked = null;
     World.decalX.clearRect(0, 0, WORLD, WORLD);
     const p = this.player; this.cam.x = clamp(p.x - VW / 2, 0, WORLD - VW); this.cam.y = clamp(p.y - VH / 2, 0, WORLD - VH);
   },
@@ -37,12 +38,12 @@ const G = {
   blockReward() { return 50 / Math.pow(2, this.epoch); },
   hashrate() {
     const N = this.nodeS, latched = this.enemies.filter(e => e.latched).length;
-    return 100 * (1 + 0.25 * (this.upg.asic || 0) + 0.05 * this.hashParts) * (0.35 + 0.65 * N.hp / N.maxHp) * Math.max(0.2, 1 - 0.12 * latched);
+    return 100 * (1 + 0.25 * (this.upg.asic || 0) + 0.05 * this.hashParts + 0.1 * Meta.l('hash')) * (0.35 + 0.65 * N.hp / N.maxHp) * Math.max(0.2, 1 - 0.12 * latched);
   },
   toast(msg, col = C.WHITE, dur = 2.6) { this.toasts.push({ msg, col, t: dur, max: dur }); if (this.toasts.length > 4) this.toasts.shift(); },
   banner(big, small, col, dur = 2.8) { this.banners = [{ big, small, col, t: dur, max: dur }]; },
   start() { Audio.init(); this.reset(); this.state = 'play'; this.banner('NODE ONLINE', 'DEFEND THE HASHRATE. FIRST WAVE INBOUND.', C.CY2, 3); },
-  gameOver() { if (this.state !== 'play') return; this.state = 'over'; this.overT = 0; this.terminal = false; Audio.setMuffle(false); Audio.boom(2); FX.explode(World.node.x, World.node.y - 10, 2); },
+  gameOver() { if (this.state !== 'play') return; this.state = 'over'; this.banked = Meta.bank(); this.cards = null; this.overT = 0; this.terminal = false; Audio.setMuffle(false); Audio.boom(2); FX.explode(World.node.x, World.node.y - 10, 2); },
 
   startWave() {
     this.terminal = false; Audio.setMuffle(false);
@@ -51,7 +52,7 @@ const G = {
     else { this.banner('WAVE ' + this.wave, this.wave === 1 ? 'INFLATION WRAITHS INBOUND' : this.wave === 2 ? 'SURVEILLANCE DRONES DETECTED' : this.wave === 3 ? 'MALWARE ENFORCERS BREACHING' : 'HOSTILES INBOUND', C.WHITE); Audio.waveStart(); }
     const w = this.wave, q = [], eliteP = Math.min(0.7, this.epoch * 0.28);
     const boss = w % 10 === 0 ? 'cbdc' : w % 5 === 0 ? 'printer' : null, bm = boss ? 0.45 : 1;
-    const nW = Math.round((5 + w * 3) * bm), nD = w >= 2 ? Math.round((1 + Math.floor((w - 1) * 0.7)) * bm) : 0, nE = w >= 3 ? Math.round(Math.floor((w - 1) / 2) * bm) : 0;
+    const nW = Math.round((8 + w * 5 + w * w * 0.4) * bm), nD = w >= 2 ? Math.round((1 + Math.floor((w - 1) * 0.8)) * bm) : 0, nE = w >= 3 ? Math.round(Math.floor((w - 1) / 2) * bm) : 0;
     if (boss) {
       const halv = this.banners[0] && this.banners[0].big === 'HALVING';
       this.banner(BOSS_INFO[boss].name, BOSS_INFO[boss].sub, boss === 'cbdc' ? C.RD2 : C.GR2, 4);
@@ -63,7 +64,7 @@ const G = {
     for (let i = 0; i < nW; i++) q.push('wraith'); for (let i = 0; i < nD; i++) q.push('drone'); for (let i = 0; i < nE; i++) q.push('enforcer');
     for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
     this.queue = q.map(t => ({ t, elite: Math.random() < eliteP }));
-    this.spawnT = 1.2; this.spawnGap = Math.max(0.3, 1.25 - w * 0.07);
+    this.spawnT = 1.2; this.spawnGap = Math.max(0.35, 1.3 - w * 0.06);
   },
   halving() {
     this.epoch++;
@@ -96,8 +97,8 @@ const G = {
     // banners/toasts tick even when paused
     for (const b of this.banners) b.t -= dt; this.banners = this.banners.filter(b => b.t > 0);
     for (const b of this.toasts) b.t -= dt; this.toasts = this.toasts.filter(b => b.t > 0);
-    if (this.state === 'title') { if (I.clicked || I.pressed.Enter || I.pressed.Space) this.start(); return; }
-    if (this.state === 'over') { this.overT += dt; this.updateWorld(dt, true); if (this.overT > 1.2 && (I.clicked || I.pressed.Enter)) this.start(); return; }
+    if (this.state === 'title' || this.state === 'vault') { updateTitle(); return; }
+    if (this.state === 'over') { this.overT += dt; this.updateWorld(dt, true); if (this.overT > 1.2 && I.clicked && inRect(I.vx, I.vy, TITLE_BTN.vault)) { this.state = 'vault'; return; } if (this.overT > 1.2 && (I.clicked || I.pressed.Enter)) this.start(); return; }
     // terminal modal
     const p = this.player, nearTerm = dist(p.x, p.y, World.terminal.x, World.terminal.y) < 34;
     if (this.cards) { updateLevelUp(dt); return; }
@@ -118,9 +119,11 @@ const G = {
       else {
         this.spawnT -= dt;
         if (this.queue.length && this.spawnT <= 0) {
-          const s = this.queue.shift();
-          let gates = World.gates; if (s.t === 'enforcer') gates = gates.slice(0, 4);
-          spawnEnemy(s.t, pick(gates), s.elite);
+          const gate = pick(World.gates.slice(0, 4).concat(World.gates)), grp = rndi(2, 4 + Math.floor(this.wave / 2));
+          for (let gi = 0; gi < grp && this.queue.length; gi++) {
+            const s = this.queue.shift(); const g = s.t === 'enforcer' && gate === World.gates[4] ? World.gates[0] : gate;
+            spawnEnemy(s.t, g, s.elite);
+          }
           this.spawnT = this.spawnGap * rnd(0.6, 1.4);
         }
         if (this.bossPending) { this.bossT -= dt; if (this.bossT <= 0) { const g = this.bossPending === 'cbdc' ? World.gates[4] : pick(World.gates.slice(0, 4)); spawnEnemy(this.bossPending, g, false); this.bossPending = null; } }
@@ -135,7 +138,7 @@ const G = {
     N.shieldFx -= dt; N.hitFx -= dt; N.pulse = Math.max(0, N.pulse - dt * 1.5);
     if (!frozen) { updateHelpers(dt); updateSkills(dt); } else { for (const tm of this.timers) { tm.t -= dt; if (tm.t <= 0 && !tm.done) { tm.done = true; tm.fn(); } } this.timers = this.timers.filter(tm => !tm.done); }
     for (const e of this.enemies) updateEnemy(e, dt);
-    separateEnemies();
+    separateEnemies(); this.latchedN = this.enemies.filter(e => e.latched).length;
     this.enemies = this.enemies.filter(e => !e.dead);
     for (const b of this.proj) updateProj(b, dt); this.proj = this.proj.filter(b => b.life > 0);
     for (const k of this.picks) updatePick(k, dt); this.picks = this.picks.filter(k => k.life > 0);
@@ -145,6 +148,8 @@ const G = {
     for (const r of this.rings) r.t += dt; this.rings = this.rings.filter(r => r.t < r.life);
     for (const a of this.arcs) a.life -= dt; this.arcs = this.arcs.filter(a => a.life > 0);
     for (const s of this.swings) s.life -= dt; this.swings = this.swings.filter(s => s.life > 0);
+    Music.mode = this.state !== 'play' ? 'calm' : this.boss && !this.boss.dead ? 'boss' : this.phase === 'wave' ? 'wave' : 'calm'; Music.epoch = this.epoch;
+    if (Input.pressed.KeyM) Music.toggle();
     this.coinComboT -= dt; if (this.coinComboT <= 0) this.coinCombo = 0;
     this.halvingFx = Math.max(0, this.halvingFx - dt * 0.5); this.hurtFx = Math.max(0, this.hurtFx - dt); this.satsFx = Math.max(0, this.satsFx - dt);
     this.ambT = lerp(this.ambT, Math.min(this.epoch, 3), Math.min(1, dt * 0.8));
@@ -406,9 +411,11 @@ function render(alpha) {
   if (G.hurtFx > 0) { ctx.globalAlpha = G.hurtFx; ctx.fillStyle = PAL[C.RD]; for (let i = 0; i < VW; i++) { if (bayer(i, 0) < 0.5) continue; ctx.fillRect(i, 0, 1, 3); ctx.fillRect(i, VH - 3, 1, 3); } for (let j = 0; j < VH; j++) { ctx.fillRect(0, j, 3, 1); ctx.fillRect(VW - 3, j, 3, 1); } ctx.globalAlpha = 1; }
   // ---- UI
   if (G.state === 'title') drawTitle(ctx, t);
-  else { drawHUD(ctx, t, camX, camY); if (G.terminal) drawTerminal(ctx, t); if (G.cards) drawLevelUp(ctx, t); if (G.state === 'over') drawGameOver(ctx, t); }
+  else if (G.state === 'vault') { drawTitle(ctx, t); drawVault(ctx, t); }
+  else { drawHUD(ctx, t, camX, camY); drawTouchUI(ctx, t); if (G.terminal) drawTerminal(ctx, t); if (G.cards) drawLevelUp(ctx, t); if (G.state === 'over') drawGameOver(ctx, t); }
   // crosshair
-  if (G.state !== 'title') {
+  if (Touch.on) { /* no cursor on touch */ }
+  else if (G.state !== 'title' && G.state !== 'vault') {
     if (G.terminal || G.cards || G.state === 'over') { drawCursor(ctx); }
     else {
       const ex = p.reloading > 0 ? 2 : Math.round(p.recoil); const cs = ATLAS.fx.cross;
@@ -620,7 +627,7 @@ function drawHUD(ctx, t, camX, camY) {
   WEAPON_ORDER.forEach((w, i) => { const x = 4 + i * 14, y = 45; panel(ctx, x, y, 12, 10, p.weapon === w ? C.BTC : C.SL3, C.K, 0.7); text(ctx, String(i + 1), x + 4, y + 2, p.owned[w] ? (p.weapon === w ? C.OR3 : C.PALE) : C.SL3, 'l', 1, -1); });
   panel(ctx, 96, 45, 30, 10, C.CY, C.K, 0.7); text(ctx, 'LV' + p.lvl, 98, 47, C.CY2, 'l', 1, -1);
   // skill pips
-  Object.keys(SKILLS).forEach((id, i) => { const l = p.skills[id] || 0; if (!l) return; const x = 4 + i * 30, y = 58; panel(ctx, x, y, 28, 9, SKILLS[id].col, C.K, 0.6); text(ctx, id.slice(0, 2) + l, x + 3, y + 1, SKILLS[id].col, 'l', 1, -1); });
+  Object.keys(SKILLS).forEach((id, i) => { const l = p.skills[id] || 0; if (!l) return; const x = 4 + i * 30, y = 58; panel(ctx, x, y, 28, 9, SKILLS[id].col, C.K, 0.6); text(ctx, p.evo[id] ? id.slice(0, 2) + '*' : id.slice(0, 2) + l, x + 3, y + 1, p.evo[id] ? C.OR3 : SKILLS[id].col, 'l', 1, -1); });
   panel(ctx, 62, 45, 30, 10, (p.emp || 0) > 0 ? C.CY1 : C.SL3, C.K, 0.7); text(ctx, 'Q:' + (p.emp || 0), 65, 47, (p.emp || 0) > 0 ? C.CY2 : C.SL4, 'l', 1, -1);
   if (G.boss && !G.boss.dead) {
     const B = G.boss, bw = 220, bx = Math.round(VW / 2 - bw / 2), by = 36;
@@ -723,9 +730,11 @@ function drawTitle(ctx, t) {
   ctx.drawImage(LOGO, lx, ly);
   text(ctx, 'A CYPHERPUNK NODE DEFENSE', VW / 2, ly + 40, C.CY2, 'c');
   ctx.fillStyle = PAL[C.BTC]; ctx.fillRect(VW / 2 - 90, ly + 52, 180, 1);
-  const lines = [['WASD', 'MOVE'], ['MOUSE', 'AIM'], ['LMB', 'FIRE'], ['RMB / SPACE', 'EMP BATON SHOVE'], ['R', 'RELOAD'], ['1-4 / WHEEL', 'WEAPONS'], ['Q', 'EMP GRENADE'], ['E / TAB', 'TERMINAL (BETWEEN WAVES)']];
+  const lines = Touch.on ? [] : [['WASD', 'MOVE'], ['MOUSE', 'AIM'], ['LMB', 'FIRE'], ['RMB / SPACE', 'EMP BATON SHOVE'], ['R', 'RELOAD'], ['1-4 / WHEEL', 'WEAPONS'], ['Q', 'EMP GRENADE'], ['E / TAB', 'TERMINAL (BETWEEN WAVES)'], ['M', 'MUSIC ON/OFF']];
   lines.forEach(([k, v], i) => { text(ctx, k, VW / 2 - 6, ly + 62 + i * 10, C.OR2, 'r'); text(ctx, v, VW / 2 + 6, ly + 62 + i * 10, C.PALE); });
-  if (Math.floor(t * 2) % 2 === 0) text(ctx, 'CLICK TO BOOT NODE', VW / 2, VH - 30, C.WHITE, 'c', 1);
+  if (G.state === 'title') { button(ctx, TITLE_BTN.start, 'BOOT NODE', Math.floor(t * 2) % 2 === 0); button(ctx, TITLE_BTN.vault, 'COLD VAULT', false, C.CY1); }
+  text(ctx, 'VAULT ' + fmtNum(Meta.d.vault) + ' SATS   BEST WAVE ' + Meta.d.best, VW / 2, 226, C.OR2, 'c');
+  if (Touch.on) text(ctx, 'TOUCH: LEFT STICK MOVES, AIM + FIRE ARE AUTOMATIC', VW / 2, 236, C.CY2, 'c');
   text(ctx, 'DEFEND THE HASHRATE. STACK SATS. SURVIVE THE HALVING.', VW / 2, VH - 16, C.SL6, 'c');
 }
 function drawGameOver(ctx, t) {
@@ -735,7 +744,8 @@ function drawGameOver(ctx, t) {
   text(ctx, 'THE NODE HAS FALLEN', VW / 2, 96, C.PALE, 'c');
   const s = G.stats, rows = [['WAVES SURVIVED', Math.max(0, G.phase === 'inter' ? G.wave : G.wave - 1)], ['BLOCK HEIGHT', fmtNum(G.height)], ['BLOCKS MINED', s.blocks], ['HALVINGS', G.epoch], ['HOSTILES PURGED', s.kills], ['SATS EARNED', fmtNum(s.earned)]];
   rows.forEach(([a, b], i) => { text(ctx, a, VW / 2 - 6, 116 + i * 11, C.SL6, 'r'); text(ctx, b, VW / 2 + 6, 116 + i * 11, C.OR2); });
-  if (G.overT > 1.2 && Math.floor(t * 2) % 2 === 0) text(ctx, 'CLICK TO RESYNC', VW / 2, 192, C.WHITE, 'c');
+  if (G.banked !== null) text(ctx, '+' + fmtNum(G.banked) + ' SATS BANKED TO COLD VAULT', VW / 2, 186, C.OR3, 'c');
+  if (G.overT > 1.2) { button(ctx, TITLE_BTN.vault, 'COLD VAULT', false, C.CY1); if (Math.floor(t * 2) % 2 === 0) text(ctx, 'TAP / CLICK TO RESYNC', VW / 2, 226, C.WHITE, 'c'); }
   ctx.globalAlpha = 1;
 }
 
@@ -747,10 +757,12 @@ function resize() {
   const dpr = window.devicePixelRatio || 1, w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
   DISP.width = w; DISP.height = h; DISP.style.width = innerWidth + 'px'; DISP.style.height = innerHeight + 'px';
   const fit = Math.min(w / VW, h / VH); SCALE = Math.max(1, Math.floor(fit)); if (fit / SCALE > 1.2) SCALE = fit;
+  Touch.portrait = Touch.on && innerHeight > innerWidth * 1.05;
   OFFX = Math.floor((w - VW * SCALE) / 2); OFFY = Math.floor((h - VH * SCALE) / 2);
   DX.imageSmoothingEnabled = false;
 }
 function present() {
+  if (Touch.portrait) { drawRotate(DX, DISP.width, DISP.height); return; }
   DX.imageSmoothingEnabled = false; DX.fillStyle = '#030306'; DX.fillRect(0, 0, DISP.width, DISP.height);
   DX.drawImage(SCR, 0, 0, VW, VH, OFFX, OFFY, Math.round(VW * SCALE), Math.round(VH * SCALE));
 }
@@ -772,6 +784,8 @@ function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.1, (now - lastT) / 1000 || 0); lastT = now;
   PERF.frames++; PERF.worst = Math.max(PERF.worst, dt); if (now - PERF.t0 > 1000) { PERF.fps = PERF.frames * 1000 / (now - PERF.t0); PERF.frames = 0; PERF.t0 = now; }
+  if (Touch.on) { const pr = innerHeight > innerWidth * 1.05; if (pr !== Touch.portrait) resize(); }
+  if (Touch.portrait) dt = 0;
   if (G.hitstop > 0) { G.hitstop -= dt; dt = 0; }
   acc += dt;
   while (acc >= STEP) {
@@ -790,11 +804,11 @@ function boot() {
   G.reset(); G.state = 'title';
   // title camera: drift around node
   G.cam.x = World.node.x - VW / 2; G.cam.y = World.node.y - VH / 2 - 30;
-  resize(); setupInput();
+  resize(); setupInput(); setupTouch();
   const L = document.getElementById('loading'); if (L) L.remove();
   // title idle animation: drift camera
   const titleDrift = () => { if (G.state === 'title') { G.cam.x = World.node.x - VW / 2 + Math.sin(G.t * 0.15) * 90; G.cam.y = World.node.y - VH / 2 - 40 + Math.cos(G.t * 0.11) * 50; G.t += 1 / 60; } };
-  const _u = G.update.bind(G); G.update = dt => { if (G.state === 'title') { titleDrift(); for (const b of G.toasts) b.t -= dt; if (Input.clicked || Input.pressed.Enter || Input.pressed.Space) G.start(); return; } _u(dt); };
+  const _u = G.update.bind(G); G.update = dt => { if (G.state === 'title' || G.state === 'vault') { titleDrift(); for (const b of G.toasts) b.t -= dt; if (Input.pressed.KeyM) Music.toggle(); updateTitle(); return; } _u(dt); };
   requestAnimationFrame(t => { lastT = t; PERF.t0 = t; frame(t); });
   if (/autotest/.test(location.search)) setupAutotest();
 }

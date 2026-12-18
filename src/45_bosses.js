@@ -118,6 +118,7 @@ function updateBoss(e, dt) {
   }
 }
 function killBoss(e) {
+  G.stats.bosses = (G.stats.bosses || 0) + 1;
   const big = e.type === 'cbdc';
   G.hitstop = 0.12; FX.shake(1);
   const n = big ? 8 : 4;

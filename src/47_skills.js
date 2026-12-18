@@ -21,13 +21,19 @@ const WPN_BONUS = {
   shotgun: ['+3 PELLETS', '+3 PELLETS'], rail: ['WIDER BEAM', 'DOUBLE BEAM'],
 };
 const MAXL = 5;
-const xpNeed = lv => 3 + lv * 2 + Math.floor(lv * lv * 0.25);
+const xpNeed = lv => 5 + lv * 4 + Math.floor(lv * lv * 0.45);
+const EVOS = {
+  orbs: { pas: 'mag', name: 'GENESIS RING', desc: ['6 ORBS, DOUBLE DMG,', 'WIDER ORBIT. PULLS', 'IN SATS AND XP.'] },
+  aura: { pas: 'hp', name: 'MEMPOOL INFERNO', desc: ['+50% AURA SIZE.', 'HEALS YOU FOR EACH', 'HOSTILE IT BURNS.'] },
+  bolt: { pas: 'rate', name: 'LIGHTNING STORM', desc: ['STRIKES EVERY 0.6S', 'AND EVERY BOLT', 'CHAINS ONWARD.'] },
+  nova: { pas: 'arm', name: 'ABSOLUTE ZERO', desc: ['NOVA EVERY 2S.', 'HUGE RADIUS.', 'FREEZES FOR 2S.'] },
+};
 
 function initSkills(p) {
-  Object.assign(p, { lvl: 1, xp: 0, skills: {}, pas: {}, wl: { pistol: 1, smg: 1, shotgun: 1, rail: 1 }, spdMult: 1, magBonus: 0, armorX: 0, rateMult: 1, reloadMult: 1, crit: 0, sk: { orbA: 0, orbHit: new Map(), auraT: 0, boltT: 2, novaT: 3 } });
+  Object.assign(p, { lvl: 1, xp: 0, skills: {}, pas: {}, evo: {}, wl: { pistol: 1, smg: 1, shotgun: 1, rail: 1 }, spdMult: 1, magBonus: 0, armorX: 0, rateMult: 1, reloadMult: 1, crit: 0, sk: { orbA: 0, orbHit: new Map(), auraT: 0, boltT: 2, novaT: 3 } });
 }
 function gainXP(n) {
-  const p = G.player; p.xp += n;
+  const p = G.player; p.xp += n * (1 + 0.1 * Meta.l('growth'));
   while (p.xp >= xpNeed(p.lvl)) { p.xp -= xpNeed(p.lvl); p.lvl++; G.pendingLv = (G.pendingLv || 0) + 1; }
   if (G.pendingLv && !G.cards) openLevelUp();
 }
@@ -36,6 +42,7 @@ function openLevelUp() {
   for (const k in SKILLS) if ((p.skills[k] || 0) < MAXL) pool.push({ kind: 'skill', id: k, w: p.skills[k] ? 3 : 2 });
   for (const w of WEAPON_ORDER) if (p.owned[w] && p.wl[w] < MAXL) pool.push({ kind: 'wpn', id: w, w: w === p.weapon ? 3 : 1.5 });
   for (const k in PASSIVES) if ((p.pas[k] || 0) < MAXL) pool.push({ kind: 'pas', id: k, w: 1.2 });
+  for (const k in EVOS) if (p.skills[k] >= MAXL && (p.pas[EVOS[k].pas] || 0) > 0 && !p.evo[k]) pool.push({ kind: 'evo', id: k, w: 60 });
   const cards = [];
   while (cards.length < 3 && pool.length) {
     let tot = pool.reduce((a, c) => a + c.w, 0), r = Math.random() * tot, i = 0;
@@ -49,19 +56,21 @@ function openLevelUp() {
 }
 function cardInfo(c) {
   const p = G.player;
-  if (c.kind === 'skill') { const S = SKILLS[c.id], l = p.skills[c.id] || 0; return { name: S.name, col: S.col, tag: l ? 'LV ' + l + ' > ' + (l + 1) : 'NEW SKILL', desc: l === MAXL - 1 ? ['MAX: EVOLVES INTO', 'ITS ULTIMATE FORM.'] : S.desc }; }
+  if (c.kind === 'skill') { const S = SKILLS[c.id], l = p.skills[c.id] || 0; return { name: S.name, col: S.col, tag: l ? 'LV ' + l + ' > ' + (l + 1) : 'NEW SKILL', desc: l === MAXL - 1 ? ['MAX LEVEL. EVOLVES', 'WITH PASSIVE:', PASSIVES[EVOS[c.id].pas].name] : S.desc }; }
+  if (c.kind === 'evo') { const E = EVOS[c.id]; return { name: E.name, col: C.OR3, tag: 'EVOLUTION!', desc: E.desc }; }
   if (c.kind === 'wpn') { const l = p.wl[c.id], b = l === 2 ? WPN_BONUS[c.id][0] : l === 4 ? WPN_BONUS[c.id][1] : null; return { name: WEAPONS[c.id].name, col: C.WHITE, tag: 'WEAPON LV ' + l + ' > ' + (l + 1), desc: ['+18% DAMAGE', '+8% FIRE RATE'].concat(b ? [b] : []) }; }
-  if (c.kind === 'pas') { const P = PASSIVES[c.id], l = p.pas[c.id] || 0; return { name: P.name, col: P.col, tag: 'PASSIVE ' + (l ? 'LV ' + l + ' > ' + (l + 1) : 'NEW'), desc: P.desc }; }
+  if (c.kind === 'pas') { const P = PASSIVES[c.id], l = p.pas[c.id] || 0; const ev = Object.keys(EVOS).find(k => EVOS[k].pas === c.id && p.skills[k]); return { name: P.name, col: P.col, tag: 'PASSIVE ' + (l ? 'LV ' + l + ' > ' + (l + 1) : 'NEW'), desc: ev && !p.evo[ev] ? P.desc.concat(['EVOLVES ' + SKILLS[ev].name.split(' ')[0]]) : P.desc }; }
   return { name: '+100 SATS', col: C.OR2, tag: 'ALL MAXED', desc: ['STACK SATS.'] };
 }
 function pickCard(i) {
   if (!G.cards) return; const c = G.cards[i], p = G.player; if (!c) return;
   if (c.kind === 'skill') p.skills[c.id] = (p.skills[c.id] || 0) + 1;
+  else if (c.kind === 'evo') { p.evo[c.id] = true; G.banner(EVOS[c.id].name, 'SKILL EVOLVED', C.OR3, 2.4); FX.shake(0.4); Audio.block(); }
   else if (c.kind === 'wpn') p.wl[c.id]++;
   else if (c.kind === 'pas') { p.pas[c.id] = (p.pas[c.id] || 0) + 1; PASSIVES[c.id].apply(p); }
   else G.sats += 100;
   Audio.buy(); FX.ring(p.x, p.y, 36, C.OR3, 0.4); FX.sparks(p.x, p.y, 10, 16, [C.OR3, C.CY2, C.WHITE], 100);
-  G.toast(cardInfo(c).name + ' ' + (c.kind === 'skill' ? 'LV ' + p.skills[c.id] : c.kind === 'wpn' ? 'LV ' + p.wl[c.id] : ''), C.OR3, 2);
+  if (c.kind !== 'evo') G.toast(cardInfo(c).name + ' ' + (c.kind === 'skill' ? 'LV ' + p.skills[c.id] : c.kind === 'wpn' ? 'LV ' + p.wl[c.id] : ''), C.OR3, 2);
   G.pendingLv--; G.cards = null; Audio.setMuffle(false);
   if (G.pendingLv > 0) openLevelUp();
 }
@@ -84,7 +93,7 @@ function updateSkills(dt) {
   const p = G.player, S = p.skills, k = p.sk; if (p.dead > 0) return;
   // orbs
   if (S.orbs) {
-    const n = S.orbs + 1 + (S.orbs >= MAXL ? 2 : 0), r = 24 + S.orbs * 2, dmg = (10 + 4 * S.orbs) * p.dmgMult;
+    const E = p.evo.orbs, n = E ? 6 : S.orbs + 1, r = 24 + S.orbs * 2 + (E ? 10 : 0), dmg = (10 + 4 * S.orbs) * p.dmgMult * (E ? 2 : 1);
     k.orbA += dt * (2.6 + S.orbs * 0.25);
     for (const [e, t] of k.orbHit) { if (t - dt <= 0) k.orbHit.delete(e); else k.orbHit.set(e, t - dt); }
     for (let i = 0; i < n; i++) {
@@ -97,23 +106,24 @@ function updateSkills(dt) {
   }
   // fee aura
   if (S.aura) {
-    const R2 = 26 + S.aura * 7 + (S.aura >= MAXL ? 12 : 0); k.auraT -= dt;
+    const R2 = (26 + S.aura * 7) * (p.evo.aura ? 1.5 : 1); k.auraT -= dt; let burned = 0;
     if (k.auraT <= 0) {
       k.auraT = 0.5;
-      for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - p.x, (e.y - p.y) / 0.62) < R2 + e.r) { hurtEnemy(e, (5 + 3 * S.aura) * p.dmgMult, 0, 0, 0, 'aura'); if (!e.boss) e.stun = Math.max(e.stun, S.aura >= MAXL ? 0.25 : 0.08); }
+      for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - p.x, (e.y - p.y) / 0.62) < R2 + e.r) { hurtEnemy(e, (5 + 3 * S.aura) * p.dmgMult * (p.evo.aura ? 1.5 : 1), 0, 0, 0, 'aura'); burned++; if (!e.boss) e.stun = Math.max(e.stun, p.evo.aura ? 0.25 : 0.08); }
+      if (p.evo.aura && burned) p.hp = Math.min(p.maxhp, p.hp + Math.min(3, burned * 0.4));
     }
   }
   // lightning network
   if (S.bolt) {
     k.boltT -= dt;
     if (k.boltT <= 0) {
-      k.boltT = Math.max(0.8, 3.2 - S.bolt * 0.4);
+      k.boltT = p.evo.bolt ? 0.6 : Math.max(0.8, 3.2 - S.bolt * 0.4);
       const cand = G.enemies.filter(e => !e.dead && e.entered && Math.abs(e.x - p.x) < VW / 2 && Math.abs(e.y - p.y) < VH / 2);
-      for (let i = 0; i < S.bolt + (S.bolt >= MAXL ? 2 : 0) && cand.length; i++) {
+      for (let i = 0; i < S.bolt + (p.evo.bolt ? 1 : 0) && cand.length; i++) {
         const e = cand.splice((Math.random() * cand.length) | 0, 1)[0], ty = e.y - (e.z || 0) - 8;
         FX.arc(e.x + rnd(-10, 10), ty - 140, e.x, ty); FX.arc(e.x + rnd(-6, 6), ty - 140, e.x, ty);
         FX.flash(e.x, e.y, 50, 'cy', 0.12, 1.2); FX.sparks(e.x, e.y, 4, 8, [C.CY2, C.WHITE], 90);
-        hurtEnemy(e, (22 + 10 * S.bolt) * p.dmgMult, 0, 0, 40, 'bolt'); e.stun = Math.max(e.stun, e.boss ? 0.05 : 0.3);
+        hurtEnemy(e, (22 + 10 * S.bolt) * p.dmgMult, 0, 0, 40, 'bolt'); e.stun = Math.max(e.stun, e.boss ? 0.05 : 0.3); if (p.evo.bolt && !e.dead) chainArc(e, (14 + 6 * S.bolt) * p.dmgMult, 2);
       }
       Audio.zap(); Audio.osc('sawtooth', 1800, 100, 0.2, 0.06);
     }
@@ -122,11 +132,11 @@ function updateSkills(dt) {
   if (S.nova) {
     k.novaT -= dt;
     if (k.novaT <= 0) {
-      k.novaT = Math.max(2.2, 5.2 - S.nova * 0.5); const R2 = 46 + S.nova * 9 + (S.nova >= MAXL ? 20 : 0);
+      k.novaT = p.evo.nova ? 2 : Math.max(2.2, 5.2 - S.nova * 0.5); const R2 = 46 + S.nova * 9 + (p.evo.nova ? 34 : 0);
       FX.ring(p.x, p.y, R2, C.CY2, 0.35); FX.ring(p.x, p.y, R2 * 0.7, C.WHITE, 0.25); FX.flash(p.x, p.y, R2 * 1.6, 'cy', 0.2);
       FX.sparks(p.x, p.y, 4, 18, [C.CY, C.CY2, C.WHITE], 140);
       Audio.osc('triangle', 2400, 300, 0.3, 0.08); Audio.noise(0.3, 0.2, 'highpass', 4000, 1500);
-      for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - p.x, (e.y - p.y) / 0.62) < R2 + e.r) { const d = dist(p.x, p.y, e.x, e.y) || 1; hurtEnemy(e, (18 + 8 * S.nova) * p.dmgMult, (e.x - p.x) / d, (e.y - p.y) / d, 160, 'nova'); e.stun = Math.max(e.stun, e.boss ? 0.2 : 0.7 + S.nova * 0.1); }
+      for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - p.x, (e.y - p.y) / 0.62) < R2 + e.r) { const d = dist(p.x, p.y, e.x, e.y) || 1; hurtEnemy(e, (18 + 8 * S.nova) * p.dmgMult, (e.x - p.x) / d, (e.y - p.y) / d, 160, 'nova'); e.stun = Math.max(e.stun, e.boss ? 0.2 : p.evo.nova ? 2 : 0.7 + S.nova * 0.1); }
     }
   }
 }
@@ -134,12 +144,12 @@ function updateSkills(dt) {
 function drawSkills(ctx, t) {
   const p = G.player, S = p.skills, k = p.sk; if (!S || p.dead > 0) return;
   if (S.aura) {
-    const R2 = 26 + S.aura * 7 + (S.aura >= MAXL ? 12 : 0);
-    ctx.fillStyle = PAL[S.aura >= MAXL ? C.RD2 : C.OR1]; pxRing(ctx, p.x, p.y, R2, 0.62, 2);
+    const R2 = (26 + S.aura * 7) * (p.evo.aura ? 1.5 : 1);
+    ctx.fillStyle = PAL[p.evo.aura ? C.RD2 : C.OR1]; pxRing(ctx, p.x, p.y, R2, 0.62, 2);
     ctx.fillStyle = PAL[C.OR2]; pxRing(ctx, p.x, p.y, R2 * (0.55 + 0.4 * ((t * 1.5) % 1)), 0.62, 3);
   }
   if (S.orbs) {
-    const n = S.orbs + 1 + (S.orbs >= MAXL ? 2 : 0), r = 24 + S.orbs * 2;
+    const n = p.evo.orbs ? 6 : S.orbs + 1, r = 24 + S.orbs * 2 + (p.evo.orbs ? 10 : 0);
     for (let i = 0; i < n; i++) {
       const a = k.orbA + i / n * Math.PI * 2, ox = p.x + Math.cos(a) * r, oy = p.y - 4 + Math.sin(a) * r * 0.62;
       const s = ATLAS.fx.coin[Math.floor(t * 12 + i) % 4]; drawSpr(ctx, s, ox, oy); drawSprE(ctx, s, ox, oy);
@@ -149,8 +159,8 @@ function drawSkills(ctx, t) {
 }
 function skillLights(L) {
   const p = G.player, S = p.skills, k = p.sk; if (!S || p.dead > 0) return;
-  if (S.aura) L(p.x, p.y, (26 + S.aura * 7) * 1.4, 'or', 0.35);
-  if (S.orbs) { const n = S.orbs + 1 + (S.orbs >= MAXL ? 2 : 0), r = 24 + S.orbs * 2; for (let i = 0; i < n; i++) { const a = k.orbA + i / n * Math.PI * 2; L(p.x + Math.cos(a) * r, p.y - 4 + Math.sin(a) * r * 0.62, 16, 'or', 0.6); } }
+  if (S.aura) L(p.x, p.y, (26 + S.aura * 7) * 1.4 * (p.evo.aura ? 1.5 : 1), p.evo.aura ? 'rd' : 'or', 0.35);
+  if (S.orbs) { const n = p.evo.orbs ? 6 : S.orbs + 1, r = 24 + S.orbs * 2 + (p.evo.orbs ? 10 : 0); for (let i = 0; i < n; i++) { const a = k.orbA + i / n * Math.PI * 2; L(p.x + Math.cos(a) * r, p.y - 4 + Math.sin(a) * r * 0.62, 16, 'or', 0.6); } }
 }
 // ---- level-up modal
 function drawLevelUp(ctx, t) {
@@ -161,12 +171,13 @@ function drawLevelUp(ctx, t) {
   cardRects().forEach((r, i) => {
     const c = G.cards[i]; if (!c) return;
     const info = cardInfo(c), hov = G.cardHover === i, y = r.y - (hov ? 3 : 0) + Math.round((1 - k) * 20 * (i + 1));
-    panel(ctx, r.x, y, r.w, r.h, hov ? C.OR3 : c.kind === 'skill' ? C.BTC : c.kind === 'wpn' ? C.CY : C.SL5, hov ? C.MID : C.K, 0.96);
+    panel(ctx, r.x, y, r.w, r.h, hov || (c.kind === 'evo' && Math.floor(t * 6) % 2) ? C.OR3 : c.kind === 'skill' || c.kind === 'evo' ? C.BTC : c.kind === 'wpn' ? C.CY : C.SL5, hov ? C.MID : C.K, 0.96);
     text(ctx, '[' + (i + 1) + ']', r.x + 5, y + 5, C.SL5);
     // icon
     const ix = r.x + r.w / 2, iy = y + 30;
     ctx.fillStyle = PAL[C.MID]; ctx.fillRect(ix - 15, iy - 13, 30, 24); ctx.fillStyle = PAL[info.col]; ctx.fillRect(ix - 15, iy - 13, 30, 1); ctx.fillRect(ix - 15, iy + 10, 30, 1);
     if (c.kind === 'wpn') drawSpr(ctx, ATLAS.weapons[c.id].frames[0], ix - 6, iy);
+    else if (c.kind === 'evo') { ctx.fillStyle = PAL[C.OR3]; for (let j = 0; j < 8; j++) { const a = j / 8 * 6.28 + t * 2; ctx.fillRect(Math.round(ix + Math.cos(a) * 11), Math.round(iy + Math.sin(a) * 8), 2, 2); } text(ctx, 'EVO', ix, iy - 3, C.OR3, 'c'); }
     else if (c.id === 'orbs') { for (let j = 0; j < 3; j++) drawSpr(ctx, ATLAS.fx.coin[Math.floor(t * 10 + j) % 4], ix - 9 + j * 9, iy + 4 - (j % 2) * 5); }
     else if (c.id === 'aura') { ctx.fillStyle = PAL[C.OR2]; pxRing(ctx, ix, iy, 11, 0.62, 2); ctx.fillStyle = PAL[C.BTC]; pxRing(ctx, ix, iy, 6 + (t * 6) % 5, 0.62); }
     else if (c.id === 'bolt') { ctx.fillStyle = PAL[C.CY2]; pxLine(ctx, ix + 3, iy - 11, ix - 2, iy - 1); pxLine(ctx, ix - 2, iy - 1, ix + 3, iy - 1); pxLine(ctx, ix + 3, iy - 1, ix - 3, iy + 9); }
@@ -178,7 +189,7 @@ function drawLevelUp(ctx, t) {
     ctx.fillStyle = PAL[C.SL2]; ctx.fillRect(r.x + 8, y + 68, r.w - 16, 1);
     info.desc.forEach((l, j) => text(ctx, l, ix, y + 73 + j * 10, C.PALE, 'c'));
     // level pips
-    const lv = c.kind === 'skill' ? (G.player.skills[c.id] || 0) : c.kind === 'wpn' ? G.player.wl[c.id] : c.kind === 'pas' ? (G.player.pas[c.id] || 0) : 0;
+    const lv = c.kind === 'evo' ? MAXL : c.kind === 'skill' ? (G.player.skills[c.id] || 0) : c.kind === 'wpn' ? G.player.wl[c.id] : c.kind === 'pas' ? (G.player.pas[c.id] || 0) : 0;
     for (let j = 0; j < MAXL; j++) { ctx.fillStyle = PAL[j < lv ? info.col : j === lv ? (Math.floor(t * 4) % 2 ? C.WHITE : C.SL3) : C.SL2]; ctx.fillRect(ix - 14 + j * 6, y + r.h - 7, 4, 3); }
   });
   text(ctx, 'CLICK A CARD OR PRESS 1-3', VW / 2, 206, C.SL6, 'c');

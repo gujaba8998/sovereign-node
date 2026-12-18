@@ -26,6 +26,7 @@ const Audio = {
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 600;
     const rg = ctx.createGain(); rg.gain.value = 0.05; rn.connect(bp); bp.connect(hp); hp.connect(rg); rg.connect(this.master); rn.start();
     this.rain = rg;
+    Music.start();
   },
   get t() { return this.ctx.currentTime; },
   ok(key, gap) { if (!this.ctx) return false; const n = performance.now(); if (gap && this.last[key] && n - this.last[key] < gap) return false; this.last[key] = n; return true; },

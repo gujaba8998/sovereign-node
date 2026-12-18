@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>SOVEREIGN NODE</title>
 <meta name="claude:search" content="A pixel-art twin-stick action-survival game played in the browser. You defend a glowing Bitcoin mining node in a rainy neon city at night against waves of wraiths, drones and armored enforcers, collecting sats to buy upgrades between waves. Every three waves a halving event cuts block rewards and shifts the lighting to crimson. Similar to top-down arcade shooters and tower-defense survival games.">
 <style>
 html,body{margin:0;height:100%;background:#030306;overflow:hidden}
-canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;cursor:none}
+canvas{display:block;touch-action:none;-webkit-user-select:none;user-select:none;image-rendering:pixelated;image-rendering:crisp-edges;cursor:none}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#f7931a;font:12px monospace;letter-spacing:2px}
 </style>
 </head>
@@ -913,6 +913,7 @@ const Audio = {
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 600;
     const rg = ctx.createGain(); rg.gain.value = 0.05; rn.connect(bp); bp.connect(hp); hp.connect(rg); rg.connect(this.master); rn.start();
     this.rain = rg;
+    Music.start();
   },
   get t() { return this.ctx.currentTime; },
   ok(key, gap) { if (!this.ctx) return false; const n = performance.now(); if (gap && this.last[key] && n - this.last[key] < gap) return false; this.last[key] = n; return true; },
@@ -969,6 +970,61 @@ const Audio = {
   waveStart() { this.osc('square', 220, 220, 0.15, 0.06); this.osc('square', 330, 330, 0.25, 0.06, this.sfx, 0.15); },
   setHum(v) { if (this.hum) this.hum.gain.setTargetAtTime(v, this.t, 0.2); },
   setMuffle(m) { if (this.master) this.master.gain.setTargetAtTime(m ? 0.35 : 0.7, this.t, 0.1); },
+};
+
+// ---- 21_music.js
+// ============================================================================
+// Procedural synthwave soundtrack — 16th-note scheduler, layers by intensity
+// modes: calm (intermission/title) · wave (combat) · boss (faster, heavier)
+// ============================================================================
+const Music = {
+  on: true, gain: null, next: 0, step: 0, timer: null, mode: 'calm', epoch: 0,
+  start() {
+    if (!Audio.ctx || this.gain) return;
+    try { this.on = localStorage.getItem('sovereign-node-music') !== '0'; } catch (e) { }
+    this.gain = Audio.ctx.createGain(); this.gain.gain.value = this.on ? 0.2 : 0; this.gain.connect(Audio.master);
+    this.next = Audio.ctx.currentTime + 0.1; this.timer = setInterval(() => this.tick(), 25);
+  },
+  toggle() { this.on = !this.on; if (this.gain) this.gain.gain.setTargetAtTime(this.on ? 0.2 : 0, Audio.ctx.currentTime, 0.1); try { localStorage.setItem('sovereign-node-music', this.on ? '1' : '0'); } catch (e) { } },
+  tick() {
+    const ctx = Audio.ctx; if (!ctx || ctx.state !== 'running') return;
+    const bpm = this.mode === 'boss' ? 138 : this.mode === 'wave' ? 120 : 92, s16 = 60 / bpm / 4;
+    if (this.next < ctx.currentTime - 0.2) this.next = ctx.currentTime + 0.05; // tab was asleep
+    while (this.next < ctx.currentTime + 0.12) { if (this.on) this.play(this.step, this.next, s16); this.next += s16; this.step = (this.step + 1) % 64; }
+  },
+  note(type, f, t, dur, vol, cut = 2000, q = 1) {
+    const ctx = Audio.ctx, o = ctx.createOscillator(), g = ctx.createGain(), fl = ctx.createBiquadFilter();
+    o.type = type; o.frequency.setValueAtTime(f, t); fl.type = 'lowpass'; fl.frequency.setValueAtTime(cut, t); fl.Q.value = q;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(fl); fl.connect(g); g.connect(this.gain); o.start(t); o.stop(t + dur + 0.02);
+  },
+  hit(dur, vol, type, f, t) {
+    const ctx = Audio.ctx, s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = Audio.noiseBuf; fl.type = type; fl.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(fl); fl.connect(g); g.connect(this.gain); s.start(t, Math.random()); s.stop(t + dur + 0.02);
+  },
+  play(s, t, s16) {
+    const m = this.mode, bar = Math.floor(s / 16), b = s % 16;
+    // A minor progression; halving epochs darken it (Am F C G → Am Dm E F)
+    const prog = this.epoch > 0 ? [[57, 60, 64], [50, 53, 57], [52, 56, 59], [53, 57, 60]] : [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
+    const ch = prog[bar], hz = n => 440 * Math.pow(2, (n - 69) / 12), root = ch[0] - 24;
+    // bass (8ths, octave bounce)
+    if (b % 2 === 0) this.note('sawtooth', hz(root + (b % 4 === 2 ? 12 : 0)), t, s16 * 1.8, m === 'calm' ? 0.12 : 0.18, m === 'calm' ? 380 : m === 'boss' ? 1400 : 900, 6);
+    if (m === 'calm') {
+      if (b === 0) ch.forEach(n => this.note('triangle', hz(n), t, s16 * 15, 0.045, 1600));
+      if (b % 4 === 0) this.note('triangle', hz(ch[(b / 4) % 3] + 12), t, s16 * 3, 0.04, 2400);
+      if (b === 8) this.hit(0.25, 0.12, 'lowpass', 200, t);
+      return;
+    }
+    // drums
+    if (b % 4 === 0) { this.note('sine', 120, t, 0.18, 0.5, 400); }
+    if (b === 4 || b === 12) this.hit(0.14, 0.28, 'bandpass', 1800, t);
+    if (b % 2 === 1) this.hit(0.035, 0.07, 'highpass', 7000, t);
+    if (m === 'boss' && b % 2 === 0 && b % 4 !== 0) this.note('sine', 95, t, 0.1, 0.3, 300);
+    // arpeggio lead
+    const arp = [0, 1, 2, 1, 0, 2, 1, 2], n = ch[arp[b % 8]] + (m === 'boss' ? 12 : 0) + (b >= 8 && m === 'boss' ? 12 : 0);
+    this.note(m === 'boss' ? 'sawtooth' : 'square', hz(n), t, s16 * 0.9, m === 'boss' ? 0.05 : 0.035, m === 'boss' ? 3200 : 2200);
+  },
 };
 
 // ---- 30_world.js
@@ -1384,6 +1440,7 @@ function updatePlayer(p, dt) {
   let mx = (I.k.KeyD || I.k.ArrowRight ? 1 : 0) - (I.k.KeyA || I.k.ArrowLeft ? 1 : 0);
   let my = (I.k.KeyS || I.k.ArrowDown ? 1 : 0) - (I.k.KeyW || I.k.ArrowUp ? 1 : 0);
   const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
+  if (Touch.on) { const [tx, ty] = touchMove(); if (tx || ty) { mx = tx; my = ty; } }
   const spd = 86 * p.spdMult, acc = 14;
   p.vx = lerp(p.vx, mx * spd, Math.min(1, acc * dt)); p.vy = lerp(p.vy, my * spd, Math.min(1, acc * dt));
   p.x += p.vx * dt; p.y += p.vy * dt;
@@ -1394,7 +1451,13 @@ function updatePlayer(p, dt) {
   if (p.moving) { p.step -= dt; if (p.step <= 0) { p.step = 0.3; if (Math.random() < 0.5) FX.part({ x: p.x + rnd(-3, 3), y: p.y, z: 1, vx: rnd(-10, 10), vy: rnd(-5, 5), vz: 20, g: 200, life: 0.25, max: 0.25, col: C.SL4 }); } }
   // aim
   const gx = p.x, gy = p.y - 11;
-  p.aim = Math.atan2(I.wy - gy, I.wx - gx);
+  let firing = I.mb[0];
+  if (Touch.on) {
+    const tg = touchAim(p);
+    if (tg) { const ty = tg.y - (tg.hb ? 22 : tg.type === 'drone' ? tg.z * 0.6 : 6); p.aim = Math.atan2(ty - gy, tg.x - gx); firing = true; }
+    else { if (Math.abs(p.vx) + Math.abs(p.vy) > 20) p.aim = Math.atan2(p.vy, p.vx); firing = false; }
+    I.wx = gx + Math.cos(p.aim) * 50; I.wy = gy + Math.sin(p.aim) * 50;
+  } else p.aim = Math.atan2(I.wy - gy, I.wx - gx);
   const s = Math.sin(p.aim), c = Math.cos(p.aim);
   p.dir = s < -0.72 ? 1 : s > 0.72 ? 0 : 2; p.flip = c < 0;
   // timers
@@ -1409,9 +1472,9 @@ function updatePlayer(p, dt) {
   for (let i = 0; i < 4; i++) if (I.pressed['Digit' + (i + 1)] && p.owned[WEAPON_ORDER[i]] && p.weapon !== WEAPON_ORDER[i]) { p.weapon = WEAPON_ORDER[i]; p.reloading = 0; p.cd = 0.15; Audio.pump(); }
   if (I.wheel) { const own = WEAPON_ORDER.filter(w => p.owned[w]); if (own.length > 1) { const i = own.indexOf(p.weapon); p.weapon = own[(i + (I.wheel > 0 ? 1 : own.length - 1)) % own.length]; p.reloading = 0; p.cd = 0.15; Audio.pump(); } }
   // fire
-  if (I.mb[0] && p.cd <= 0 && p.reloading <= 0 && p.meleeT <= 0) {
+  if (firing && p.cd <= 0 && p.reloading <= 0 && p.meleeT <= 0) {
     if (p.ammo[p.weapon] > 0) fireWeapon(p, W);
-    else { Audio.empty(); startReload(p); }
+    else { if (!Touch.on) Audio.empty(); startReload(p); }
   }
   if (I.pressed.KeyQ) throwNade(p);
   // melee shove
@@ -1471,7 +1534,7 @@ function hurtPlayer(p, dmg, dx = 0, dy = 0) {
   Audio.hurt(); FX.shake(0.32, dx * 4, dy * 4); G.hurtFx = 0.3;
   FX.sparks(p.x, p.y, 10, 8, [C.RD, C.RD2, C.WHITE], 90);
   if (p.hp <= 0) {
-    p.hp = 0; p.dead = 4; G.stats.deaths++;
+    p.hp = 0; p.dead = 4 - 0.6 * Meta.l('reboot'); G.stats.deaths++;
     FX.explode(p.x, p.y, 0.8); FX.pop(p.x, p.y - 30, 'OPERATOR DOWN', C.RD2);
     const lost = Math.floor(G.sats * 0.2); if (lost > 0) { G.sats -= lost; FX.pop(p.x, p.y - 20, '-' + lost + ' SATS', C.BTC); }
     G.toast('OPERATOR DOWN — REBOOT IN 4S', C.RD2);
@@ -1499,9 +1562,9 @@ function damageNode(amount, x, y) {
 function spawnEnemy(type, gate, elite) {
   const ep = G.epoch, m = 1 + ep * 0.4 + (G.wave - 1) * 0.07;
   const e = { type, x: gate.sx + rnd(-6, 6), y: gate.sy + rnd(-6, 6), entry: { x: gate.ex + rnd(-8, 8), y: gate.ey + rnd(-6, 6) }, entered: false, kvx: 0, kvy: 0, flash: 0, stun: 0, t: rnd(0, 10), dead: false, elite: !!elite, flip: false, atk: 0 };
-  if (type === 'wraith') Object.assign(e, { hp: 22 * m, r: 5, spd: rnd(52, 62) * (elite ? 1.3 : 1), kbRes: 0, latched: false, sats: 2 });
+  if (type === 'wraith') Object.assign(e, { hp: 11 * m, r: 5, spd: rnd(50, 64) * (elite ? 1.3 : 1), kbRes: 0, latched: false, sats: Math.random() < 0.55 ? 1 : 0 });
   if (type === 'drone') Object.assign(e, { hp: 40 * m, r: 6, spd: 60, kbRes: 0.3, z: 16, state: 'move', st: rnd(1, 2), lock: null, sats: 6, orbit: rnd(0, 6.28) });
-  if (type === 'enforcer') Object.assign(e, { hp: 190 * m * (elite ? 1.3 : 1), r: 9, spd: 24, kbRes: 0.8, state: 'walk', st: 0, sats: 15 });
+  if (type === 'enforcer') Object.assign(e, { hp: 150 * m * (elite ? 1.3 : 1), r: 9, spd: 24, kbRes: 0.8, state: 'walk', st: 0, sats: 15 });
   if (type === 'printer') Object.assign(e, { hp: 1100 * m, r: 15, spd: 20, kbRes: 0.97, state: 'walk', st: 0, sprayT: 3, printT: 5, slamT: 2, sats: 0, boss: true, hb: [17, 38, 4] });
   if (type === 'cbdc') Object.assign(e, { hp: 3000 * m, r: 20, spd: 34, kbRes: 1, state: 'idle', st: 2, z: 26, orbit: -Math.PI / 2, phase: 1, sats: 0, boss: true, hb: [22, 90, 6] });
   e.maxhp = e.hp; G.enemies.push(e); if (e.boss) G.boss = e; return e;
@@ -1539,8 +1602,8 @@ function killEnemy(e, src, nx = 0, ny = 0) {
   const xpv = e.type === 'wraith' ? 1 : e.type === 'drone' ? 3 : 6;
   dropPickup('xp', e.x + rnd(-3, 3), e.y, xpv);
   // transaction fees
-  const fee = Math.max(1, Math.round(e.sats * G.rewardScale()));
-  for (let i = 0; i < Math.min(fee, 4); i++) dropPickup('coin', e.x, e.y, Math.ceil(fee / Math.min(fee, 4)));
+  const fee = Math.round(e.sats * G.rewardScale());
+  if (fee > 0) for (let i = 0; i < Math.min(fee, 4); i++) dropPickup('coin', e.x, e.y, Math.ceil(fee / Math.min(fee, 4)));
 }
 function enemyMove(e, tx, ty, spd, dt) {
   const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1;
@@ -1563,7 +1626,7 @@ function updateEnemy(e, dt) {
       else if (alive && pd < 64) { enemyMove(e, p.x, p.y, spd * 1.1, dt); if (pd < e.r + p.r + 3 && e.atk <= 0) { hurtPlayer(p, e.elite ? 11 : 7, (p.x - e.x) / pd, (p.y - e.y) / pd); e.atk = 0.8; } }
       else {
         const nd = World.distToNode(e.x, e.y);
-        if (nd < e.r + 4) { e.latched = true; damageNode((e.elite ? 5.5 : 3.5) * dt, e.x, e.y - 8); Audio.wraithHiss(); if (Math.random() < dt * 6) FX.part({ x: e.x, y: e.y, z: 10, vx: (N.x - e.x) * 0.8, vy: (N.y - 14 - e.y) * 0.8, vz: 0, life: 0.3, max: 0.3, col: C.BTC, em: true, drag: 0.9 }); }
+        if (nd < e.r + 4) { e.latched = true; damageNode((e.elite ? 3.6 : 2.6) / Math.sqrt(Math.max(1, G.latchedN || 1)) * dt, e.x, e.y - 8); Audio.wraithHiss(); if (Math.random() < dt * 6) FX.part({ x: e.x, y: e.y, z: 10, vx: (N.x - e.x) * 0.8, vy: (N.y - 14 - e.y) * 0.8, vz: 0, life: 0.3, max: 0.3, col: C.BTC, em: true, drag: 0.9 }); }
         else { const [fx, fy] = World.flowDir(e.x, e.y); e.x += fx * spd * dt; e.y += fy * spd * dt; if (Math.abs(fx) > 0.2) e.flip = fx < 0; }
       }
     }
@@ -1693,11 +1756,11 @@ function updatePick(k, dt) {
   k.vz -= 300 * dt; k.z += k.vz * dt; if (k.z < 0) { k.z = 0; k.vz = -k.vz * 0.45; if (Math.abs(k.vz) < 15) k.vz = 0; k.vx *= 0.7; k.vy *= 0.7; if (k.type === 'coin' && Math.abs(k.vz) > 10) Audio.clink(); }
   k.x += k.vx * dt; k.y += k.vy * dt; k.vx *= Math.pow(0.2, dt); k.vy *= Math.pow(0.2, dt);
   if (p.dead > 0) return;
-  const d = dist(k.x, k.y, p.x, p.y - 4), mag = 34 + (G.upg.magnet || 0) * 20 + p.magBonus + (k.type === 'xp' ? 14 : 0);
+  const d = dist(k.x, k.y, p.x, p.y - 4), mag = 34 + (G.upg.magnet || 0) * 20 + p.magBonus + (k.type === 'xp' ? 14 : 0) + (p.evo && p.evo.orbs ? 40 : 0);
   if (d < mag && k.t > 0.35) { const f = (1 - d / mag) * 600 + 80; k.x += (p.x - k.x) / d * f * dt; k.y += (p.y - 4 - k.y) / d * f * dt; }
   if (d < 7 && k.t > 0.35) {
     k.life = 0;
-    if (k.type === 'coin') { G.sats += k.val; G.stats.earned += k.val; G.coinCombo = Math.min(G.coinCombo + 1, 16); G.coinComboT = 0.6; Audio.coin(G.coinCombo); FX.pop(k.x, k.y - 12, '+' + k.val, C.OR2); G.satsFx = 0.2; }
+    if (k.type === 'coin') { const gv = Math.round(k.val * (1 + 0.1 * Meta.l('greed'))); G.sats += gv; G.stats.earned += gv; G.coinCombo = Math.min(G.coinCombo + 1, 16); G.coinComboT = 0.6; Audio.coin(G.coinCombo); FX.pop(k.x, k.y - 12, '+' + gv, C.OR2); G.satsFx = 0.2; }
     if (k.type === 'xp') { gainXP(k.val); Audio.osc('sine', 1800 + Math.min(G.coinCombo, 12) * 60, 2400, 0.04, 0.035); }
     if (k.type === 'part') { G.hashParts++; Audio.part(); FX.pop(k.x, k.y - 14, 'ASIC +5% HASH', C.CY2); FX.ring(k.x, k.y, 14, C.CY, 0.3); }
     if (k.type === 'med') { p.hp = Math.min(p.maxhp, p.hp + 30); Audio.part(); FX.pop(k.x, k.y - 14, '+30 HP', C.RD2); }
@@ -1845,6 +1908,7 @@ function updateBoss(e, dt) {
   }
 }
 function killBoss(e) {
+  G.stats.bosses = (G.stats.bosses || 0) + 1;
   const big = e.type === 'cbdc';
   G.hitstop = 0.12; FX.shake(1);
   const n = big ? 8 : 4;
@@ -1966,13 +2030,19 @@ const WPN_BONUS = {
   shotgun: ['+3 PELLETS', '+3 PELLETS'], rail: ['WIDER BEAM', 'DOUBLE BEAM'],
 };
 const MAXL = 5;
-const xpNeed = lv => 3 + lv * 2 + Math.floor(lv * lv * 0.25);
+const xpNeed = lv => 5 + lv * 4 + Math.floor(lv * lv * 0.45);
+const EVOS = {
+  orbs: { pas: 'mag', name: 'GENESIS RING', desc: ['6 ORBS, DOUBLE DMG,', 'WIDER ORBIT. PULLS', 'IN SATS AND XP.'] },
+  aura: { pas: 'hp', name: 'MEMPOOL INFERNO', desc: ['+50% AURA SIZE.', 'HEALS YOU FOR EACH', 'HOSTILE IT BURNS.'] },
+  bolt: { pas: 'rate', name: 'LIGHTNING STORM', desc: ['STRIKES EVERY 0.6S', 'AND EVERY BOLT', 'CHAINS ONWARD.'] },
+  nova: { pas: 'arm', name: 'ABSOLUTE ZERO', desc: ['NOVA EVERY 2S.', 'HUGE RADIUS.', 'FREEZES FOR 2S.'] },
+};
 
 function initSkills(p) {
-  Object.assign(p, { lvl: 1, xp: 0, skills: {}, pas: {}, wl: { pistol: 1, smg: 1, shotgun: 1, rail: 1 }, spdMult: 1, magBonus: 0, armorX: 0, rateMult: 1, reloadMult: 1, crit: 0, sk: { orbA: 0, orbHit: new Map(), auraT: 0, boltT: 2, novaT: 3 } });
+  Object.assign(p, { lvl: 1, xp: 0, skills: {}, pas: {}, evo: {}, wl: { pistol: 1, smg: 1, shotgun: 1, rail: 1 }, spdMult: 1, magBonus: 0, armorX: 0, rateMult: 1, reloadMult: 1, crit: 0, sk: { orbA: 0, orbHit: new Map(), auraT: 0, boltT: 2, novaT: 3 } });
 }
 function gainXP(n) {
-  const p = G.player; p.xp += n;
+  const p = G.player; p.xp += n * (1 + 0.1 * Meta.l('growth'));
   while (p.xp >= xpNeed(p.lvl)) { p.xp -= xpNeed(p.lvl); p.lvl++; G.pendingLv = (G.pendingLv || 0) + 1; }
   if (G.pendingLv && !G.cards) openLevelUp();
 }
@@ -1981,6 +2051,7 @@ function openLevelUp() {
   for (const k in SKILLS) if ((p.skills[k] || 0) < MAXL) pool.push({ kind: 'skill', id: k, w: p.skills[k] ? 3 : 2 });
   for (const w of WEAPON_ORDER) if (p.owned[w] && p.wl[w] < MAXL) pool.push({ kind: 'wpn', id: w, w: w === p.weapon ? 3 : 1.5 });
   for (const k in PASSIVES) if ((p.pas[k] || 0) < MAXL) pool.push({ kind: 'pas', id: k, w: 1.2 });
+  for (const k in EVOS) if (p.skills[k] >= MAXL && (p.pas[EVOS[k].pas] || 0) > 0 && !p.evo[k]) pool.push({ kind: 'evo', id: k, w: 60 });
   const cards = [];
   while (cards.length < 3 && pool.length) {
     let tot = pool.reduce((a, c) => a + c.w, 0), r = Math.random() * tot, i = 0;
@@ -1994,19 +2065,21 @@ function openLevelUp() {
 }
 function cardInfo(c) {
   const p = G.player;
-  if (c.kind === 'skill') { const S = SKILLS[c.id], l = p.skills[c.id] || 0; return { name: S.name, col: S.col, tag: l ? 'LV ' + l + ' > ' + (l + 1) : 'NEW SKILL', desc: l === MAXL - 1 ? ['MAX: EVOLVES INTO', 'ITS ULTIMATE FORM.'] : S.desc }; }
+  if (c.kind === 'skill') { const S = SKILLS[c.id], l = p.skills[c.id] || 0; return { name: S.name, col: S.col, tag: l ? 'LV ' + l + ' > ' + (l + 1) : 'NEW SKILL', desc: l === MAXL - 1 ? ['MAX LEVEL. EVOLVES', 'WITH PASSIVE:', PASSIVES[EVOS[c.id].pas].name] : S.desc }; }
+  if (c.kind === 'evo') { const E = EVOS[c.id]; return { name: E.name, col: C.OR3, tag: 'EVOLUTION!', desc: E.desc }; }
   if (c.kind === 'wpn') { const l = p.wl[c.id], b = l === 2 ? WPN_BONUS[c.id][0] : l === 4 ? WPN_BONUS[c.id][1] : null; return { name: WEAPONS[c.id].name, col: C.WHITE, tag: 'WEAPON LV ' + l + ' > ' + (l + 1), desc: ['+18% DAMAGE', '+8% FIRE RATE'].concat(b ? [b] : []) }; }
-  if (c.kind === 'pas') { const P = PASSIVES[c.id], l = p.pas[c.id] || 0; return { name: P.name, col: P.col, tag: 'PASSIVE ' + (l ? 'LV ' + l + ' > ' + (l + 1) : 'NEW'), desc: P.desc }; }
+  if (c.kind === 'pas') { const P = PASSIVES[c.id], l = p.pas[c.id] || 0; const ev = Object.keys(EVOS).find(k => EVOS[k].pas === c.id && p.skills[k]); return { name: P.name, col: P.col, tag: 'PASSIVE ' + (l ? 'LV ' + l + ' > ' + (l + 1) : 'NEW'), desc: ev && !p.evo[ev] ? P.desc.concat(['EVOLVES ' + SKILLS[ev].name.split(' ')[0]]) : P.desc }; }
   return { name: '+100 SATS', col: C.OR2, tag: 'ALL MAXED', desc: ['STACK SATS.'] };
 }
 function pickCard(i) {
   if (!G.cards) return; const c = G.cards[i], p = G.player; if (!c) return;
   if (c.kind === 'skill') p.skills[c.id] = (p.skills[c.id] || 0) + 1;
+  else if (c.kind === 'evo') { p.evo[c.id] = true; G.banner(EVOS[c.id].name, 'SKILL EVOLVED', C.OR3, 2.4); FX.shake(0.4); Audio.block(); }
   else if (c.kind === 'wpn') p.wl[c.id]++;
   else if (c.kind === 'pas') { p.pas[c.id] = (p.pas[c.id] || 0) + 1; PASSIVES[c.id].apply(p); }
   else G.sats += 100;
   Audio.buy(); FX.ring(p.x, p.y, 36, C.OR3, 0.4); FX.sparks(p.x, p.y, 10, 16, [C.OR3, C.CY2, C.WHITE], 100);
-  G.toast(cardInfo(c).name + ' ' + (c.kind === 'skill' ? 'LV ' + p.skills[c.id] : c.kind === 'wpn' ? 'LV ' + p.wl[c.id] : ''), C.OR3, 2);
+  if (c.kind !== 'evo') G.toast(cardInfo(c).name + ' ' + (c.kind === 'skill' ? 'LV ' + p.skills[c.id] : c.kind === 'wpn' ? 'LV ' + p.wl[c.id] : ''), C.OR3, 2);
   G.pendingLv--; G.cards = null; Audio.setMuffle(false);
   if (G.pendingLv > 0) openLevelUp();
 }
@@ -2029,7 +2102,7 @@ function updateSkills(dt) {
   const p = G.player, S = p.skills, k = p.sk; if (p.dead > 0) return;
   // orbs
   if (S.orbs) {
-    const n = S.orbs + 1 + (S.orbs >= MAXL ? 2 : 0), r = 24 + S.orbs * 2, dmg = (10 + 4 * S.orbs) * p.dmgMult;
+    const E = p.evo.orbs, n = E ? 6 : S.orbs + 1, r = 24 + S.orbs * 2 + (E ? 10 : 0), dmg = (10 + 4 * S.orbs) * p.dmgMult * (E ? 2 : 1);
     k.orbA += dt * (2.6 + S.orbs * 0.25);
     for (const [e, t] of k.orbHit) { if (t - dt <= 0) k.orbHit.delete(e); else k.orbHit.set(e, t - dt); }
     for (let i = 0; i < n; i++) {
@@ -2042,23 +2115,24 @@ function updateSkills(dt) {
   }
   // fee aura
   if (S.aura) {
-    const R2 = 26 + S.aura * 7 + (S.aura >= MAXL ? 12 : 0); k.auraT -= dt;
+    const R2 = (26 + S.aura * 7) * (p.evo.aura ? 1.5 : 1); k.auraT -= dt; let burned = 0;
     if (k.auraT <= 0) {
       k.auraT = 0.5;
-      for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - p.x, (e.y - p.y) / 0.62) < R2 + e.r) { hurtEnemy(e, (5 + 3 * S.aura) * p.dmgMult, 0, 0, 0, 'aura'); if (!e.boss) e.stun = Math.max(e.stun, S.aura >= MAXL ? 0.25 : 0.08); }
+      for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - p.x, (e.y - p.y) / 0.62) < R2 + e.r) { hurtEnemy(e, (5 + 3 * S.aura) * p.dmgMult * (p.evo.aura ? 1.5 : 1), 0, 0, 0, 'aura'); burned++; if (!e.boss) e.stun = Math.max(e.stun, p.evo.aura ? 0.25 : 0.08); }
+      if (p.evo.aura && burned) p.hp = Math.min(p.maxhp, p.hp + Math.min(3, burned * 0.4));
     }
   }
   // lightning network
   if (S.bolt) {
     k.boltT -= dt;
     if (k.boltT <= 0) {
-      k.boltT = Math.max(0.8, 3.2 - S.bolt * 0.4);
+      k.boltT = p.evo.bolt ? 0.6 : Math.max(0.8, 3.2 - S.bolt * 0.4);
       const cand = G.enemies.filter(e => !e.dead && e.entered && Math.abs(e.x - p.x) < VW / 2 && Math.abs(e.y - p.y) < VH / 2);
-      for (let i = 0; i < S.bolt + (S.bolt >= MAXL ? 2 : 0) && cand.length; i++) {
+      for (let i = 0; i < S.bolt + (p.evo.bolt ? 1 : 0) && cand.length; i++) {
         const e = cand.splice((Math.random() * cand.length) | 0, 1)[0], ty = e.y - (e.z || 0) - 8;
         FX.arc(e.x + rnd(-10, 10), ty - 140, e.x, ty); FX.arc(e.x + rnd(-6, 6), ty - 140, e.x, ty);
         FX.flash(e.x, e.y, 50, 'cy', 0.12, 1.2); FX.sparks(e.x, e.y, 4, 8, [C.CY2, C.WHITE], 90);
-        hurtEnemy(e, (22 + 10 * S.bolt) * p.dmgMult, 0, 0, 40, 'bolt'); e.stun = Math.max(e.stun, e.boss ? 0.05 : 0.3);
+        hurtEnemy(e, (22 + 10 * S.bolt) * p.dmgMult, 0, 0, 40, 'bolt'); e.stun = Math.max(e.stun, e.boss ? 0.05 : 0.3); if (p.evo.bolt && !e.dead) chainArc(e, (14 + 6 * S.bolt) * p.dmgMult, 2);
       }
       Audio.zap(); Audio.osc('sawtooth', 1800, 100, 0.2, 0.06);
     }
@@ -2067,11 +2141,11 @@ function updateSkills(dt) {
   if (S.nova) {
     k.novaT -= dt;
     if (k.novaT <= 0) {
-      k.novaT = Math.max(2.2, 5.2 - S.nova * 0.5); const R2 = 46 + S.nova * 9 + (S.nova >= MAXL ? 20 : 0);
+      k.novaT = p.evo.nova ? 2 : Math.max(2.2, 5.2 - S.nova * 0.5); const R2 = 46 + S.nova * 9 + (p.evo.nova ? 34 : 0);
       FX.ring(p.x, p.y, R2, C.CY2, 0.35); FX.ring(p.x, p.y, R2 * 0.7, C.WHITE, 0.25); FX.flash(p.x, p.y, R2 * 1.6, 'cy', 0.2);
       FX.sparks(p.x, p.y, 4, 18, [C.CY, C.CY2, C.WHITE], 140);
       Audio.osc('triangle', 2400, 300, 0.3, 0.08); Audio.noise(0.3, 0.2, 'highpass', 4000, 1500);
-      for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - p.x, (e.y - p.y) / 0.62) < R2 + e.r) { const d = dist(p.x, p.y, e.x, e.y) || 1; hurtEnemy(e, (18 + 8 * S.nova) * p.dmgMult, (e.x - p.x) / d, (e.y - p.y) / d, 160, 'nova'); e.stun = Math.max(e.stun, e.boss ? 0.2 : 0.7 + S.nova * 0.1); }
+      for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - p.x, (e.y - p.y) / 0.62) < R2 + e.r) { const d = dist(p.x, p.y, e.x, e.y) || 1; hurtEnemy(e, (18 + 8 * S.nova) * p.dmgMult, (e.x - p.x) / d, (e.y - p.y) / d, 160, 'nova'); e.stun = Math.max(e.stun, e.boss ? 0.2 : p.evo.nova ? 2 : 0.7 + S.nova * 0.1); }
     }
   }
 }
@@ -2079,12 +2153,12 @@ function updateSkills(dt) {
 function drawSkills(ctx, t) {
   const p = G.player, S = p.skills, k = p.sk; if (!S || p.dead > 0) return;
   if (S.aura) {
-    const R2 = 26 + S.aura * 7 + (S.aura >= MAXL ? 12 : 0);
-    ctx.fillStyle = PAL[S.aura >= MAXL ? C.RD2 : C.OR1]; pxRing(ctx, p.x, p.y, R2, 0.62, 2);
+    const R2 = (26 + S.aura * 7) * (p.evo.aura ? 1.5 : 1);
+    ctx.fillStyle = PAL[p.evo.aura ? C.RD2 : C.OR1]; pxRing(ctx, p.x, p.y, R2, 0.62, 2);
     ctx.fillStyle = PAL[C.OR2]; pxRing(ctx, p.x, p.y, R2 * (0.55 + 0.4 * ((t * 1.5) % 1)), 0.62, 3);
   }
   if (S.orbs) {
-    const n = S.orbs + 1 + (S.orbs >= MAXL ? 2 : 0), r = 24 + S.orbs * 2;
+    const n = p.evo.orbs ? 6 : S.orbs + 1, r = 24 + S.orbs * 2 + (p.evo.orbs ? 10 : 0);
     for (let i = 0; i < n; i++) {
       const a = k.orbA + i / n * Math.PI * 2, ox = p.x + Math.cos(a) * r, oy = p.y - 4 + Math.sin(a) * r * 0.62;
       const s = ATLAS.fx.coin[Math.floor(t * 12 + i) % 4]; drawSpr(ctx, s, ox, oy); drawSprE(ctx, s, ox, oy);
@@ -2094,8 +2168,8 @@ function drawSkills(ctx, t) {
 }
 function skillLights(L) {
   const p = G.player, S = p.skills, k = p.sk; if (!S || p.dead > 0) return;
-  if (S.aura) L(p.x, p.y, (26 + S.aura * 7) * 1.4, 'or', 0.35);
-  if (S.orbs) { const n = S.orbs + 1 + (S.orbs >= MAXL ? 2 : 0), r = 24 + S.orbs * 2; for (let i = 0; i < n; i++) { const a = k.orbA + i / n * Math.PI * 2; L(p.x + Math.cos(a) * r, p.y - 4 + Math.sin(a) * r * 0.62, 16, 'or', 0.6); } }
+  if (S.aura) L(p.x, p.y, (26 + S.aura * 7) * 1.4 * (p.evo.aura ? 1.5 : 1), p.evo.aura ? 'rd' : 'or', 0.35);
+  if (S.orbs) { const n = p.evo.orbs ? 6 : S.orbs + 1, r = 24 + S.orbs * 2 + (p.evo.orbs ? 10 : 0); for (let i = 0; i < n; i++) { const a = k.orbA + i / n * Math.PI * 2; L(p.x + Math.cos(a) * r, p.y - 4 + Math.sin(a) * r * 0.62, 16, 'or', 0.6); } }
 }
 // ---- level-up modal
 function drawLevelUp(ctx, t) {
@@ -2106,12 +2180,13 @@ function drawLevelUp(ctx, t) {
   cardRects().forEach((r, i) => {
     const c = G.cards[i]; if (!c) return;
     const info = cardInfo(c), hov = G.cardHover === i, y = r.y - (hov ? 3 : 0) + Math.round((1 - k) * 20 * (i + 1));
-    panel(ctx, r.x, y, r.w, r.h, hov ? C.OR3 : c.kind === 'skill' ? C.BTC : c.kind === 'wpn' ? C.CY : C.SL5, hov ? C.MID : C.K, 0.96);
+    panel(ctx, r.x, y, r.w, r.h, hov || (c.kind === 'evo' && Math.floor(t * 6) % 2) ? C.OR3 : c.kind === 'skill' || c.kind === 'evo' ? C.BTC : c.kind === 'wpn' ? C.CY : C.SL5, hov ? C.MID : C.K, 0.96);
     text(ctx, '[' + (i + 1) + ']', r.x + 5, y + 5, C.SL5);
     // icon
     const ix = r.x + r.w / 2, iy = y + 30;
     ctx.fillStyle = PAL[C.MID]; ctx.fillRect(ix - 15, iy - 13, 30, 24); ctx.fillStyle = PAL[info.col]; ctx.fillRect(ix - 15, iy - 13, 30, 1); ctx.fillRect(ix - 15, iy + 10, 30, 1);
     if (c.kind === 'wpn') drawSpr(ctx, ATLAS.weapons[c.id].frames[0], ix - 6, iy);
+    else if (c.kind === 'evo') { ctx.fillStyle = PAL[C.OR3]; for (let j = 0; j < 8; j++) { const a = j / 8 * 6.28 + t * 2; ctx.fillRect(Math.round(ix + Math.cos(a) * 11), Math.round(iy + Math.sin(a) * 8), 2, 2); } text(ctx, 'EVO', ix, iy - 3, C.OR3, 'c'); }
     else if (c.id === 'orbs') { for (let j = 0; j < 3; j++) drawSpr(ctx, ATLAS.fx.coin[Math.floor(t * 10 + j) % 4], ix - 9 + j * 9, iy + 4 - (j % 2) * 5); }
     else if (c.id === 'aura') { ctx.fillStyle = PAL[C.OR2]; pxRing(ctx, ix, iy, 11, 0.62, 2); ctx.fillStyle = PAL[C.BTC]; pxRing(ctx, ix, iy, 6 + (t * 6) % 5, 0.62); }
     else if (c.id === 'bolt') { ctx.fillStyle = PAL[C.CY2]; pxLine(ctx, ix + 3, iy - 11, ix - 2, iy - 1); pxLine(ctx, ix - 2, iy - 1, ix + 3, iy - 1); pxLine(ctx, ix + 3, iy - 1, ix - 3, iy + 9); }
@@ -2123,10 +2198,182 @@ function drawLevelUp(ctx, t) {
     ctx.fillStyle = PAL[C.SL2]; ctx.fillRect(r.x + 8, y + 68, r.w - 16, 1);
     info.desc.forEach((l, j) => text(ctx, l, ix, y + 73 + j * 10, C.PALE, 'c'));
     // level pips
-    const lv = c.kind === 'skill' ? (G.player.skills[c.id] || 0) : c.kind === 'wpn' ? G.player.wl[c.id] : c.kind === 'pas' ? (G.player.pas[c.id] || 0) : 0;
+    const lv = c.kind === 'evo' ? MAXL : c.kind === 'skill' ? (G.player.skills[c.id] || 0) : c.kind === 'wpn' ? G.player.wl[c.id] : c.kind === 'pas' ? (G.player.pas[c.id] || 0) : 0;
     for (let j = 0; j < MAXL; j++) { ctx.fillStyle = PAL[j < lv ? info.col : j === lv ? (Math.floor(t * 4) % 2 ? C.WHITE : C.SL3) : C.SL2]; ctx.fillRect(ix - 14 + j * 6, y + r.h - 7, 4, 3); }
   });
   text(ctx, 'CLICK A CARD OR PRESS 1-3', VW / 2, 206, C.SL6, 'c');
+}
+
+// ---- 48_meta_mobile.js
+// ============================================================================
+// Meta-progression (Cold Vault, saved in localStorage) + touch controls
+// ============================================================================
+const META_KEY = 'sovereign-node-meta-v1';
+const META_UPG = [
+  { id: 'might', name: 'MIGHT', desc: '+6% DAMAGE' }, { id: 'vital', name: 'VITALITY', desc: '+12 MAX HP' },
+  { id: 'guard', name: 'MULTISIG GUARD', desc: '-4% DAMAGE TAKEN' }, { id: 'greed', name: 'GREED', desc: '+10% SATS PICKED UP' },
+  { id: 'growth', name: 'GROWTH', desc: '+10% XP' }, { id: 'hash', name: 'HASHPOWER', desc: '+10% HASHRATE' },
+  { id: 'capital', name: 'SEED CAPITAL', desc: '+40 STARTING SATS' }, { id: 'firewall', name: 'NODE ARMOR', desc: '+50 NODE INTEGRITY' },
+  { id: 'reboot', name: 'FAST REBOOT', desc: '-0.6S RESPAWN TIME' }, { id: 'luck', name: 'NONCE LUCK', desc: '+3% CRIT CHANCE' },
+];
+const META_MAX = 5;
+const metaCost = l => [60, 150, 300, 520, 800][l] || 0;
+const Meta = {
+  d: { vault: 0, lv: {}, best: 0, runs: 0 },
+  load() { try { const s = localStorage.getItem(META_KEY); if (s) this.d = Object.assign(this.d, JSON.parse(s)); } catch (e) { } this.d.lv = this.d.lv || {}; },
+  save() { try { localStorage.setItem(META_KEY, JSON.stringify(this.d)); } catch (e) { } },
+  l(id) { return this.d.lv[id] || 0; },
+  apply(p) { // called at run start
+    p.metaDmg = 1 + 0.06 * this.l('might'); p.dmgMult = p.metaDmg;
+    p.maxhp += 12 * this.l('vital'); p.hp = p.maxhp;
+    p.armorX += 0.04 * this.l('guard'); p.crit += 0.03 * this.l('luck');
+    G.sats += 40 * this.l('capital');
+    G.nodeS.maxHp += 50 * this.l('firewall'); G.nodeS.hp = G.nodeS.maxHp;
+  },
+  bank() { // end of run → vault sats
+    const s = G.stats, waves = Math.max(0, G.phase === 'inter' ? G.wave : G.wave - 1);
+    const v = Math.floor(s.earned * 0.12 + waves * 12 + s.kills * 0.15 + (s.bosses || 0) * 80);
+    this.d.vault += v; this.d.runs++; this.d.best = Math.max(this.d.best, waves); this.save(); return v;
+  },
+};
+Meta.load();
+
+// ---- title / vault UI
+const TITLE_BTN = { start: { x: VW / 2 - 104, y: 200, w: 100, h: 18 }, vault: { x: VW / 2 + 4, y: 200, w: 100, h: 18 } };
+function vaultLayout() { const w = 330, rh = 13, h = 44 + META_UPG.length * rh + 30, x = Math.round((VW - w) / 2), y = Math.round((VH - h) / 2); return { x, y, w, h, rh, y0: y + 34, back: { x: x + w / 2 - 40, y: y + h - 22, w: 80, h: 16 } }; }
+function updateTitle() {
+  const I = Input;
+  if (G.state === 'vault') {
+    const L = vaultLayout(); G.hover = -1;
+    META_UPG.forEach((u, i) => { const y = L.y0 + i * L.rh; if (inRect(I.vx, I.vy, { x: L.x + 6, y: y - 3, w: L.w - 12, h: L.rh })) G.hover = i; });
+    if (I.clicked) {
+      if (G.hover >= 0) {
+        const u = META_UPG[G.hover], l = Meta.l(u.id), c = metaCost(l);
+        if (l < META_MAX && Meta.d.vault >= c) { Meta.d.vault -= c; Meta.d.lv[u.id] = l + 1; Meta.save(); Audio.buy(); } else Audio.deny();
+      }
+      if (inRect(I.vx, I.vy, L.back)) { G.state = 'title'; Audio.ui(); }
+    }
+    if (I.pressed.Escape) G.state = 'title';
+    return;
+  }
+  if (I.clicked) {
+    if (inRect(I.vx, I.vy, TITLE_BTN.start)) G.start();
+    else if (inRect(I.vx, I.vy, TITLE_BTN.vault)) { G.state = 'vault'; Audio.ui(); }
+  }
+  if (I.pressed.Enter || I.pressed.Space) G.start();
+  if (I.pressed.KeyV) G.state = 'vault';
+}
+function button(ctx, r, label, hot, col = C.BTC) {
+  const h = inRect(Input.vx, Input.vy, r);
+  panel(ctx, r.x, r.y, r.w, r.h, h || hot ? C.OR3 : col, h ? C.OR1 : C.BR1, 1);
+  text(ctx, label, r.x + r.w / 2, r.y + Math.round(r.h / 2) - 3, C.WHITE, 'c');
+}
+function drawVault(ctx, t) {
+  ctx.globalAlpha = 0.6; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
+  const L = vaultLayout();
+  panel(ctx, L.x, L.y, L.w, L.h, C.BTC, C.K, 0.95);
+  text(ctx, 'COLD VAULT - PERMANENT UPGRADES', L.x + 8, L.y + 7, C.OR2);
+  ctx.drawImage(ATLAS.fx.icoCoin, L.x + 8, L.y + 19); text(ctx, fmtNum(Meta.d.vault) + ' VAULT SATS', L.x + 19, L.y + 20, C.OR3);
+  text(ctx, 'BEST WAVE ' + Meta.d.best + '  RUNS ' + Meta.d.runs, L.x + L.w - 8, L.y + 20, C.SL6, 'r');
+  META_UPG.forEach((u, i) => {
+    const y = L.y0 + i * L.rh, l = Meta.l(u.id), c = metaCost(l), max = l >= META_MAX, ok = !max && Meta.d.vault >= c;
+    if (G.hover === i) { ctx.fillStyle = PAL[C.BR1]; ctx.fillRect(L.x + 6, y - 3, L.w - 12, L.rh - 1); }
+    text(ctx, u.name, L.x + 10, y, ok ? C.WHITE : C.SL6);
+    text(ctx, u.desc, L.x + 104, y, C.SL6);
+    for (let j = 0; j < META_MAX; j++) { ctx.fillStyle = PAL[j < l ? C.BTC : C.SL2]; ctx.fillRect(L.x + 230 + j * 5, y + 2, 4, 3); }
+    text(ctx, max ? 'MAX' : fmtNum(c), L.x + L.w - 10, y, max ? C.GR : ok ? C.OR2 : C.RD1, 'r');
+  });
+  button(ctx, L.back, 'BACK', false, C.CY1);
+}
+
+// ---------------------------------------------------------------------------
+// TOUCH: left virtual joystick, auto-aim + auto-fire, action buttons
+// ---------------------------------------------------------------------------
+const Touch = { on: false, joy: null, btnDown: {}, portrait: false };
+function touchButtons() {
+  const B = [
+    { id: 'melee', x: VW - 40, y: VH - 46, r: 21, label: 'EMP', sub: 'BATON' },
+    { id: 'nade', x: VW - 86, y: VH - 24, r: 14, label: 'Q', sub: '' },
+    { id: 'swap', x: VW - 86, y: VH - 68, r: 14, label: 'GUN', sub: '' },
+  ];
+  if (G.state === 'play' && G.phase === 'inter' && !G.terminal && !G.cards) {
+    B.push({ id: 'term', x: VW - 40, y: VH - 104, r: 15, label: 'SHOP', sub: '' });
+    B.push({ id: 'deploy', x: VW - 86, y: VH - 112, r: 15, label: 'GO', sub: '' });
+  }
+  B.push({ id: 'music', x: VW - 16, y: 76, r: 9, label: Music.on ? 'M' : 'X', sub: '' });
+  return B;
+}
+function touchToVirtual(tc) { const dpr = window.devicePixelRatio || 1; return [(tc.clientX * dpr - OFFX) / SCALE, (tc.clientY * dpr - OFFY) / SCALE]; }
+function setupTouch() {
+  const opts = { passive: false };
+  const modal = () => G.state !== 'play' || G.terminal || G.cards;
+  addEventListener('touchstart', ev => {
+    ev.preventDefault(); Audio.init();
+    if (!Touch.on) { Touch.on = true; try { const r = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (r && r.then) r.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (e) { } }
+    for (const tc of ev.changedTouches) {
+      const [x, y] = touchToVirtual(tc);
+      Input.vx = clamp(x, 0, VW - 1); Input.vy = clamp(y, 0, VH - 1);
+      if (modal()) { Input.clicked = true; continue; }
+      const b = touchButtons().find(b => Math.hypot(x - b.x, y - b.y) < b.r + 6);
+      if (b) {
+        Touch.btnDown[tc.identifier] = b.id;
+        if (b.id === 'melee') Input.pressed.Space = true;
+        if (b.id === 'nade') Input.pressed.KeyQ = true;
+        if (b.id === 'swap') Input.wheel = 1;
+        if (b.id === 'term') Input.pressed.Tab = true;
+        if (b.id === 'deploy') Input.pressed.Enter = true;
+        if (b.id === 'music') Music.toggle();
+        continue;
+      }
+      if (x < VW * 0.55 && !Touch.joy) Touch.joy = { id: tc.identifier, ox: x, oy: y, x, y };
+    }
+  }, opts);
+  addEventListener('touchmove', ev => {
+    ev.preventDefault();
+    for (const tc of ev.changedTouches) {
+      const [x, y] = touchToVirtual(tc);
+      if (Touch.joy && tc.identifier === Touch.joy.id) { Touch.joy.x = x; Touch.joy.y = y; const dx = x - Touch.joy.ox, dy = y - Touch.joy.oy, d = Math.hypot(dx, dy); if (d > 40) { Touch.joy.ox = x - dx / d * 40; Touch.joy.oy = y - dy / d * 40; } }
+      else if (modal()) { Input.vx = clamp(x, 0, VW - 1); Input.vy = clamp(y, 0, VH - 1); }
+    }
+  }, opts);
+  const end = ev => { for (const tc of ev.changedTouches) { if (Touch.joy && tc.identifier === Touch.joy.id) Touch.joy = null; delete Touch.btnDown[tc.identifier]; } };
+  addEventListener('touchend', end, opts); addEventListener('touchcancel', end, opts);
+  addEventListener('mousemove', () => { if (Touch.on && !('ontouchstart' in window)) Touch.on = false; });
+}
+// movement vector from joystick
+function touchMove() { if (!Touch.joy) return [0, 0]; const dx = Touch.joy.x - Touch.joy.ox, dy = Touch.joy.y - Touch.joy.oy, d = Math.hypot(dx, dy); if (d < 4) return [0, 0]; const m = Math.min(1, d / 26); return [dx / d * m, dy / d * m]; }
+// auto-aim target for touch play
+function touchAim(p) {
+  let best = null, bd = 200 * 200;
+  for (const e of G.enemies) { if (e.dead || !e.entered) continue; const ey = e.y - (e.hb ? 22 : e.type === 'drone' ? e.z * 0.6 : 6); const d = dist2(p.x, p.y, e.x, ey); if (d < bd) { bd = d; best = e; } }
+  if (G.boss && G.boss.entered && !G.boss.dead && !best) best = G.boss;
+  return best;
+}
+function drawTouchUI(ctx, t) {
+  if (!Touch.on || G.state !== 'play' || G.terminal || G.cards) return;
+  // joystick
+  const j = Touch.joy, ox = j ? j.ox : 62, oy = j ? j.oy : VH - 62;
+  ctx.globalAlpha = j ? 0.75 : 0.3; ctx.fillStyle = PAL[C.CY1]; pxRing(ctx, ox, oy, 30, 1); pxRing(ctx, ox, oy, 31, 1, 3);
+  const [mx, my] = touchMove(); ctx.fillStyle = PAL[C.CY]; for (let r = 1; r < 11; r += 2) pxRing(ctx, ox + mx * 26, oy + my * 26, r, 1);
+  ctx.globalAlpha = 1;
+  const p = G.player;
+  for (const b of touchButtons()) {
+    const down = Object.values(Touch.btnDown).includes(b.id);
+    ctx.globalAlpha = down ? 0.95 : 0.6;
+    ctx.fillStyle = PAL[C.K]; for (let r = 1; r < b.r; r += 2) pxRing(ctx, b.x, b.y, r, 1);
+    ctx.fillStyle = PAL[b.id === 'melee' ? C.CY : b.id === 'nade' ? C.CY2 : b.id === 'deploy' ? C.BTC : b.id === 'term' ? C.GR2 : C.PALE]; pxRing(ctx, b.x, b.y, b.r, 1); pxRing(ctx, b.x, b.y, b.r - 1, 1, 2);
+    if (b.id === 'melee' && p.meleeCd > 0) { ctx.fillStyle = PAL[C.SL3]; pxRing(ctx, b.x, b.y, b.r * clamp(p.meleeCd / 0.5, 0, 1), 1); }
+    ctx.globalAlpha = 1;
+    text(ctx, b.id === 'nade' ? 'Q' + (p.emp || 0) : b.label, b.x, b.y - (b.sub ? 7 : 3), C.WHITE, 'c');
+    if (b.sub) text(ctx, b.sub, b.x, b.y + 2, C.SL6, 'c');
+  }
+}
+function drawRotate(dx, w, h) {
+  dx.fillStyle = '#07070d'; dx.fillRect(0, 0, w, h);
+  const s = Math.max(2, Math.floor(Math.min(w / 160, h / 120)));
+  const [c, x] = mkCanvas(160, 80);
+  text(x, 'ROTATE YOUR PHONE', 80, 20, C.BTC, 'c'); text(x, 'SOVEREIGN NODE PLAYS', 80, 40, C.PALE, 'c'); text(x, 'IN LANDSCAPE', 80, 50, C.PALE, 'c');
+  dx.imageSmoothingEnabled = false; dx.drawImage(c, Math.round((w - 160 * s) / 2), Math.round((h - 80 * s) / 2), 160 * s, 80 * s);
 }
 
 // ---- 50_game.js
@@ -2145,7 +2392,7 @@ const SHOP = [
   { id: 'helmet', name: 'VISOR HELMET', desc: '-20% DAMAGE. VISOR HUD SHOWS ENEMY HP. WIDER BEAM.', cost: () => 120, avail: p => !p.helmet, buy: p => { p.helmet = 1; }, tag: p => p.helmet ? 'EQUIPPED' : null },
   { id: 'armor', name: 'ARMORED JACKET', desc: '-25% DAMAGE AND +30 MAX OPERATOR HP.', cost: () => 160, avail: p => !p.armor, buy: p => { p.armor = 1; p.maxhp += 30; p.hp += 30; }, tag: p => p.armor ? 'EQUIPPED' : null },
   { id: 'asic', name: 'ASIC MINER', desc: '+25% HASHRATE. OUT-MINE THE HALVING.', cost: () => Math.round(90 * Math.pow(1.45, G.upg.asic || 0)), avail: () => (G.upg.asic || 0) < 6, buy: () => { G.upg.asic = (G.upg.asic || 0) + 1; }, lvl: () => G.upg.asic || 0, max: 6 },
-  { id: 'fw', name: 'FIRMWARE PATCH', desc: '+20% DAMAGE FOR ALL WEAPONS AND BATON.', cost: () => Math.round(120 * Math.pow(1.6, G.upg.fw || 0)), avail: () => (G.upg.fw || 0) < 4, buy: p => { G.upg.fw = (G.upg.fw || 0) + 1; p.dmgMult = 1 + 0.2 * G.upg.fw; }, lvl: () => G.upg.fw || 0, max: 4 },
+  { id: 'fw', name: 'FIRMWARE PATCH', desc: '+20% DAMAGE FOR ALL WEAPONS AND BATON.', cost: () => Math.round(120 * Math.pow(1.6, G.upg.fw || 0)), avail: () => (G.upg.fw || 0) < 4, buy: p => { G.upg.fw = (G.upg.fw || 0) + 1; p.dmgMult = (1 + 0.2 * G.upg.fw) * p.metaDmg; }, lvl: () => G.upg.fw || 0, max: 4 },
   { id: 'mags', name: 'EXTENDED MAGS', desc: '+50% MAGAZINE CAPACITY.', cost: () => 110, avail: p => p.magMult < 1.5, buy: p => { p.magMult = 1.5; for (const w of WEAPON_ORDER) p.ammo[w] = playerMag(p, w); }, tag: p => p.magMult > 1 ? 'INSTALLED' : null },
   { id: 'shield', name: 'NODE FIREWALL', desc: '+40 NODE SHIELD CAPACITY. FASTER REGEN.', cost: () => Math.round(90 * Math.pow(1.5, G.upg.shield || 0)), avail: () => (G.upg.shield || 0) < 4, buy: () => { G.upg.shield = (G.upg.shield || 0) + 1; G.nodeS.maxShield += 40; G.nodeS.shield = G.nodeS.maxShield; }, lvl: () => G.upg.shield || 0, max: 4 },
   { id: 'repair', name: 'REPAIR NODE', desc: 'RESTORE 40% NODE INTEGRITY.', cost: () => 60, avail: () => G.nodeS.hp < G.nodeS.maxHp, buy: () => { G.nodeS.hp = Math.min(G.nodeS.maxHp, G.nodeS.hp + G.nodeS.maxHp * 0.4); } },
@@ -2162,6 +2409,7 @@ const G = {
     this.height = 840000; this.blockProg = 0.35; this.phase = 'inter'; this.interT = 6; this.queue = []; this.spawnT = 0;
     this.banners = []; this.toasts = []; this.ambT = 0; this.halvingFx = 0; this.hurtFx = 0; this.coinCombo = 0; this.coinComboT = 0; this.satsFx = 0;
     this.stats = { kills: 0, earned: 0, deaths: 0, blocks: 0 }; this.terminal = false; this.hover = -1; this.firstInter = true;
+    Meta.apply(this.player); this.banked = null;
     World.decalX.clearRect(0, 0, WORLD, WORLD);
     const p = this.player; this.cam.x = clamp(p.x - VW / 2, 0, WORLD - VW); this.cam.y = clamp(p.y - VH / 2, 0, WORLD - VH);
   },
@@ -2169,12 +2417,12 @@ const G = {
   blockReward() { return 50 / Math.pow(2, this.epoch); },
   hashrate() {
     const N = this.nodeS, latched = this.enemies.filter(e => e.latched).length;
-    return 100 * (1 + 0.25 * (this.upg.asic || 0) + 0.05 * this.hashParts) * (0.35 + 0.65 * N.hp / N.maxHp) * Math.max(0.2, 1 - 0.12 * latched);
+    return 100 * (1 + 0.25 * (this.upg.asic || 0) + 0.05 * this.hashParts + 0.1 * Meta.l('hash')) * (0.35 + 0.65 * N.hp / N.maxHp) * Math.max(0.2, 1 - 0.12 * latched);
   },
   toast(msg, col = C.WHITE, dur = 2.6) { this.toasts.push({ msg, col, t: dur, max: dur }); if (this.toasts.length > 4) this.toasts.shift(); },
   banner(big, small, col, dur = 2.8) { this.banners = [{ big, small, col, t: dur, max: dur }]; },
   start() { Audio.init(); this.reset(); this.state = 'play'; this.banner('NODE ONLINE', 'DEFEND THE HASHRATE. FIRST WAVE INBOUND.', C.CY2, 3); },
-  gameOver() { if (this.state !== 'play') return; this.state = 'over'; this.overT = 0; this.terminal = false; Audio.setMuffle(false); Audio.boom(2); FX.explode(World.node.x, World.node.y - 10, 2); },
+  gameOver() { if (this.state !== 'play') return; this.state = 'over'; this.banked = Meta.bank(); this.cards = null; this.overT = 0; this.terminal = false; Audio.setMuffle(false); Audio.boom(2); FX.explode(World.node.x, World.node.y - 10, 2); },
 
   startWave() {
     this.terminal = false; Audio.setMuffle(false);
@@ -2183,7 +2431,7 @@ const G = {
     else { this.banner('WAVE ' + this.wave, this.wave === 1 ? 'INFLATION WRAITHS INBOUND' : this.wave === 2 ? 'SURVEILLANCE DRONES DETECTED' : this.wave === 3 ? 'MALWARE ENFORCERS BREACHING' : 'HOSTILES INBOUND', C.WHITE); Audio.waveStart(); }
     const w = this.wave, q = [], eliteP = Math.min(0.7, this.epoch * 0.28);
     const boss = w % 10 === 0 ? 'cbdc' : w % 5 === 0 ? 'printer' : null, bm = boss ? 0.45 : 1;
-    const nW = Math.round((5 + w * 3) * bm), nD = w >= 2 ? Math.round((1 + Math.floor((w - 1) * 0.7)) * bm) : 0, nE = w >= 3 ? Math.round(Math.floor((w - 1) / 2) * bm) : 0;
+    const nW = Math.round((8 + w * 5 + w * w * 0.4) * bm), nD = w >= 2 ? Math.round((1 + Math.floor((w - 1) * 0.8)) * bm) : 0, nE = w >= 3 ? Math.round(Math.floor((w - 1) / 2) * bm) : 0;
     if (boss) {
       const halv = this.banners[0] && this.banners[0].big === 'HALVING';
       this.banner(BOSS_INFO[boss].name, BOSS_INFO[boss].sub, boss === 'cbdc' ? C.RD2 : C.GR2, 4);
@@ -2195,7 +2443,7 @@ const G = {
     for (let i = 0; i < nW; i++) q.push('wraith'); for (let i = 0; i < nD; i++) q.push('drone'); for (let i = 0; i < nE; i++) q.push('enforcer');
     for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
     this.queue = q.map(t => ({ t, elite: Math.random() < eliteP }));
-    this.spawnT = 1.2; this.spawnGap = Math.max(0.3, 1.25 - w * 0.07);
+    this.spawnT = 1.2; this.spawnGap = Math.max(0.35, 1.3 - w * 0.06);
   },
   halving() {
     this.epoch++;
@@ -2228,8 +2476,8 @@ const G = {
     // banners/toasts tick even when paused
     for (const b of this.banners) b.t -= dt; this.banners = this.banners.filter(b => b.t > 0);
     for (const b of this.toasts) b.t -= dt; this.toasts = this.toasts.filter(b => b.t > 0);
-    if (this.state === 'title') { if (I.clicked || I.pressed.Enter || I.pressed.Space) this.start(); return; }
-    if (this.state === 'over') { this.overT += dt; this.updateWorld(dt, true); if (this.overT > 1.2 && (I.clicked || I.pressed.Enter)) this.start(); return; }
+    if (this.state === 'title' || this.state === 'vault') { updateTitle(); return; }
+    if (this.state === 'over') { this.overT += dt; this.updateWorld(dt, true); if (this.overT > 1.2 && I.clicked && inRect(I.vx, I.vy, TITLE_BTN.vault)) { this.state = 'vault'; return; } if (this.overT > 1.2 && (I.clicked || I.pressed.Enter)) this.start(); return; }
     // terminal modal
     const p = this.player, nearTerm = dist(p.x, p.y, World.terminal.x, World.terminal.y) < 34;
     if (this.cards) { updateLevelUp(dt); return; }
@@ -2250,9 +2498,11 @@ const G = {
       else {
         this.spawnT -= dt;
         if (this.queue.length && this.spawnT <= 0) {
-          const s = this.queue.shift();
-          let gates = World.gates; if (s.t === 'enforcer') gates = gates.slice(0, 4);
-          spawnEnemy(s.t, pick(gates), s.elite);
+          const gate = pick(World.gates.slice(0, 4).concat(World.gates)), grp = rndi(2, 4 + Math.floor(this.wave / 2));
+          for (let gi = 0; gi < grp && this.queue.length; gi++) {
+            const s = this.queue.shift(); const g = s.t === 'enforcer' && gate === World.gates[4] ? World.gates[0] : gate;
+            spawnEnemy(s.t, g, s.elite);
+          }
           this.spawnT = this.spawnGap * rnd(0.6, 1.4);
         }
         if (this.bossPending) { this.bossT -= dt; if (this.bossT <= 0) { const g = this.bossPending === 'cbdc' ? World.gates[4] : pick(World.gates.slice(0, 4)); spawnEnemy(this.bossPending, g, false); this.bossPending = null; } }
@@ -2267,7 +2517,7 @@ const G = {
     N.shieldFx -= dt; N.hitFx -= dt; N.pulse = Math.max(0, N.pulse - dt * 1.5);
     if (!frozen) { updateHelpers(dt); updateSkills(dt); } else { for (const tm of this.timers) { tm.t -= dt; if (tm.t <= 0 && !tm.done) { tm.done = true; tm.fn(); } } this.timers = this.timers.filter(tm => !tm.done); }
     for (const e of this.enemies) updateEnemy(e, dt);
-    separateEnemies();
+    separateEnemies(); this.latchedN = this.enemies.filter(e => e.latched).length;
     this.enemies = this.enemies.filter(e => !e.dead);
     for (const b of this.proj) updateProj(b, dt); this.proj = this.proj.filter(b => b.life > 0);
     for (const k of this.picks) updatePick(k, dt); this.picks = this.picks.filter(k => k.life > 0);
@@ -2277,6 +2527,8 @@ const G = {
     for (const r of this.rings) r.t += dt; this.rings = this.rings.filter(r => r.t < r.life);
     for (const a of this.arcs) a.life -= dt; this.arcs = this.arcs.filter(a => a.life > 0);
     for (const s of this.swings) s.life -= dt; this.swings = this.swings.filter(s => s.life > 0);
+    Music.mode = this.state !== 'play' ? 'calm' : this.boss && !this.boss.dead ? 'boss' : this.phase === 'wave' ? 'wave' : 'calm'; Music.epoch = this.epoch;
+    if (Input.pressed.KeyM) Music.toggle();
     this.coinComboT -= dt; if (this.coinComboT <= 0) this.coinCombo = 0;
     this.halvingFx = Math.max(0, this.halvingFx - dt * 0.5); this.hurtFx = Math.max(0, this.hurtFx - dt); this.satsFx = Math.max(0, this.satsFx - dt);
     this.ambT = lerp(this.ambT, Math.min(this.epoch, 3), Math.min(1, dt * 0.8));
@@ -2538,9 +2790,11 @@ function render(alpha) {
   if (G.hurtFx > 0) { ctx.globalAlpha = G.hurtFx; ctx.fillStyle = PAL[C.RD]; for (let i = 0; i < VW; i++) { if (bayer(i, 0) < 0.5) continue; ctx.fillRect(i, 0, 1, 3); ctx.fillRect(i, VH - 3, 1, 3); } for (let j = 0; j < VH; j++) { ctx.fillRect(0, j, 3, 1); ctx.fillRect(VW - 3, j, 3, 1); } ctx.globalAlpha = 1; }
   // ---- UI
   if (G.state === 'title') drawTitle(ctx, t);
-  else { drawHUD(ctx, t, camX, camY); if (G.terminal) drawTerminal(ctx, t); if (G.cards) drawLevelUp(ctx, t); if (G.state === 'over') drawGameOver(ctx, t); }
+  else if (G.state === 'vault') { drawTitle(ctx, t); drawVault(ctx, t); }
+  else { drawHUD(ctx, t, camX, camY); drawTouchUI(ctx, t); if (G.terminal) drawTerminal(ctx, t); if (G.cards) drawLevelUp(ctx, t); if (G.state === 'over') drawGameOver(ctx, t); }
   // crosshair
-  if (G.state !== 'title') {
+  if (Touch.on) { /* no cursor on touch */ }
+  else if (G.state !== 'title' && G.state !== 'vault') {
     if (G.terminal || G.cards || G.state === 'over') { drawCursor(ctx); }
     else {
       const ex = p.reloading > 0 ? 2 : Math.round(p.recoil); const cs = ATLAS.fx.cross;
@@ -2752,7 +3006,7 @@ function drawHUD(ctx, t, camX, camY) {
   WEAPON_ORDER.forEach((w, i) => { const x = 4 + i * 14, y = 45; panel(ctx, x, y, 12, 10, p.weapon === w ? C.BTC : C.SL3, C.K, 0.7); text(ctx, String(i + 1), x + 4, y + 2, p.owned[w] ? (p.weapon === w ? C.OR3 : C.PALE) : C.SL3, 'l', 1, -1); });
   panel(ctx, 96, 45, 30, 10, C.CY, C.K, 0.7); text(ctx, 'LV' + p.lvl, 98, 47, C.CY2, 'l', 1, -1);
   // skill pips
-  Object.keys(SKILLS).forEach((id, i) => { const l = p.skills[id] || 0; if (!l) return; const x = 4 + i * 30, y = 58; panel(ctx, x, y, 28, 9, SKILLS[id].col, C.K, 0.6); text(ctx, id.slice(0, 2) + l, x + 3, y + 1, SKILLS[id].col, 'l', 1, -1); });
+  Object.keys(SKILLS).forEach((id, i) => { const l = p.skills[id] || 0; if (!l) return; const x = 4 + i * 30, y = 58; panel(ctx, x, y, 28, 9, SKILLS[id].col, C.K, 0.6); text(ctx, p.evo[id] ? id.slice(0, 2) + '*' : id.slice(0, 2) + l, x + 3, y + 1, p.evo[id] ? C.OR3 : SKILLS[id].col, 'l', 1, -1); });
   panel(ctx, 62, 45, 30, 10, (p.emp || 0) > 0 ? C.CY1 : C.SL3, C.K, 0.7); text(ctx, 'Q:' + (p.emp || 0), 65, 47, (p.emp || 0) > 0 ? C.CY2 : C.SL4, 'l', 1, -1);
   if (G.boss && !G.boss.dead) {
     const B = G.boss, bw = 220, bx = Math.round(VW / 2 - bw / 2), by = 36;
@@ -2855,9 +3109,11 @@ function drawTitle(ctx, t) {
   ctx.drawImage(LOGO, lx, ly);
   text(ctx, 'A CYPHERPUNK NODE DEFENSE', VW / 2, ly + 40, C.CY2, 'c');
   ctx.fillStyle = PAL[C.BTC]; ctx.fillRect(VW / 2 - 90, ly + 52, 180, 1);
-  const lines = [['WASD', 'MOVE'], ['MOUSE', 'AIM'], ['LMB', 'FIRE'], ['RMB / SPACE', 'EMP BATON SHOVE'], ['R', 'RELOAD'], ['1-4 / WHEEL', 'WEAPONS'], ['Q', 'EMP GRENADE'], ['E / TAB', 'TERMINAL (BETWEEN WAVES)']];
+  const lines = Touch.on ? [] : [['WASD', 'MOVE'], ['MOUSE', 'AIM'], ['LMB', 'FIRE'], ['RMB / SPACE', 'EMP BATON SHOVE'], ['R', 'RELOAD'], ['1-4 / WHEEL', 'WEAPONS'], ['Q', 'EMP GRENADE'], ['E / TAB', 'TERMINAL (BETWEEN WAVES)'], ['M', 'MUSIC ON/OFF']];
   lines.forEach(([k, v], i) => { text(ctx, k, VW / 2 - 6, ly + 62 + i * 10, C.OR2, 'r'); text(ctx, v, VW / 2 + 6, ly + 62 + i * 10, C.PALE); });
-  if (Math.floor(t * 2) % 2 === 0) text(ctx, 'CLICK TO BOOT NODE', VW / 2, VH - 30, C.WHITE, 'c', 1);
+  if (G.state === 'title') { button(ctx, TITLE_BTN.start, 'BOOT NODE', Math.floor(t * 2) % 2 === 0); button(ctx, TITLE_BTN.vault, 'COLD VAULT', false, C.CY1); }
+  text(ctx, 'VAULT ' + fmtNum(Meta.d.vault) + ' SATS   BEST WAVE ' + Meta.d.best, VW / 2, 226, C.OR2, 'c');
+  if (Touch.on) text(ctx, 'TOUCH: LEFT STICK MOVES, AIM + FIRE ARE AUTOMATIC', VW / 2, 236, C.CY2, 'c');
   text(ctx, 'DEFEND THE HASHRATE. STACK SATS. SURVIVE THE HALVING.', VW / 2, VH - 16, C.SL6, 'c');
 }
 function drawGameOver(ctx, t) {
@@ -2867,7 +3123,8 @@ function drawGameOver(ctx, t) {
   text(ctx, 'THE NODE HAS FALLEN', VW / 2, 96, C.PALE, 'c');
   const s = G.stats, rows = [['WAVES SURVIVED', Math.max(0, G.phase === 'inter' ? G.wave : G.wave - 1)], ['BLOCK HEIGHT', fmtNum(G.height)], ['BLOCKS MINED', s.blocks], ['HALVINGS', G.epoch], ['HOSTILES PURGED', s.kills], ['SATS EARNED', fmtNum(s.earned)]];
   rows.forEach(([a, b], i) => { text(ctx, a, VW / 2 - 6, 116 + i * 11, C.SL6, 'r'); text(ctx, b, VW / 2 + 6, 116 + i * 11, C.OR2); });
-  if (G.overT > 1.2 && Math.floor(t * 2) % 2 === 0) text(ctx, 'CLICK TO RESYNC', VW / 2, 192, C.WHITE, 'c');
+  if (G.banked !== null) text(ctx, '+' + fmtNum(G.banked) + ' SATS BANKED TO COLD VAULT', VW / 2, 186, C.OR3, 'c');
+  if (G.overT > 1.2) { button(ctx, TITLE_BTN.vault, 'COLD VAULT', false, C.CY1); if (Math.floor(t * 2) % 2 === 0) text(ctx, 'TAP / CLICK TO RESYNC', VW / 2, 226, C.WHITE, 'c'); }
   ctx.globalAlpha = 1;
 }
 
@@ -2879,10 +3136,12 @@ function resize() {
   const dpr = window.devicePixelRatio || 1, w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
   DISP.width = w; DISP.height = h; DISP.style.width = innerWidth + 'px'; DISP.style.height = innerHeight + 'px';
   const fit = Math.min(w / VW, h / VH); SCALE = Math.max(1, Math.floor(fit)); if (fit / SCALE > 1.2) SCALE = fit;
+  Touch.portrait = Touch.on && innerHeight > innerWidth * 1.05;
   OFFX = Math.floor((w - VW * SCALE) / 2); OFFY = Math.floor((h - VH * SCALE) / 2);
   DX.imageSmoothingEnabled = false;
 }
 function present() {
+  if (Touch.portrait) { drawRotate(DX, DISP.width, DISP.height); return; }
   DX.imageSmoothingEnabled = false; DX.fillStyle = '#030306'; DX.fillRect(0, 0, DISP.width, DISP.height);
   DX.drawImage(SCR, 0, 0, VW, VH, OFFX, OFFY, Math.round(VW * SCALE), Math.round(VH * SCALE));
 }
@@ -2904,6 +3163,8 @@ function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.1, (now - lastT) / 1000 || 0); lastT = now;
   PERF.frames++; PERF.worst = Math.max(PERF.worst, dt); if (now - PERF.t0 > 1000) { PERF.fps = PERF.frames * 1000 / (now - PERF.t0); PERF.frames = 0; PERF.t0 = now; }
+  if (Touch.on) { const pr = innerHeight > innerWidth * 1.05; if (pr !== Touch.portrait) resize(); }
+  if (Touch.portrait) dt = 0;
   if (G.hitstop > 0) { G.hitstop -= dt; dt = 0; }
   acc += dt;
   while (acc >= STEP) {
@@ -2922,11 +3183,11 @@ function boot() {
   G.reset(); G.state = 'title';
   // title camera: drift around node
   G.cam.x = World.node.x - VW / 2; G.cam.y = World.node.y - VH / 2 - 30;
-  resize(); setupInput();
+  resize(); setupInput(); setupTouch();
   const L = document.getElementById('loading'); if (L) L.remove();
   // title idle animation: drift camera
   const titleDrift = () => { if (G.state === 'title') { G.cam.x = World.node.x - VW / 2 + Math.sin(G.t * 0.15) * 90; G.cam.y = World.node.y - VH / 2 - 40 + Math.cos(G.t * 0.11) * 50; G.t += 1 / 60; } };
-  const _u = G.update.bind(G); G.update = dt => { if (G.state === 'title') { titleDrift(); for (const b of G.toasts) b.t -= dt; if (Input.clicked || Input.pressed.Enter || Input.pressed.Space) G.start(); return; } _u(dt); };
+  const _u = G.update.bind(G); G.update = dt => { if (G.state === 'title' || G.state === 'vault') { titleDrift(); for (const b of G.toasts) b.t -= dt; if (Input.pressed.KeyM) Music.toggle(); updateTitle(); return; } _u(dt); };
   requestAnimationFrame(t => { lastT = t; PERF.t0 = t; frame(t); });
   if (/autotest/.test(location.search)) setupAutotest();
 }
