@@ -1,7 +1,7 @@
 // ============================================================================
 // Country select screen + per-stage weather
 // ============================================================================
-const STAGE_UI = { x0: 11, y: 24, w: 110, h: 170, gap: 6, back: { x: 8, y: 5, w: 52, h: 14 } };
+const STAGE_UI = { x0: Math.round((VW - 458) / 2), y: 24, w: 110, h: 170, gap: 6, back: { x: 8, y: 5, w: 52, h: 14 } };
 const stageRect = i => ({ x: STAGE_UI.x0 + i * (STAGE_UI.w + STAGE_UI.gap), y: STAGE_UI.y, w: STAGE_UI.w, h: STAGE_UI.h });
 function updateStages() {
   const I = Input;

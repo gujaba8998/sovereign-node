@@ -82,20 +82,42 @@ function drawVault(ctx, t) {
 // ---------------------------------------------------------------------------
 // TOUCH: left virtual joystick, auto-aim + auto-fire, action buttons
 // ---------------------------------------------------------------------------
-const Touch = { on: false, joy: null, btnDown: {}, portrait: false };
+const Touch = { on: IS_TOUCH, fsTried: false, joy: null, btnDown: {}, portrait: false };
 function touchButtons() {
   const B = [
-    { id: 'melee', x: VW - 40, y: VH - 46, r: 21, label: 'EMP', sub: 'BATON' },
-    { id: 'nade', x: VW - 86, y: VH - 24, r: 14, label: 'Q', sub: '' },
-    { id: 'swap', x: VW - 86, y: VH - 68, r: 14, label: 'GUN', sub: '' },
+    { id: 'melee', x: VW - 42, y: VH - 48, r: 25, label: 'EMP', sub: 'BATON' },
+    { id: 'nade', x: VW - 96, y: VH - 26, r: 17, label: 'Q', sub: '' },
+    { id: 'swap', x: VW - 96, y: VH - 76, r: 17, label: 'GUN', sub: '' },
   ];
   if (G.state === 'play' && G.phase === 'inter' && !G.terminal && !G.cards) {
-    B.push({ id: 'term', x: VW - 40, y: VH - 104, r: 15, label: 'SHOP', sub: '' });
-    B.push({ id: 'deploy', x: VW - 86, y: VH - 112, r: 15, label: 'GO', sub: '' });
+    B.push({ id: 'term', x: VW - 42, y: VH - 112, r: 17, label: 'SHOP', sub: '' });
+    B.push({ id: 'deploy', x: VW - 96, y: VH - 124, r: 17, label: 'GO', sub: '' });
   }
-  if (G.state === 'play' && G.buildHint && !G.terminal && !G.cards) B.push({ id: 'build', x: VW - 132, y: VH - 46, r: 16, label: 'BUILD', sub: '' });
+  if (G.state === 'play' && G.buildHint && !G.terminal && !G.cards) B.push({ id: 'build', x: VW - 148, y: VH - 48, r: 18, label: 'BUILD', sub: '' });
   B.push({ id: 'music', x: VW - 16, y: 76, r: 9, label: Music.on ? 'M' : 'X', sub: '' });
   return B;
+}
+const FS_BTN = { x: 0, y: 0, r: 10 };
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const fsAvail = () => { const d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen) && document.fullscreenEnabled !== false; };
+const standalone = () => { try { return matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches; } catch (e) { return false; } };
+function fsButton() { if (!Touch.on || fsEl() || standalone() || !fsAvail()) return false; FS_BTN.x = VW - 16; FS_BTN.y = G.state === 'play' ? 96 : 16; return true; }
+function goFullscreen() {
+  const d = document.documentElement;
+  try {
+    const r = d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : d.webkitRequestFullscreen && d.webkitRequestFullscreen();
+    const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } };
+    if (r && r.then) r.then(lock).catch(() => { }); else lock();
+  } catch (e) { }
+}
+function drawFsButton(ctx, t) {
+  if (!fsButton()) return;
+  const { x, y, r } = FS_BTN; ctx.globalAlpha = 0.8; ctx.fillStyle = PAL[C.K]; for (let i = 1; i < r; i += 2) pxRing(ctx, x, y, i, 1);
+  ctx.fillStyle = PAL[C.BTC]; pxRing(ctx, x, y, r, 1); ctx.globalAlpha = 1;
+  // four corner brackets = "expand"
+  ctx.fillStyle = PAL[C.WHITE];
+  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const cx = x + sx * 4 - (sx > 0 ? 1 : 0), cy = y + sy * 4 - (sy > 0 ? 1 : 0); ctx.fillRect(Math.min(cx, cx - sx * 2), cy, 3, 1); ctx.fillRect(cx, Math.min(cy, cy - sy * 2), 1, 3); }
+  if (G.state !== 'play' && Math.floor(t * 1.5) % 2 === 0) text(ctx, 'FULLSCREEN', x - 14, y - 2, C.OR3, 'r');
 }
 function touchToVirtual(tc) { const dpr = window.devicePixelRatio || 1; return [(tc.clientX * dpr - OFFX) / SCALE, (tc.clientY * dpr - OFFY) / SCALE]; }
 function setupTouch() {
@@ -103,9 +125,10 @@ function setupTouch() {
   const modal = () => G.state !== 'play' || G.terminal || G.cards;
   addEventListener('touchstart', ev => {
     ev.preventDefault(); Audio.init();
-    if (!Touch.on) { Touch.on = true; try { const r = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (r && r.then) r.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (e) { } }
+    Touch.on = true;
     for (const tc of ev.changedTouches) {
       const [x, y] = touchToVirtual(tc);
+      if (fsButton() && Math.hypot(x - FS_BTN.x, y - FS_BTN.y) < FS_BTN.r + 6) { Touch.fsTap = true; continue; }
       Input.vx = clamp(x, 0, VW - 1); Input.vy = clamp(y, 0, VH - 1);
       if (modal()) { Input.clicked = true; continue; }
       const b = touchButtons().find(b => Math.hypot(x - b.x, y - b.y) < b.r + 6);
@@ -131,7 +154,7 @@ function setupTouch() {
       else if (modal()) { Input.vx = clamp(x, 0, VW - 1); Input.vy = clamp(y, 0, VH - 1); }
     }
   }, opts);
-  const end = ev => { for (const tc of ev.changedTouches) { if (Touch.joy && tc.identifier === Touch.joy.id) Touch.joy = null; delete Touch.btnDown[tc.identifier]; } };
+  const end = ev => { if (Touch.fsTap || (!Touch.fsTried && !standalone())) { Touch.fsTried = true; Touch.fsTap = false; if (!fsEl()) goFullscreen(); } for (const tc of ev.changedTouches) { if (Touch.joy && tc.identifier === Touch.joy.id) Touch.joy = null; delete Touch.btnDown[tc.identifier]; } };
   addEventListener('touchend', end, opts); addEventListener('touchcancel', end, opts);
   addEventListener('mousemove', () => { if (Touch.on && !('ontouchstart' in window)) Touch.on = false; });
 }

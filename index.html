@@ -2,8 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>SOVEREIGN NODE</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#030306">
 <meta name="claude:search" content="A pixel-art twin-stick action-survival game played in the browser. You defend a glowing Bitcoin mining node in a rainy neon city at night against waves of wraiths, drones and armored enforcers, collecting sats to buy upgrades between waves. Every three waves a halving event cuts block rewards and shifts the lighting to crimson. Similar to top-down arcade shooters and tower-defense survival games.">
 <style>
 html,body{margin:0;height:100%;background:#030306;overflow:hidden}
@@ -20,7 +26,13 @@ canvas{display:block;touch-action:none;-webkit-user-select:none;user-select:none
 // ============================================================================
 // SOVEREIGN NODE — core constants, palette, math, pixel font
 // ============================================================================
-const VW = 480, VH = 270, TS = 16, MAP = 36, WORLD = MAP * TS;
+const TS = 16, MAP = 36, WORLD = MAP * TS, VH = 270;
+// phones: coarse pointer. Widen the virtual screen to the phone's aspect (up to the whole map width) so there are no black side bars.
+const IS_TOUCH = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
+const VW = (() => {
+  if (!IS_TOUCH) return 480;
+  try { const a = Math.max(screen.width, screen.height) / Math.min(screen.width, screen.height); return Math.max(480, Math.min(WORLD, Math.round(VH * a / 2) * 2)); } catch (e) { return 480; }
+})();
 
 // 32-colour cypherpunk palette
 const PAL = [
@@ -3104,7 +3116,7 @@ function drawLevelUp(ctx, t) {
     const c = G.cards[i]; if (!c) return;
     const info = cardInfo(c), hov = G.cardHover === i, y = r.y - (hov ? 3 : 0) + Math.round((1 - k) * 20 * (i + 1));
     panel(ctx, r.x, y, r.w, r.h, hov || (c.kind === 'evo' && Math.floor(t * 6) % 2) ? C.OR3 : c.kind === 'skill' || c.kind === 'evo' ? C.BTC : c.kind === 'wpn' ? C.CY : C.SL5, hov ? C.MID : C.K, 0.96);
-    text(ctx, '[' + (i + 1) + ']', r.x + 5, y + 5, C.SL5);
+    if (!Touch.on) text(ctx, '[' + (i + 1) + ']', r.x + 5, y + 5, C.SL5);
     // icon
     const ix = r.x + r.w / 2, iy = y + 30;
     ctx.fillStyle = PAL[C.MID]; ctx.fillRect(ix - 15, iy - 13, 30, 24); ctx.fillStyle = PAL[info.col]; ctx.fillRect(ix - 15, iy - 13, 30, 1); ctx.fillRect(ix - 15, iy + 10, 30, 1);
@@ -3124,7 +3136,7 @@ function drawLevelUp(ctx, t) {
     const lv = c.kind === 'evo' ? MAXL : c.kind === 'skill' ? (G.player.skills[c.id] || 0) : c.kind === 'wpn' ? G.player.wl[c.id] : c.kind === 'pas' ? (G.player.pas[c.id] || 0) : 0;
     for (let j = 0; j < MAXL; j++) { ctx.fillStyle = PAL[j < lv ? info.col : j === lv ? (Math.floor(t * 4) % 2 ? C.WHITE : C.SL3) : C.SL2]; ctx.fillRect(ix - 14 + j * 6, y + r.h - 7, 4, 3); }
   });
-  text(ctx, 'CLICK A CARD OR PRESS 1-3', VW / 2, 206, C.SL6, 'c');
+  text(ctx, Touch.on ? 'TAP A CARD' : 'CLICK A CARD OR PRESS 1-3', VW / 2, 206, C.SL6, 'c');
 }
 
 // ---- 48_meta_mobile.js
@@ -3212,20 +3224,42 @@ function drawVault(ctx, t) {
 // ---------------------------------------------------------------------------
 // TOUCH: left virtual joystick, auto-aim + auto-fire, action buttons
 // ---------------------------------------------------------------------------
-const Touch = { on: false, joy: null, btnDown: {}, portrait: false };
+const Touch = { on: IS_TOUCH, fsTried: false, joy: null, btnDown: {}, portrait: false };
 function touchButtons() {
   const B = [
-    { id: 'melee', x: VW - 40, y: VH - 46, r: 21, label: 'EMP', sub: 'BATON' },
-    { id: 'nade', x: VW - 86, y: VH - 24, r: 14, label: 'Q', sub: '' },
-    { id: 'swap', x: VW - 86, y: VH - 68, r: 14, label: 'GUN', sub: '' },
+    { id: 'melee', x: VW - 42, y: VH - 48, r: 25, label: 'EMP', sub: 'BATON' },
+    { id: 'nade', x: VW - 96, y: VH - 26, r: 17, label: 'Q', sub: '' },
+    { id: 'swap', x: VW - 96, y: VH - 76, r: 17, label: 'GUN', sub: '' },
   ];
   if (G.state === 'play' && G.phase === 'inter' && !G.terminal && !G.cards) {
-    B.push({ id: 'term', x: VW - 40, y: VH - 104, r: 15, label: 'SHOP', sub: '' });
-    B.push({ id: 'deploy', x: VW - 86, y: VH - 112, r: 15, label: 'GO', sub: '' });
+    B.push({ id: 'term', x: VW - 42, y: VH - 112, r: 17, label: 'SHOP', sub: '' });
+    B.push({ id: 'deploy', x: VW - 96, y: VH - 124, r: 17, label: 'GO', sub: '' });
   }
-  if (G.state === 'play' && G.buildHint && !G.terminal && !G.cards) B.push({ id: 'build', x: VW - 132, y: VH - 46, r: 16, label: 'BUILD', sub: '' });
+  if (G.state === 'play' && G.buildHint && !G.terminal && !G.cards) B.push({ id: 'build', x: VW - 148, y: VH - 48, r: 18, label: 'BUILD', sub: '' });
   B.push({ id: 'music', x: VW - 16, y: 76, r: 9, label: Music.on ? 'M' : 'X', sub: '' });
   return B;
+}
+const FS_BTN = { x: 0, y: 0, r: 10 };
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const fsAvail = () => { const d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen) && document.fullscreenEnabled !== false; };
+const standalone = () => { try { return matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches; } catch (e) { return false; } };
+function fsButton() { if (!Touch.on || fsEl() || standalone() || !fsAvail()) return false; FS_BTN.x = VW - 16; FS_BTN.y = G.state === 'play' ? 96 : 16; return true; }
+function goFullscreen() {
+  const d = document.documentElement;
+  try {
+    const r = d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : d.webkitRequestFullscreen && d.webkitRequestFullscreen();
+    const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } };
+    if (r && r.then) r.then(lock).catch(() => { }); else lock();
+  } catch (e) { }
+}
+function drawFsButton(ctx, t) {
+  if (!fsButton()) return;
+  const { x, y, r } = FS_BTN; ctx.globalAlpha = 0.8; ctx.fillStyle = PAL[C.K]; for (let i = 1; i < r; i += 2) pxRing(ctx, x, y, i, 1);
+  ctx.fillStyle = PAL[C.BTC]; pxRing(ctx, x, y, r, 1); ctx.globalAlpha = 1;
+  // four corner brackets = "expand"
+  ctx.fillStyle = PAL[C.WHITE];
+  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const cx = x + sx * 4 - (sx > 0 ? 1 : 0), cy = y + sy * 4 - (sy > 0 ? 1 : 0); ctx.fillRect(Math.min(cx, cx - sx * 2), cy, 3, 1); ctx.fillRect(cx, Math.min(cy, cy - sy * 2), 1, 3); }
+  if (G.state !== 'play' && Math.floor(t * 1.5) % 2 === 0) text(ctx, 'FULLSCREEN', x - 14, y - 2, C.OR3, 'r');
 }
 function touchToVirtual(tc) { const dpr = window.devicePixelRatio || 1; return [(tc.clientX * dpr - OFFX) / SCALE, (tc.clientY * dpr - OFFY) / SCALE]; }
 function setupTouch() {
@@ -3233,9 +3267,10 @@ function setupTouch() {
   const modal = () => G.state !== 'play' || G.terminal || G.cards;
   addEventListener('touchstart', ev => {
     ev.preventDefault(); Audio.init();
-    if (!Touch.on) { Touch.on = true; try { const r = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (r && r.then) r.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (e) { } }
+    Touch.on = true;
     for (const tc of ev.changedTouches) {
       const [x, y] = touchToVirtual(tc);
+      if (fsButton() && Math.hypot(x - FS_BTN.x, y - FS_BTN.y) < FS_BTN.r + 6) { Touch.fsTap = true; continue; }
       Input.vx = clamp(x, 0, VW - 1); Input.vy = clamp(y, 0, VH - 1);
       if (modal()) { Input.clicked = true; continue; }
       const b = touchButtons().find(b => Math.hypot(x - b.x, y - b.y) < b.r + 6);
@@ -3261,7 +3296,7 @@ function setupTouch() {
       else if (modal()) { Input.vx = clamp(x, 0, VW - 1); Input.vy = clamp(y, 0, VH - 1); }
     }
   }, opts);
-  const end = ev => { for (const tc of ev.changedTouches) { if (Touch.joy && tc.identifier === Touch.joy.id) Touch.joy = null; delete Touch.btnDown[tc.identifier]; } };
+  const end = ev => { if (Touch.fsTap || (!Touch.fsTried && !standalone())) { Touch.fsTried = true; Touch.fsTap = false; if (!fsEl()) goFullscreen(); } for (const tc of ev.changedTouches) { if (Touch.joy && tc.identifier === Touch.joy.id) Touch.joy = null; delete Touch.btnDown[tc.identifier]; } };
   addEventListener('touchend', end, opts); addEventListener('touchcancel', end, opts);
   addEventListener('mousemove', () => { if (Touch.on && !('ontouchstart' in window)) Touch.on = false; });
 }
@@ -3305,7 +3340,7 @@ function drawRotate(dx, w, h) {
 // ============================================================================
 // Country select screen + per-stage weather
 // ============================================================================
-const STAGE_UI = { x0: 11, y: 24, w: 110, h: 170, gap: 6, back: { x: 8, y: 5, w: 52, h: 14 } };
+const STAGE_UI = { x0: Math.round((VW - 458) / 2), y: 24, w: 110, h: 170, gap: 6, back: { x: 8, y: 5, w: 52, h: 14 } };
 const stageRect = i => ({ x: STAGE_UI.x0 + i * (STAGE_UI.w + STAGE_UI.gap), y: STAGE_UI.y, w: STAGE_UI.w, h: STAGE_UI.h });
 function updateStages() {
   const I = Input;
@@ -3501,7 +3536,7 @@ const G = {
   endWave() {
     this.phase = 'inter'; this.interT = 32;
     const bonus = 20 + this.wave * 5; this.sats += bonus; this.stats.earned += bonus;
-    this.banner('WAVE ' + this.wave + ' CLEARED', '+' + bonus + ' SATS BOUNTY. TERMINAL ONLINE — [E] OR [TAB]', C.GR2, 3.2);
+    this.banner('WAVE ' + this.wave + ' CLEARED', '+' + bonus + ' SATS BOUNTY. ' + (Touch.on ? 'TAP SHOP TO UPGRADE' : 'TERMINAL ONLINE — [E] OR [TAB]'), C.GR2, 3.2);
     Audio.block();
     const left = 3 - (this.wave % 3);
     if (left === 3) this.toast('NEXT WAVE TRIGGERS THE HALVING', C.RD2, 4);
@@ -3843,6 +3878,7 @@ function render(alpha) {
   else if (G.state === 'vault') { drawTitle(ctx, t); drawVault(ctx, t); }
   else if (G.state === 'stages') drawStages(ctx, t);
   else { drawHUD(ctx, t, camX, camY); drawTouchUI(ctx, t); if (G.terminal) drawTerminal(ctx, t); if (G.cards) drawLevelUp(ctx, t); if (G.state === 'over') drawGameOver(ctx, t); }
+  drawFsButton(ctx, t);
   // crosshair
   if (Touch.on) { /* no cursor on touch */ }
   else if (G.state !== 'title' && G.state !== 'vault' && G.state !== 'stages') {
@@ -4098,7 +4134,7 @@ function drawHUD(ctx, t, camX, camY) {
   }
   if (p.dead > 0) text(ctx, 'REBOOTING ' + Math.ceil(p.dead), cx, VH / 2 + 20, C.RD2, 'c', 2);
   // terminal prompt above kiosk
-  if (G.phase === 'inter' && !G.terminal) { const tx = World.terminal.x - camX, ty = World.terminal.y - 40 - camY + Math.round(Math.sin(t * 4)); text(ctx, 'E', tx, ty, C.CY2, 'c'); ctx.fillStyle = PAL[C.CY]; pxRing(ctx, tx, ty + 3, 6, 1); }
+  if (G.phase === 'inter' && !G.terminal && !Touch.on) { const tx = World.terminal.x - camX, ty = World.terminal.y - 40 - camY + Math.round(Math.sin(t * 4)); text(ctx, 'E', tx, ty, C.CY2, 'c'); ctx.fillStyle = PAL[C.CY]; pxRing(ctx, tx, ty + 3, 6, 1); }
   drawBuildPrompt(ctx, t, camX, camY);
   // off-screen node indicators
   for (const NI of G.nodes) { if (NI.state !== 'alive') continue;
@@ -4146,7 +4182,7 @@ function drawTerminal(ctx, t) {
   const dy = L.y0 + SHOP.length * L.rh;
   ctx.fillStyle = PAL[C.CY1]; ctx.fillRect(L.x + 6, dy - 1, L.w - 12, 1);
   if (G.hover >= 0) text(ctx, SHOP[G.hover].desc, L.x + 8, dy + 4, C.CY2);
-  else text(ctx, 'CLICK TO BUY  [1-4] WEAPONS  [Q] EMP', L.x + 8, dy + 4, C.SL5);
+  else text(ctx, Touch.on ? 'TAP AN ITEM TO BUY' : 'CLICK TO BUY  [1-4] WEAPONS  [Q] EMP', L.x + 8, dy + 4, C.SL5);
   const hd = inRect(Input.vx, Input.vy, L.deploy), hc = inRect(Input.vx, Input.vy, L.close);
   panel(ctx, L.deploy.x, L.deploy.y, L.deploy.w, L.deploy.h, hd ? C.OR3 : C.BTC, hd ? C.OR1 : C.BR1, 1);
   text(ctx, 'DEPLOY WAVE ' + (G.wave + 1), L.deploy.x + L.deploy.w / 2, L.deploy.y + 4, C.WHITE, 'c');
@@ -4187,7 +4223,7 @@ let SCALE = 1, OFFX = 0, OFFY = 0;
 function resize() {
   const dpr = window.devicePixelRatio || 1, w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
   DISP.width = w; DISP.height = h; DISP.style.width = innerWidth + 'px'; DISP.style.height = innerHeight + 'px';
-  const fit = Math.min(w / VW, h / VH); SCALE = Math.max(1, Math.floor(fit)); if (fit / SCALE > 1.2) SCALE = fit;
+  const fit = Math.min(w / VW, h / VH); SCALE = Math.max(1, Math.floor(fit)); if (fit / SCALE > 1.2 || IS_TOUCH) SCALE = fit;
   Touch.portrait = Touch.on && innerHeight > innerWidth * 1.05;
   OFFX = Math.floor((w - VW * SCALE) / 2); OFFY = Math.floor((h - VH * SCALE) / 2);
   DX.imageSmoothingEnabled = false;
@@ -4207,7 +4243,7 @@ function setupInput() {
   addEventListener('keydown', e => { if (!Input.k[e.code]) Input.pressed[e.code] = true; Input.k[e.code] = true; if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); Audio.init(); });
   addEventListener('keyup', e => { Input.k[e.code] = false; });
   addEventListener('blur', () => { Input.k = {}; Input.mb = [false, false, false]; });
-  addEventListener('resize', resize);
+  addEventListener('resize', resize); document.addEventListener('fullscreenchange', () => setTimeout(resize, 50)); addEventListener('orientationchange', () => setTimeout(resize, 200));
 }
 
 const STEP = 1 / 60; let acc = 0, lastT = 0; const PERF = { frames: 0, t0: 0, fps: 0, worst: 0 };

@@ -2,7 +2,13 @@
 // ============================================================================
 // SOVEREIGN NODE — core constants, palette, math, pixel font
 // ============================================================================
-const VW = 480, VH = 270, TS = 16, MAP = 36, WORLD = MAP * TS;
+const TS = 16, MAP = 36, WORLD = MAP * TS, VH = 270;
+// phones: coarse pointer. Widen the virtual screen to the phone's aspect (up to the whole map width) so there are no black side bars.
+const IS_TOUCH = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
+const VW = (() => {
+  if (!IS_TOUCH) return 480;
+  try { const a = Math.max(screen.width, screen.height) / Math.min(screen.width, screen.height); return Math.max(480, Math.min(WORLD, Math.round(VH * a / 2) * 2)); } catch (e) { return 480; }
+})();
 
 // 32-colour cypherpunk palette
 const PAL = [

@@ -86,7 +86,7 @@ const G = {
   endWave() {
     this.phase = 'inter'; this.interT = 32;
     const bonus = 20 + this.wave * 5; this.sats += bonus; this.stats.earned += bonus;
-    this.banner('WAVE ' + this.wave + ' CLEARED', '+' + bonus + ' SATS BOUNTY. TERMINAL ONLINE — [E] OR [TAB]', C.GR2, 3.2);
+    this.banner('WAVE ' + this.wave + ' CLEARED', '+' + bonus + ' SATS BOUNTY. ' + (Touch.on ? 'TAP SHOP TO UPGRADE' : 'TERMINAL ONLINE — [E] OR [TAB]'), C.GR2, 3.2);
     Audio.block();
     const left = 3 - (this.wave % 3);
     if (left === 3) this.toast('NEXT WAVE TRIGGERS THE HALVING', C.RD2, 4);
@@ -428,6 +428,7 @@ function render(alpha) {
   else if (G.state === 'vault') { drawTitle(ctx, t); drawVault(ctx, t); }
   else if (G.state === 'stages') drawStages(ctx, t);
   else { drawHUD(ctx, t, camX, camY); drawTouchUI(ctx, t); if (G.terminal) drawTerminal(ctx, t); if (G.cards) drawLevelUp(ctx, t); if (G.state === 'over') drawGameOver(ctx, t); }
+  drawFsButton(ctx, t);
   // crosshair
   if (Touch.on) { /* no cursor on touch */ }
   else if (G.state !== 'title' && G.state !== 'vault' && G.state !== 'stages') {
@@ -683,7 +684,7 @@ function drawHUD(ctx, t, camX, camY) {
   }
   if (p.dead > 0) text(ctx, 'REBOOTING ' + Math.ceil(p.dead), cx, VH / 2 + 20, C.RD2, 'c', 2);
   // terminal prompt above kiosk
-  if (G.phase === 'inter' && !G.terminal) { const tx = World.terminal.x - camX, ty = World.terminal.y - 40 - camY + Math.round(Math.sin(t * 4)); text(ctx, 'E', tx, ty, C.CY2, 'c'); ctx.fillStyle = PAL[C.CY]; pxRing(ctx, tx, ty + 3, 6, 1); }
+  if (G.phase === 'inter' && !G.terminal && !Touch.on) { const tx = World.terminal.x - camX, ty = World.terminal.y - 40 - camY + Math.round(Math.sin(t * 4)); text(ctx, 'E', tx, ty, C.CY2, 'c'); ctx.fillStyle = PAL[C.CY]; pxRing(ctx, tx, ty + 3, 6, 1); }
   drawBuildPrompt(ctx, t, camX, camY);
   // off-screen node indicators
   for (const NI of G.nodes) { if (NI.state !== 'alive') continue;
@@ -731,7 +732,7 @@ function drawTerminal(ctx, t) {
   const dy = L.y0 + SHOP.length * L.rh;
   ctx.fillStyle = PAL[C.CY1]; ctx.fillRect(L.x + 6, dy - 1, L.w - 12, 1);
   if (G.hover >= 0) text(ctx, SHOP[G.hover].desc, L.x + 8, dy + 4, C.CY2);
-  else text(ctx, 'CLICK TO BUY  [1-4] WEAPONS  [Q] EMP', L.x + 8, dy + 4, C.SL5);
+  else text(ctx, Touch.on ? 'TAP AN ITEM TO BUY' : 'CLICK TO BUY  [1-4] WEAPONS  [Q] EMP', L.x + 8, dy + 4, C.SL5);
   const hd = inRect(Input.vx, Input.vy, L.deploy), hc = inRect(Input.vx, Input.vy, L.close);
   panel(ctx, L.deploy.x, L.deploy.y, L.deploy.w, L.deploy.h, hd ? C.OR3 : C.BTC, hd ? C.OR1 : C.BR1, 1);
   text(ctx, 'DEPLOY WAVE ' + (G.wave + 1), L.deploy.x + L.deploy.w / 2, L.deploy.y + 4, C.WHITE, 'c');
@@ -772,7 +773,7 @@ let SCALE = 1, OFFX = 0, OFFY = 0;
 function resize() {
   const dpr = window.devicePixelRatio || 1, w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
   DISP.width = w; DISP.height = h; DISP.style.width = innerWidth + 'px'; DISP.style.height = innerHeight + 'px';
-  const fit = Math.min(w / VW, h / VH); SCALE = Math.max(1, Math.floor(fit)); if (fit / SCALE > 1.2) SCALE = fit;
+  const fit = Math.min(w / VW, h / VH); SCALE = Math.max(1, Math.floor(fit)); if (fit / SCALE > 1.2 || IS_TOUCH) SCALE = fit;
   Touch.portrait = Touch.on && innerHeight > innerWidth * 1.05;
   OFFX = Math.floor((w - VW * SCALE) / 2); OFFY = Math.floor((h - VH * SCALE) / 2);
   DX.imageSmoothingEnabled = false;
@@ -792,7 +793,7 @@ function setupInput() {
   addEventListener('keydown', e => { if (!Input.k[e.code]) Input.pressed[e.code] = true; Input.k[e.code] = true; if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); Audio.init(); });
   addEventListener('keyup', e => { Input.k[e.code] = false; });
   addEventListener('blur', () => { Input.k = {}; Input.mb = [false, false, false]; });
-  addEventListener('resize', resize);
+  addEventListener('resize', resize); document.addEventListener('fullscreenchange', () => setTimeout(resize, 50)); addEventListener('orientationchange', () => setTimeout(resize, 200));
 }
 
 const STEP = 1 / 60; let acc = 0, lastT = 0; const PERF = { frames: 0, t0: 0, fps: 0, worst: 0 };

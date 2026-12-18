@@ -172,7 +172,7 @@ function drawLevelUp(ctx, t) {
     const c = G.cards[i]; if (!c) return;
     const info = cardInfo(c), hov = G.cardHover === i, y = r.y - (hov ? 3 : 0) + Math.round((1 - k) * 20 * (i + 1));
     panel(ctx, r.x, y, r.w, r.h, hov || (c.kind === 'evo' && Math.floor(t * 6) % 2) ? C.OR3 : c.kind === 'skill' || c.kind === 'evo' ? C.BTC : c.kind === 'wpn' ? C.CY : C.SL5, hov ? C.MID : C.K, 0.96);
-    text(ctx, '[' + (i + 1) + ']', r.x + 5, y + 5, C.SL5);
+    if (!Touch.on) text(ctx, '[' + (i + 1) + ']', r.x + 5, y + 5, C.SL5);
     // icon
     const ix = r.x + r.w / 2, iy = y + 30;
     ctx.fillStyle = PAL[C.MID]; ctx.fillRect(ix - 15, iy - 13, 30, 24); ctx.fillStyle = PAL[info.col]; ctx.fillRect(ix - 15, iy - 13, 30, 1); ctx.fillRect(ix - 15, iy + 10, 30, 1);
@@ -192,5 +192,5 @@ function drawLevelUp(ctx, t) {
     const lv = c.kind === 'evo' ? MAXL : c.kind === 'skill' ? (G.player.skills[c.id] || 0) : c.kind === 'wpn' ? G.player.wl[c.id] : c.kind === 'pas' ? (G.player.pas[c.id] || 0) : 0;
     for (let j = 0; j < MAXL; j++) { ctx.fillStyle = PAL[j < lv ? info.col : j === lv ? (Math.floor(t * 4) % 2 ? C.WHITE : C.SL3) : C.SL2]; ctx.fillRect(ix - 14 + j * 6, y + r.h - 7, 4, 3); }
   });
-  text(ctx, 'CLICK A CARD OR PRESS 1-3', VW / 2, 206, C.SL6, 'c');
+  text(ctx, Touch.on ? 'TAP A CARD' : 'CLICK A CARD OR PRESS 1-3', VW / 2, 206, C.SL6, 'c');
 }
