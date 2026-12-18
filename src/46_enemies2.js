@@ -420,7 +420,7 @@ function drawTelegraphs2(ctx, t) {
   }
 }
 function enemyLights2(e, L) {
-  if (e.type === 'liquidator') { L(e.x, e.y - 24, 50, 'cy', e.state === 'slam' ? 1 : 0.55 + Math.random() * 0.2); return true; }
+  if (e.type === 'liquidator') { L(e.x, e.y - 24, 50, World.stage.id === 'sv' ? 'or' : World.stage.id === 'us' ? 'wh' : 'cy', e.state === 'slam' ? 1 : 0.55 + Math.random() * 0.2); return true; }
   if (e.type === 'scam') { L(e.x, e.y - 6 - (e.hz || 0), 18 + Math.floor(e.pump) * 4, e.v === 2 ? 'gr' : 'mg', e.state === 'rug' ? 1 : 0.4); return true; }
   if (e.type === 'hacker') { L(e.x, e.y - 10, 22, 'gr', e.state === 'hack' ? 0.8 : 0.4); if (e.hackN) L(e.hackN.x, e.hackN.y - 12, 30, 'gr', 0.6); return true; }
   if (e.type === 'ai' || e.type === 'aidecoy') { const c = e.phase === 1 ? 'cy' : e.phase === 2 ? 'mg' : 'rd'; L(e.x, e.y - e.z - 36, e.boss ? 110 : 60, c, e.boss ? 0.9 : 0.5); L(e.x, e.y, 46, c, 0.3); return true; }

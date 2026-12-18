@@ -2046,9 +2046,29 @@ const WEATHER = {
   rain: { k: 0.65, name: 'HEAVY RAIN', col: C.CY },
   storm: { k: 1, name: 'THUNDERSTORM', col: C.CY2 },
 };
+// country-specific storms
+const STORMS = {
+  th: { name: 'MONSOON STORM', short: 'MONSOON', style: 'rain', wind: 0.4, strike: 'LIGHTNING STRIKE', liq: 'THE LIQUIDATOR', col: C.CY2 },
+  jp: { name: 'TYPHOON', short: 'TYPHOON', style: 'rain', wind: 1.1, push: 34, strike: 'TYPHOON DEBRIS', liq: 'TYPHOON LIQUIDATOR', col: C.CY2 },
+  sv: { name: 'VOLCANIC ASH STORM', short: 'ASH STORM', style: 'ash', wind: 0.3, strike: 'LAVA BOMB', liq: 'MOLTEN LIQUIDATOR', col: C.OR2, pal: { [C.BLU0]: C.RD0, [C.CY0]: C.RD1, [C.BLU]: C.BR2, [C.CY1]: C.OR1, [C.CY2]: C.OR3, [C.SL2]: C.MID, [C.SL3]: C.SL1, [C.SL4]: C.SL2, [C.SL5]: C.SL3 } },
+  us: { name: 'BLIZZARD', short: 'BLIZZARD', style: 'snow', wind: 0.8, slow: 0.8, strike: 'ICE STORM', liq: 'FROZEN LIQUIDATOR', col: C.WHITE, pal: { [C.BLU0]: C.SL4, [C.CY0]: C.SL5, [C.BLU]: C.SL6, [C.CY1]: C.PALE, [C.SL2]: C.SL5, [C.SL3]: C.SL6, [C.SL4]: C.PALE, [C.SL5]: C.WHITE } },
+};
+const stormOf = () => STORMS[World.stage.id] || STORMS.th;
+// day / night: tod 0 = midnight, 0.25 dawn, 0.5 noon, 0.75 dusk. One full day = 6 minutes.
+const DayNight = {
+  tod: 0.85, len: 360,
+  reset() { this.tod = 0.85; },
+  update(dt) { this.tod = (this.tod + dt / this.len) % 1; },
+  sun() { return Math.sin((this.tod - 0.25) * Math.PI * 2); },
+  day() { return clamp(this.sun() * 1.8 + 0.3, 0, 1); },
+  golden() { return clamp(1 - Math.abs(this.sun() + 0.05) * 4, 0, 1); },
+  clock() { const m = Math.floor(this.tod * 1440); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); },
+};
 const Weather = {
   kind: 'drizzle', k: 0.3, target: 0.3, flash: 0, boltT: 8,
-  reset() { this.kind = 'drizzle'; this.k = this.target = 0.3; this.flash = 0; this.boltT = 8; },
+  reset() { this.kind = 'drizzle'; this.k = this.target = 0.3; this.flash = 0; this.boltT = 8; this.nodeT = 9; DayNight.reset(); },
+  name() { return this.kind === 'storm' ? stormOf().short : WEATHER[this.kind].name; },
+  storming() { return this.kind === 'storm' && this.k > 0.7; },
   roll(w, bossWave) {
     let kind = 'drizzle';
     if (w === 4) kind = 'storm'; // first storm is guaranteed so every run meets the Liquidator
@@ -2063,13 +2083,35 @@ const Weather = {
     this.k += clamp(this.target - this.k, -dt * 0.25, dt * 0.25);
     this.flash = Math.max(0, this.flash - dt * 2.2);
     if (Audio.rain && Audio.ctx) Audio.rain.gain.setTargetAtTime(0.003 + 0.014 * this.k, Audio.t, 0.6);
+    if (G.state === 'play') DayNight.update(dt);
     if (this.kind === 'storm' && G.state === 'play') {
+      const S = stormOf();
       this.boltT -= dt;
-      if (this.boltT <= 0) { this.boltT = rnd(5, 11); this.flash = 1; FX.shake(0.12); Audio.thunder(); }
+      if (this.boltT <= 0 && S.style !== 'snow') { this.boltT = rnd(5, 11); this.flash = S.style === 'ash' ? 0.6 : 1; FX.shake(0.12); Audio.thunder(); }
+      // typhoon gusts shove everyone west
+      if (S.push && this.k > 0.6) {
+        const gust = S.push * (0.6 + 0.4 * Math.sin(G.t * 0.9)) * this.k, p = G.player;
+        if (p.dead <= 0) { p.x -= gust * dt; World.collideCircle(p, 4); p.x = clamp(p.x, 8, WORLD - 8); }
+        for (const e of G.enemies) if (!e.boss && !e.fly && e.entered && !e.dead) { e.x -= gust * 0.6 * dt; e.x = clamp(e.x, 8, WORLD - 8); }
+      }
+      // the storm itself batters the node network
+      if (this.storming() && G.phase === 'wave') {
+        this.nodeT -= dt;
+        if (this.nodeT <= 0) { this.nodeT = rnd(8, 13); stormStrike(S); }
+      }
     }
   },
 };
 
+function stormStrike(S) {
+  const live = G.nodes.filter(N => N.state === 'alive'); if (!live.length) return;
+  const N = pick(live), x = N.x + rnd(-14, 14), y = N.y - 6, dmg = 10 + G.wave * 0.8;
+  if (S.style === 'rain' && !S.push) { FX.arc(x + rnd(-10, 10), y - 170, x, y - 20); FX.arc(x + rnd(-10, 10), y - 170, x, y - 20); FX.flash(x, y, 90, 'cy', 0.18, 1.5); Weather.flash = 1; Audio.thunder(); Audio.zap(); }
+  else if (S.push) { FX.sparks(x, y - 10, 10, 18, [C.BR1, C.BR2, C.SL4, C.GR1], 160); FX.smoke(x, y, 8, 5, C.SL3); Audio.boom(0.5); }
+  else if (S.style === 'ash') { FX.explode(x, y - 6, 0.8); FX.sparks(x, y, 10, 20, [C.OR2, C.OR3, C.BTC, C.RD], 140); FX.flash(x, y, 80, 'or', 0.2, 1.3); Audio.boom(0.7); }
+  else { FX.sparks(x, y - 10, 8, 22, [C.WHITE, C.PALE, C.CY2], 120); FX.ring(x, y, 30, C.WHITE, 0.3); Audio.osc('sawtooth', 2200, 300, 0.25, 0.05); }
+  FX.shake(0.2); damageNode(dmg, x, y - 10); FX.pop(x, y - 40, S.strike, S.col);
+}
 // --- THE LIQUIDATOR: a hulking storm elemental of black water and lightning ---
 function paintLiquidator(f, slam) {
   const W = 40, H = 50, cx = 20, foot = 48, p = new Pnt(W, H), body = [C.K, C.BLU0, C.CY0, C.BLU, C.CY1];
@@ -2101,7 +2143,9 @@ function paintLiquidator(f, slam) {
   return p.outline(C.K);
 }
 function bakeWeather() {
-  ATLAS.liq = { walk: [0, 1, 2, 3].map(f => mkSpr(paintLiquidator(f, false), 20, 48)), slam: [0, 1].map(f => mkSpr(paintLiquidator(f, true), 20, 48)) };
+  const base = { walk: [0, 1, 2, 3].map(f => mkSpr(paintLiquidator(f, false), 20, 48)), slam: [0, 1].map(f => mkSpr(paintLiquidator(f, true), 20, 48)) };
+  ATLAS.liq = {};
+  for (const id in STORMS) { const m = STORMS[id].pal; ATLAS.liq[id] = m ? { walk: base.walk.map(s => recolorSpr(s, m)), slam: base.slam.map(s => recolorSpr(s, m)) } : base; }
 }
 
 function spawnLiquidator(e, m) {
@@ -2151,7 +2195,7 @@ function killLiquidator(e) {
   G.hitstop = Math.max(G.hitstop, 0.06); FX.shake(0.4); Audio.boom(1); Audio.thunder();
   dropPickup('part', e.x, e.y); for (let i = 0; i < 4; i++) dropPickup('xp', e.x, e.y, 6);
 }
-function liquidatorSprite(e) { return e.state === 'slam' ? ATLAS.liq.slam[Math.floor(e.t * 10) % 2] : ATLAS.liq.walk[Math.floor(e.t * 5) % 4]; }
+function liquidatorSprite(e) { const A = ATLAS.liq[World.stage.id] || ATLAS.liq.th; return e.state === 'slam' ? A.slam[Math.floor(e.t * 10) % 2] : A.walk[Math.floor(e.t * 5) % 4]; }
 
 // ---- 40_entities.js
 // ============================================================================
@@ -2227,7 +2271,7 @@ function updatePlayer(p, dt) {
   let my = (I.k.KeyS || I.k.ArrowDown ? 1 : 0) - (I.k.KeyW || I.k.ArrowUp ? 1 : 0);
   const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
   if (Touch.on) { const [tx, ty] = touchMove(); if (tx || ty) { mx = tx; my = ty; } }
-  const spd = 86 * p.spdMult, acc = 14;
+  const spd = 86 * p.spdMult * (Weather.storming() && stormOf().slow || 1), acc = 14;
   p.vx = lerp(p.vx, mx * spd, Math.min(1, acc * dt)); p.vy = lerp(p.vy, my * spd, Math.min(1, acc * dt));
   p.x += p.vx * dt; p.y += p.vy * dt;
   World.collideCircle(p, p.r);
@@ -3219,7 +3263,7 @@ function drawTelegraphs2(ctx, t) {
   }
 }
 function enemyLights2(e, L) {
-  if (e.type === 'liquidator') { L(e.x, e.y - 24, 50, 'cy', e.state === 'slam' ? 1 : 0.55 + Math.random() * 0.2); return true; }
+  if (e.type === 'liquidator') { L(e.x, e.y - 24, 50, World.stage.id === 'sv' ? 'or' : World.stage.id === 'us' ? 'wh' : 'cy', e.state === 'slam' ? 1 : 0.55 + Math.random() * 0.2); return true; }
   if (e.type === 'scam') { L(e.x, e.y - 6 - (e.hz || 0), 18 + Math.floor(e.pump) * 4, e.v === 2 ? 'gr' : 'mg', e.state === 'rug' ? 1 : 0.4); return true; }
   if (e.type === 'hacker') { L(e.x, e.y - 10, 22, 'gr', e.state === 'hack' ? 0.8 : 0.4); if (e.hackN) L(e.hackN.x, e.hackN.y - 12, 30, 'gr', 0.6); return true; }
   if (e.type === 'ai' || e.type === 'aidecoy') { const c = e.phase === 1 ? 'cy' : e.phase === 2 ? 'mg' : 'rd'; L(e.x, e.y - e.z - 36, e.boss ? 110 : 60, c, e.boss ? 0.9 : 0.5); L(e.x, e.y, 46, c, 0.3); return true; }
@@ -3798,7 +3842,7 @@ const G = {
     const w = this.wave, q = [], eliteP = Math.min(0.7, this.epoch * 0.28);
     const boss = stageBossAt(ST, w), bm = boss ? 0.45 : 1;
     const wx = Weather.roll(w, !!boss), nL = wx === 'storm' ? 1 + Math.floor(w / 6) : 0;
-    if (wx === 'storm') this.toast('THUNDERSTORM - THE LIQUIDATOR WALKS IN THE RAIN', C.CY2, 5); else if (w > 1) this.toast('WEATHER: ' + WEATHER[wx].name, WEATHER[wx].col, 3);
+    if (wx === 'storm') this.toast(stormOf().name + ' - ' + stormOf().liq + ' IS COMING. STORM DAMAGES NODES', stormOf().col, 5); else if (w > 1) this.toast('WEATHER: ' + WEATHER[wx].name, WEATHER[wx].col, 3);
     const nW = Math.round((8 + w * 5 + w * w * 0.4) * bm * clamp(1.15 - MX.scam * 0.25, 0.6, 1)), nD = w >= 2 ? Math.round((1 + Math.floor((w - 1) * 0.8)) * bm * MX.drone) : 0, nE = w >= 3 ? Math.round(Math.floor((w - 1) / 2) * bm * MX.enforcer) : 0;
     const nS = w >= 2 ? Math.round((1 + w * 0.9) * bm * MX.scam) : 0, nH = w >= ST.hackFrom ? Math.round((1 + (w - ST.hackFrom) * 0.4) * bm * MX.hacker) : 0;
     if (boss) {
@@ -4107,7 +4151,12 @@ function render(alpha) {
   // ---- LIGHTING (multiply)
   drawLighting(camX, camY);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(LIT, 0, 0); ctx.globalCompositeOperation = 'source-over';
+  ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(LIT, 0, 0);
+  if (DAYLIFT > 0.02) { // daylight: lift the night-painted palette toward a bright, slightly hazy day
+    const ash = Weather.kind === 'storm' && stormOf().style === 'ash', snow = World.stage.id === 'us';
+    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = DAYLIFT * 0.75; ctx.fillStyle = ash ? 'rgb(104,70,48)' : snow ? 'rgb(96,102,114)' : 'rgb(92,86,72)'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
+  }
+  ctx.globalCompositeOperation = 'source-over';
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
   // ---- EMISSIVE pass (unaffected by darkness)
   ctx.drawImage(World.facadeE, 0, 0);
@@ -4278,12 +4327,18 @@ function drawReflections(camX, camY) {
   SX.globalAlpha = 0.32; SX.drawImage(REF, camX, camY); SX.globalAlpha = 1;
 }
 
+let DAYLIFT = 0;
 function drawLighting(camX, camY) {
   const g = LX, t = G.t, p = G.player;
   // ambient: night slate → halving amber/crimson
   const A = [[62, 70, 118], [112, 64, 48], [116, 44, 54], [96, 36, 70]];
   const a0 = Math.floor(G.ambT), a1 = Math.min(3, a0 + 1), k = G.ambT - a0;
-  const SA = World.stage.amb, wk = 1 - 0.2 * Weather.k, fl = Weather.flash * Weather.flash * 150, amb = [0, 1, 2].map(i => clamp(Math.round(lerp(A[a0][i], A[a1][i], k) * SA[i] * wk + fl * (i === 2 ? 1.1 : 0.9)), 0, 255));
+  const SA = World.stage.amb, wk = 1 - 0.2 * Weather.k, fl = Weather.flash * Weather.flash * 150;
+  const dl = G.state === 'play' || G.state === 'over' ? DayNight.day() : 0, gold = G.state === 'play' ? DayNight.golden() : 0, ov = 1 - 0.38 * Weather.k * (Weather.kind === 'storm' && stormOf().style === 'ash' ? 1.4 : 1);
+  DAYLIFT = dl * (1 - 0.45 * Weather.k);
+  const DAY = [250, 244, 232], GOLD = [60, 18, -40], HV = G.epoch > 0 ? [1.06, 0.9, 0.82] : [1, 1, 1];
+  const amb = [0, 1, 2].map(i => clamp(Math.round(lerp(lerp(A[a0][i], A[a1][i], k) * SA[i] * wk, (DAY[i] * ov + GOLD[i] * gold) * HV[i] * lerp(1, SA[i], 0.25), dl) + gold * GOLD[i] * 0.4 * (1 - dl) + fl * (i === 2 ? 1.1 : 0.9)), 0, 255));
+  const lampK = 1 - dl * 0.85;
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   g.fillStyle = `rgb(${amb[0]},${amb[1]},${amb[2]})`; g.fillRect(0, 0, VW, VH);
   g.globalCompositeOperation = 'lighter';
@@ -4296,7 +4351,7 @@ function drawLighting(camX, camY) {
   L(World.terminal.x, World.terminal.y - 8, 40, 'cy', 0.8);
   for (const pr of World.props) if (pr.type === 'rack') L(pr.x, pr.y - 10, 28, 'gr', 0.35);
   // street lamps
-  for (const lp of World.lamps) { const f = lampFlicker(lp.light, t); L(lp.light.x, lp.light.y - 4, 104, G.epoch > 0 && lp.light.col === 'or' ? 'am' : lp.light.col, f * 2); L(lp.light.head.x + 5, lp.light.head.y + 6, 18, lp.light.col, f * 0.8); }
+  for (const lp of World.lamps) { const f = lampFlicker(lp.light, t) * lampK; L(lp.light.x, lp.light.y - 4, 104, G.epoch > 0 && lp.light.col === 'or' ? 'am' : lp.light.col, f * 2); L(lp.light.head.x + 5, lp.light.head.y + 6, 18, lp.light.col, f * 0.8); }
   // neon signs spill onto the sidewalk
   for (const s of World.signs) { const f = signFlicker(s, t); const col = s.col === C.MAG ? 'mg' : s.col === C.CY ? 'cy' : s.col === C.RD2 ? 'rd' : 'or'; L(s.x, s.y + 20, 56, col, 0.7 * f); }
   for (const r of World.roofs) L(r.x + r.w / 2, r.y + r.h - r.H + 10, Math.min(70, r.w * 0.6), r.style === 'market' ? 'mg' : r.style === 'bus' ? 'cy' : 'or', 0.3 * r.alpha + 0.15);
@@ -4305,7 +4360,7 @@ function drawLighting(camX, camY) {
   if (p.dead <= 0 && G.state !== 'title') {
     L(p.x, p.y - 8, 44, 'wh', 0.75);
     const cone = Light.coneSpr(rotIndex(p.aim), p.helmet), gx = Math.round(p.x - camX), gy = Math.round(p.y - 10 - camY);
-    g.globalAlpha = 1; g.drawImage(cone, gx - cone.width / 2, gy - cone.height / 2);
+    g.globalAlpha = 1 - dl * 0.7; g.drawImage(cone, gx - cone.width / 2, gy - cone.height / 2); g.globalAlpha = 1;
     if (p.helmet) { g.globalAlpha = 0.5; L(p.x, p.y - 14, 20, 'cy', 0.5); }
   }
   // dynamic lights
@@ -4332,11 +4387,27 @@ function drawLighting(camX, camY) {
 // ---- rain: pixel streaks with world-anchored splashes
 const RAIN = [];
 for (let i = 0; i < 260; i++) RAIN.push({ x: Math.random() * (VW + 60), y: Math.random() * VH, s: rnd(260, 360), l: rndi(3, 6), z: Math.random() });
-const SPLASH = [];
+const SPLASH = [], FOGC = {};
+function fogDither(ci) { if (FOGC[ci]) return FOGC[ci]; const [c, x] = mkCanvas(VW, VH); x.fillStyle = PAL[ci]; for (let y = 0; y < VH; y += 2) for (let i = (y >> 1) & 1; i < VW; i += 2) x.fillRect(i, y, 1, 1); return (FOGC[ci] = c); }
 function drawRain(ctx, camX, camY, t) {
   const dt = 1 / 60;
   if (World.stage.weather !== 'rain' && drawWeather(ctx, camX, camY, t, World.stage.weather) && Weather.k < 0.5) return;
-  const nR = Math.round(RAIN.length * Weather.k), wind = 0.18 + (Weather.kind === 'storm' ? 0.22 : 0);
+  const S = Weather.kind === 'storm' ? stormOf() : null, sty = S ? S.style : 'rain';
+  const nR = Math.round(RAIN.length * Weather.k), wind = S ? S.wind : 0.18, vs = sty === 'rain' ? 1 : sty === 'snow' ? 0.28 : 0.2;
+  if (sty !== 'rain') {
+    for (let ri = 0; ri < nR; ri++) {
+      const r = RAIN[ri];
+      r.y += r.s * vs * dt; r.x -= r.s * vs * wind * 2.5 * dt + Math.sin(t * 2 + ri) * 0.3;
+      if (r.y > VH) { r.y = -4; r.x = Math.random() * (VW + 60); }
+      if (r.x < -4) r.x += VW + 60;
+      const big = r.z > 0.75;
+      ctx.globalAlpha = sty === 'snow' ? 0.55 + r.z * 0.4 : 0.45 + r.z * 0.4;
+      ctx.fillStyle = PAL[sty === 'snow' ? (r.z > 0.5 ? C.WHITE : C.PALE) : (r.z > 0.85 ? (Math.sin(t * 8 + ri) > 0 ? C.OR3 : C.OR2) : r.z > 0.4 ? C.SL4 : C.SL3)];
+      ctx.fillRect(Math.round(r.x), Math.round(r.y), big ? 2 : 1, big ? 2 : 1);
+    }
+    if (Weather.k > 0.6) { ctx.globalAlpha = (Weather.k - 0.6) * (sty === 'snow' ? 0.35 : 0.3); ctx.drawImage(fogDither(sty === 'snow' ? C.PALE : C.BR1), 0, 0); }
+    ctx.globalAlpha = 1; return;
+  }
   for (let ri = 0; ri < nR; ri++) {
     const r = RAIN[ri];
     r.y += r.s * dt; r.x -= r.s * wind * dt;
@@ -4408,6 +4479,10 @@ function drawHUD(ctx, t, camX, camY) {
   const until = 3 - (G.wave % 3), hcol = until === 1 && G.phase === 'inter' || (G.phase === 'wave' && (G.wave % 3) === 0) ? (Math.floor(t * 4) % 2 ? C.RD2 : C.RD) : C.SL6;
   const nextHalvingWave = Math.floor(G.wave / 3) * 3 + 4 - (G.phase === 'inter' && G.wave % 3 === 0 && G.wave > 0 ? 3 : 0);
   text(ctx, 'HALVING W' + nextHalvingWave, cx + 78, 17, hcol, 'r');
+  { const d = DayNight.day() > 0.5, wcol = Weather.kind === 'storm' ? stormOf().col : WEATHER[Weather.kind].col;
+    const tx = 4, ty = 56; panel(ctx, tx, ty, 122, 11, d ? C.OR1 : C.SL3); ctx.fillStyle = PAL[d ? C.OR3 : C.PALE];
+    pxRing(ctx, tx + 7, ty + 5, 2, 1); if (d) ctx.fillRect(tx + 6, ty + 4, 3, 3); else { ctx.fillStyle = PAL[C.K]; ctx.fillRect(tx + 8, ty + 3, 2, 3); }
+    text(ctx, DayNight.clock(), tx + 13, ty + 2, d ? C.OR3 : C.PALE); text(ctx, Weather.name(), tx + 118, ty + 2, Weather.kind === 'storm' && Math.floor(t * 3) % 2 ? C.WHITE : wcol, 'r');}
   // --- wallet (top-right)
   panel(ctx, VW - 112, 4, 108, 26, C.OR1);
   ctx.drawImage(F.icoCoin, VW - 106, 8);

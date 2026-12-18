@@ -62,7 +62,7 @@ const G = {
     const w = this.wave, q = [], eliteP = Math.min(0.7, this.epoch * 0.28);
     const boss = stageBossAt(ST, w), bm = boss ? 0.45 : 1;
     const wx = Weather.roll(w, !!boss), nL = wx === 'storm' ? 1 + Math.floor(w / 6) : 0;
-    if (wx === 'storm') this.toast('THUNDERSTORM - THE LIQUIDATOR WALKS IN THE RAIN', C.CY2, 5); else if (w > 1) this.toast('WEATHER: ' + WEATHER[wx].name, WEATHER[wx].col, 3);
+    if (wx === 'storm') this.toast(stormOf().name + ' - ' + stormOf().liq + ' IS COMING. STORM DAMAGES NODES', stormOf().col, 5); else if (w > 1) this.toast('WEATHER: ' + WEATHER[wx].name, WEATHER[wx].col, 3);
     const nW = Math.round((8 + w * 5 + w * w * 0.4) * bm * clamp(1.15 - MX.scam * 0.25, 0.6, 1)), nD = w >= 2 ? Math.round((1 + Math.floor((w - 1) * 0.8)) * bm * MX.drone) : 0, nE = w >= 3 ? Math.round(Math.floor((w - 1) / 2) * bm * MX.enforcer) : 0;
     const nS = w >= 2 ? Math.round((1 + w * 0.9) * bm * MX.scam) : 0, nH = w >= ST.hackFrom ? Math.round((1 + (w - ST.hackFrom) * 0.4) * bm * MX.hacker) : 0;
     if (boss) {
@@ -371,7 +371,12 @@ function render(alpha) {
   // ---- LIGHTING (multiply)
   drawLighting(camX, camY);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(LIT, 0, 0); ctx.globalCompositeOperation = 'source-over';
+  ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(LIT, 0, 0);
+  if (DAYLIFT > 0.02) { // daylight: lift the night-painted palette toward a bright, slightly hazy day
+    const ash = Weather.kind === 'storm' && stormOf().style === 'ash', snow = World.stage.id === 'us';
+    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = DAYLIFT * 0.75; ctx.fillStyle = ash ? 'rgb(104,70,48)' : snow ? 'rgb(96,102,114)' : 'rgb(92,86,72)'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
+  }
+  ctx.globalCompositeOperation = 'source-over';
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
   // ---- EMISSIVE pass (unaffected by darkness)
   ctx.drawImage(World.facadeE, 0, 0);
@@ -542,12 +547,18 @@ function drawReflections(camX, camY) {
   SX.globalAlpha = 0.32; SX.drawImage(REF, camX, camY); SX.globalAlpha = 1;
 }
 
+let DAYLIFT = 0;
 function drawLighting(camX, camY) {
   const g = LX, t = G.t, p = G.player;
   // ambient: night slate → halving amber/crimson
   const A = [[62, 70, 118], [112, 64, 48], [116, 44, 54], [96, 36, 70]];
   const a0 = Math.floor(G.ambT), a1 = Math.min(3, a0 + 1), k = G.ambT - a0;
-  const SA = World.stage.amb, wk = 1 - 0.2 * Weather.k, fl = Weather.flash * Weather.flash * 150, amb = [0, 1, 2].map(i => clamp(Math.round(lerp(A[a0][i], A[a1][i], k) * SA[i] * wk + fl * (i === 2 ? 1.1 : 0.9)), 0, 255));
+  const SA = World.stage.amb, wk = 1 - 0.2 * Weather.k, fl = Weather.flash * Weather.flash * 150;
+  const dl = G.state === 'play' || G.state === 'over' ? DayNight.day() : 0, gold = G.state === 'play' ? DayNight.golden() : 0, ov = 1 - 0.38 * Weather.k * (Weather.kind === 'storm' && stormOf().style === 'ash' ? 1.4 : 1);
+  DAYLIFT = dl * (1 - 0.45 * Weather.k);
+  const DAY = [250, 244, 232], GOLD = [60, 18, -40], HV = G.epoch > 0 ? [1.06, 0.9, 0.82] : [1, 1, 1];
+  const amb = [0, 1, 2].map(i => clamp(Math.round(lerp(lerp(A[a0][i], A[a1][i], k) * SA[i] * wk, (DAY[i] * ov + GOLD[i] * gold) * HV[i] * lerp(1, SA[i], 0.25), dl) + gold * GOLD[i] * 0.4 * (1 - dl) + fl * (i === 2 ? 1.1 : 0.9)), 0, 255));
+  const lampK = 1 - dl * 0.85;
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   g.fillStyle = `rgb(${amb[0]},${amb[1]},${amb[2]})`; g.fillRect(0, 0, VW, VH);
   g.globalCompositeOperation = 'lighter';
@@ -560,7 +571,7 @@ function drawLighting(camX, camY) {
   L(World.terminal.x, World.terminal.y - 8, 40, 'cy', 0.8);
   for (const pr of World.props) if (pr.type === 'rack') L(pr.x, pr.y - 10, 28, 'gr', 0.35);
   // street lamps
-  for (const lp of World.lamps) { const f = lampFlicker(lp.light, t); L(lp.light.x, lp.light.y - 4, 104, G.epoch > 0 && lp.light.col === 'or' ? 'am' : lp.light.col, f * 2); L(lp.light.head.x + 5, lp.light.head.y + 6, 18, lp.light.col, f * 0.8); }
+  for (const lp of World.lamps) { const f = lampFlicker(lp.light, t) * lampK; L(lp.light.x, lp.light.y - 4, 104, G.epoch > 0 && lp.light.col === 'or' ? 'am' : lp.light.col, f * 2); L(lp.light.head.x + 5, lp.light.head.y + 6, 18, lp.light.col, f * 0.8); }
   // neon signs spill onto the sidewalk
   for (const s of World.signs) { const f = signFlicker(s, t); const col = s.col === C.MAG ? 'mg' : s.col === C.CY ? 'cy' : s.col === C.RD2 ? 'rd' : 'or'; L(s.x, s.y + 20, 56, col, 0.7 * f); }
   for (const r of World.roofs) L(r.x + r.w / 2, r.y + r.h - r.H + 10, Math.min(70, r.w * 0.6), r.style === 'market' ? 'mg' : r.style === 'bus' ? 'cy' : 'or', 0.3 * r.alpha + 0.15);
@@ -569,7 +580,7 @@ function drawLighting(camX, camY) {
   if (p.dead <= 0 && G.state !== 'title') {
     L(p.x, p.y - 8, 44, 'wh', 0.75);
     const cone = Light.coneSpr(rotIndex(p.aim), p.helmet), gx = Math.round(p.x - camX), gy = Math.round(p.y - 10 - camY);
-    g.globalAlpha = 1; g.drawImage(cone, gx - cone.width / 2, gy - cone.height / 2);
+    g.globalAlpha = 1 - dl * 0.7; g.drawImage(cone, gx - cone.width / 2, gy - cone.height / 2); g.globalAlpha = 1;
     if (p.helmet) { g.globalAlpha = 0.5; L(p.x, p.y - 14, 20, 'cy', 0.5); }
   }
   // dynamic lights
@@ -596,11 +607,27 @@ function drawLighting(camX, camY) {
 // ---- rain: pixel streaks with world-anchored splashes
 const RAIN = [];
 for (let i = 0; i < 260; i++) RAIN.push({ x: Math.random() * (VW + 60), y: Math.random() * VH, s: rnd(260, 360), l: rndi(3, 6), z: Math.random() });
-const SPLASH = [];
+const SPLASH = [], FOGC = {};
+function fogDither(ci) { if (FOGC[ci]) return FOGC[ci]; const [c, x] = mkCanvas(VW, VH); x.fillStyle = PAL[ci]; for (let y = 0; y < VH; y += 2) for (let i = (y >> 1) & 1; i < VW; i += 2) x.fillRect(i, y, 1, 1); return (FOGC[ci] = c); }
 function drawRain(ctx, camX, camY, t) {
   const dt = 1 / 60;
   if (World.stage.weather !== 'rain' && drawWeather(ctx, camX, camY, t, World.stage.weather) && Weather.k < 0.5) return;
-  const nR = Math.round(RAIN.length * Weather.k), wind = 0.18 + (Weather.kind === 'storm' ? 0.22 : 0);
+  const S = Weather.kind === 'storm' ? stormOf() : null, sty = S ? S.style : 'rain';
+  const nR = Math.round(RAIN.length * Weather.k), wind = S ? S.wind : 0.18, vs = sty === 'rain' ? 1 : sty === 'snow' ? 0.28 : 0.2;
+  if (sty !== 'rain') {
+    for (let ri = 0; ri < nR; ri++) {
+      const r = RAIN[ri];
+      r.y += r.s * vs * dt; r.x -= r.s * vs * wind * 2.5 * dt + Math.sin(t * 2 + ri) * 0.3;
+      if (r.y > VH) { r.y = -4; r.x = Math.random() * (VW + 60); }
+      if (r.x < -4) r.x += VW + 60;
+      const big = r.z > 0.75;
+      ctx.globalAlpha = sty === 'snow' ? 0.55 + r.z * 0.4 : 0.45 + r.z * 0.4;
+      ctx.fillStyle = PAL[sty === 'snow' ? (r.z > 0.5 ? C.WHITE : C.PALE) : (r.z > 0.85 ? (Math.sin(t * 8 + ri) > 0 ? C.OR3 : C.OR2) : r.z > 0.4 ? C.SL4 : C.SL3)];
+      ctx.fillRect(Math.round(r.x), Math.round(r.y), big ? 2 : 1, big ? 2 : 1);
+    }
+    if (Weather.k > 0.6) { ctx.globalAlpha = (Weather.k - 0.6) * (sty === 'snow' ? 0.35 : 0.3); ctx.drawImage(fogDither(sty === 'snow' ? C.PALE : C.BR1), 0, 0); }
+    ctx.globalAlpha = 1; return;
+  }
   for (let ri = 0; ri < nR; ri++) {
     const r = RAIN[ri];
     r.y += r.s * dt; r.x -= r.s * wind * dt;
@@ -672,6 +699,10 @@ function drawHUD(ctx, t, camX, camY) {
   const until = 3 - (G.wave % 3), hcol = until === 1 && G.phase === 'inter' || (G.phase === 'wave' && (G.wave % 3) === 0) ? (Math.floor(t * 4) % 2 ? C.RD2 : C.RD) : C.SL6;
   const nextHalvingWave = Math.floor(G.wave / 3) * 3 + 4 - (G.phase === 'inter' && G.wave % 3 === 0 && G.wave > 0 ? 3 : 0);
   text(ctx, 'HALVING W' + nextHalvingWave, cx + 78, 17, hcol, 'r');
+  { const d = DayNight.day() > 0.5, wcol = Weather.kind === 'storm' ? stormOf().col : WEATHER[Weather.kind].col;
+    const tx = 4, ty = 56; panel(ctx, tx, ty, 122, 11, d ? C.OR1 : C.SL3); ctx.fillStyle = PAL[d ? C.OR3 : C.PALE];
+    pxRing(ctx, tx + 7, ty + 5, 2, 1); if (d) ctx.fillRect(tx + 6, ty + 4, 3, 3); else { ctx.fillStyle = PAL[C.K]; ctx.fillRect(tx + 8, ty + 3, 2, 3); }
+    text(ctx, DayNight.clock(), tx + 13, ty + 2, d ? C.OR3 : C.PALE); text(ctx, Weather.name(), tx + 118, ty + 2, Weather.kind === 'storm' && Math.floor(t * 3) % 2 ? C.WHITE : wcol, 'r');}
   // --- wallet (top-right)
   panel(ctx, VW - 112, 4, 108, 26, C.OR1);
   ctx.drawImage(F.icoCoin, VW - 106, 8);

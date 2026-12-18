@@ -8,9 +8,29 @@ const WEATHER = {
   rain: { k: 0.65, name: 'HEAVY RAIN', col: C.CY },
   storm: { k: 1, name: 'THUNDERSTORM', col: C.CY2 },
 };
+// country-specific storms
+const STORMS = {
+  th: { name: 'MONSOON STORM', short: 'MONSOON', style: 'rain', wind: 0.4, strike: 'LIGHTNING STRIKE', liq: 'THE LIQUIDATOR', col: C.CY2 },
+  jp: { name: 'TYPHOON', short: 'TYPHOON', style: 'rain', wind: 1.1, push: 34, strike: 'TYPHOON DEBRIS', liq: 'TYPHOON LIQUIDATOR', col: C.CY2 },
+  sv: { name: 'VOLCANIC ASH STORM', short: 'ASH STORM', style: 'ash', wind: 0.3, strike: 'LAVA BOMB', liq: 'MOLTEN LIQUIDATOR', col: C.OR2, pal: { [C.BLU0]: C.RD0, [C.CY0]: C.RD1, [C.BLU]: C.BR2, [C.CY1]: C.OR1, [C.CY2]: C.OR3, [C.SL2]: C.MID, [C.SL3]: C.SL1, [C.SL4]: C.SL2, [C.SL5]: C.SL3 } },
+  us: { name: 'BLIZZARD', short: 'BLIZZARD', style: 'snow', wind: 0.8, slow: 0.8, strike: 'ICE STORM', liq: 'FROZEN LIQUIDATOR', col: C.WHITE, pal: { [C.BLU0]: C.SL4, [C.CY0]: C.SL5, [C.BLU]: C.SL6, [C.CY1]: C.PALE, [C.SL2]: C.SL5, [C.SL3]: C.SL6, [C.SL4]: C.PALE, [C.SL5]: C.WHITE } },
+};
+const stormOf = () => STORMS[World.stage.id] || STORMS.th;
+// day / night: tod 0 = midnight, 0.25 dawn, 0.5 noon, 0.75 dusk. One full day = 6 minutes.
+const DayNight = {
+  tod: 0.85, len: 360,
+  reset() { this.tod = 0.85; },
+  update(dt) { this.tod = (this.tod + dt / this.len) % 1; },
+  sun() { return Math.sin((this.tod - 0.25) * Math.PI * 2); },
+  day() { return clamp(this.sun() * 1.8 + 0.3, 0, 1); },
+  golden() { return clamp(1 - Math.abs(this.sun() + 0.05) * 4, 0, 1); },
+  clock() { const m = Math.floor(this.tod * 1440); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); },
+};
 const Weather = {
   kind: 'drizzle', k: 0.3, target: 0.3, flash: 0, boltT: 8,
-  reset() { this.kind = 'drizzle'; this.k = this.target = 0.3; this.flash = 0; this.boltT = 8; },
+  reset() { this.kind = 'drizzle'; this.k = this.target = 0.3; this.flash = 0; this.boltT = 8; this.nodeT = 9; DayNight.reset(); },
+  name() { return this.kind === 'storm' ? stormOf().short : WEATHER[this.kind].name; },
+  storming() { return this.kind === 'storm' && this.k > 0.7; },
   roll(w, bossWave) {
     let kind = 'drizzle';
     if (w === 4) kind = 'storm'; // first storm is guaranteed so every run meets the Liquidator
@@ -25,13 +45,35 @@ const Weather = {
     this.k += clamp(this.target - this.k, -dt * 0.25, dt * 0.25);
     this.flash = Math.max(0, this.flash - dt * 2.2);
     if (Audio.rain && Audio.ctx) Audio.rain.gain.setTargetAtTime(0.003 + 0.014 * this.k, Audio.t, 0.6);
+    if (G.state === 'play') DayNight.update(dt);
     if (this.kind === 'storm' && G.state === 'play') {
+      const S = stormOf();
       this.boltT -= dt;
-      if (this.boltT <= 0) { this.boltT = rnd(5, 11); this.flash = 1; FX.shake(0.12); Audio.thunder(); }
+      if (this.boltT <= 0 && S.style !== 'snow') { this.boltT = rnd(5, 11); this.flash = S.style === 'ash' ? 0.6 : 1; FX.shake(0.12); Audio.thunder(); }
+      // typhoon gusts shove everyone west
+      if (S.push && this.k > 0.6) {
+        const gust = S.push * (0.6 + 0.4 * Math.sin(G.t * 0.9)) * this.k, p = G.player;
+        if (p.dead <= 0) { p.x -= gust * dt; World.collideCircle(p, 4); p.x = clamp(p.x, 8, WORLD - 8); }
+        for (const e of G.enemies) if (!e.boss && !e.fly && e.entered && !e.dead) { e.x -= gust * 0.6 * dt; e.x = clamp(e.x, 8, WORLD - 8); }
+      }
+      // the storm itself batters the node network
+      if (this.storming() && G.phase === 'wave') {
+        this.nodeT -= dt;
+        if (this.nodeT <= 0) { this.nodeT = rnd(8, 13); stormStrike(S); }
+      }
     }
   },
 };
 
+function stormStrike(S) {
+  const live = G.nodes.filter(N => N.state === 'alive'); if (!live.length) return;
+  const N = pick(live), x = N.x + rnd(-14, 14), y = N.y - 6, dmg = 10 + G.wave * 0.8;
+  if (S.style === 'rain' && !S.push) { FX.arc(x + rnd(-10, 10), y - 170, x, y - 20); FX.arc(x + rnd(-10, 10), y - 170, x, y - 20); FX.flash(x, y, 90, 'cy', 0.18, 1.5); Weather.flash = 1; Audio.thunder(); Audio.zap(); }
+  else if (S.push) { FX.sparks(x, y - 10, 10, 18, [C.BR1, C.BR2, C.SL4, C.GR1], 160); FX.smoke(x, y, 8, 5, C.SL3); Audio.boom(0.5); }
+  else if (S.style === 'ash') { FX.explode(x, y - 6, 0.8); FX.sparks(x, y, 10, 20, [C.OR2, C.OR3, C.BTC, C.RD], 140); FX.flash(x, y, 80, 'or', 0.2, 1.3); Audio.boom(0.7); }
+  else { FX.sparks(x, y - 10, 8, 22, [C.WHITE, C.PALE, C.CY2], 120); FX.ring(x, y, 30, C.WHITE, 0.3); Audio.osc('sawtooth', 2200, 300, 0.25, 0.05); }
+  FX.shake(0.2); damageNode(dmg, x, y - 10); FX.pop(x, y - 40, S.strike, S.col);
+}
 // --- THE LIQUIDATOR: a hulking storm elemental of black water and lightning ---
 function paintLiquidator(f, slam) {
   const W = 40, H = 50, cx = 20, foot = 48, p = new Pnt(W, H), body = [C.K, C.BLU0, C.CY0, C.BLU, C.CY1];
@@ -63,7 +105,9 @@ function paintLiquidator(f, slam) {
   return p.outline(C.K);
 }
 function bakeWeather() {
-  ATLAS.liq = { walk: [0, 1, 2, 3].map(f => mkSpr(paintLiquidator(f, false), 20, 48)), slam: [0, 1].map(f => mkSpr(paintLiquidator(f, true), 20, 48)) };
+  const base = { walk: [0, 1, 2, 3].map(f => mkSpr(paintLiquidator(f, false), 20, 48)), slam: [0, 1].map(f => mkSpr(paintLiquidator(f, true), 20, 48)) };
+  ATLAS.liq = {};
+  for (const id in STORMS) { const m = STORMS[id].pal; ATLAS.liq[id] = m ? { walk: base.walk.map(s => recolorSpr(s, m)), slam: base.slam.map(s => recolorSpr(s, m)) } : base; }
 }
 
 function spawnLiquidator(e, m) {
@@ -113,4 +157,4 @@ function killLiquidator(e) {
   G.hitstop = Math.max(G.hitstop, 0.06); FX.shake(0.4); Audio.boom(1); Audio.thunder();
   dropPickup('part', e.x, e.y); for (let i = 0; i < 4; i++) dropPickup('xp', e.x, e.y, 6);
 }
-function liquidatorSprite(e) { return e.state === 'slam' ? ATLAS.liq.slam[Math.floor(e.t * 10) % 2] : ATLAS.liq.walk[Math.floor(e.t * 5) % 4]; }
+function liquidatorSprite(e) { const A = ATLAS.liq[World.stage.id] || ATLAS.liq.th; return e.state === 'slam' ? A.slam[Math.floor(e.t * 10) % 2] : A.walk[Math.floor(e.t * 5) % 4]; }

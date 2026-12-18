@@ -57,3 +57,5 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - Weather is rolled each wave: clear, drizzle, heavy rain or thunderstorm. Rain sound follows the weather.
 - Thunderstorms bring **THE LIQUIDATOR**, a storm brute that calls telegraphed lightning ("margin call") and slams.
 - Each country has its own district: Bangkok khlong canal + night market, Tokyo zen gravel + koi pond + stone lanterns, San Salvador Bitcoin Beach, New York cross avenue with steam vents.
+- Day/night cycle (6-minute day, HUD clock). Rain can fall in daytime too.
+- Each country has its own storm: Bangkok monsoon (lightning), Tokyo typhoon (wind pushes you west), San Salvador volcanic ash storm (lava bombs), New York blizzard (you move slower). Storms strike the nodes and bring a matching Liquidator variant.
