@@ -215,6 +215,8 @@ function killEnemy(e, src, nx = 0, ny = 0) {
     for (let i = 0; i < 5; i++) FX.part({ x: e.x, y: e.y, z: e.z, vx: rnd(-60, 60), vy: rnd(-40, 40), vz: rnd(20, 70), g: 260, life: 4, max: 4, kind: 'debris', spr: pick(ATLAS.fx.debris), bounce: 1, drag: 0.97 });
     G.hitstop = Math.max(G.hitstop, 0.045);
     if (Math.random() < 0.3) dropPickup('part', e.x, e.y);
+  } else if (e.type === 'liquidator') {
+    killLiquidator(e);
   } else if (e.type === 'scam' || e.type === 'hacker' || e.type === 'aidecoy') {
     killEnemy2(e, src, nx, ny);
   } else {
@@ -240,8 +242,8 @@ function updateEnemy(e, dt) {
   e.x += e.kvx * dt; e.y += e.kvy * dt; const kd = Math.pow(0.0008, dt); e.kvx *= kd; e.kvy *= kd;
   if (!e.entered && dist(e.x, e.y, e.entry.x, e.entry.y) < 10) e.entered = true;
   if (e.boss) { if (e.stun <= 0) updateBoss(e, dt); else if (e.fly) e.z = Math.max(8, e.z - dt * 20); if (e.entered) { e.x = clamp(e.x, 20, WORLD - 20); e.y = clamp(e.y, 80, WORLD - 14); } return; }
-  if (e.type === 'scam' || e.type === 'hacker' || e.type === 'aidecoy') {
-    updateEnemy2(e, dt);
+  if (e.type === 'scam' || e.type === 'hacker' || e.type === 'aidecoy' || e.type === 'liquidator') {
+    if (e.type === 'liquidator') updateLiquidator(e, dt); else updateEnemy2(e, dt);
     if (!e.fly && e.entered) World.collideCircle(e, e.r);
     if (e.entered) { e.x = clamp(e.x, 8, WORLD - 8); e.y = clamp(e.y, 70, WORLD - 8); }
     return;

@@ -23,7 +23,7 @@ const SHOP = [
 
 const G = {
   state: 'title', t: 0, cam: { x: 0, y: 0, tx: 0, ty: 0, trauma: 0, kx: 0, ky: 0 }, hitstop: 0,
-  reset() {
+  reset() { Weather.reset();
     this.enemies = []; this.proj = []; this.parts = []; this.picks = []; this.flashes = []; this.pops = []; this.rings = []; this.arcs = []; this.swings = [];
     this.player = makePlayer(); this.upg = {}; this.turrets = []; this.buddy = null; this.nades = []; this.beams = []; this.timers = []; this.boss = null; this.cards = null; this.pendingLv = 0; this.sats = 40; this.hashParts = 0; this.epoch = 0; this.wave = 0;
     this.hazards = []; this.buildHint = null; makeNodes();
@@ -61,6 +61,8 @@ const G = {
     if (!(this.wave > 1 && (this.wave - 1) % 3 === 0)) { const w0 = this.wave; this.banner('WAVE ' + w0, w0 === 1 ? 'INFLATION WRAITHS INBOUND' : w0 === 2 ? 'SCAM COINS PUMPING - KILL THEM BEFORE THE RUG PULL' : w0 === 3 ? 'MALWARE ENFORCERS BREACHING' : w0 === ST.hackFrom ? 'HACKERS CRYPTOJACK YOUR NODE - KILL THEM TO GET THE SATS BACK' : 'HOSTILES INBOUND', C.WHITE); Audio.waveStart(); }
     const w = this.wave, q = [], eliteP = Math.min(0.7, this.epoch * 0.28);
     const boss = stageBossAt(ST, w), bm = boss ? 0.45 : 1;
+    const wx = Weather.roll(w, !!boss), nL = wx === 'storm' ? 1 + Math.floor(w / 6) : 0;
+    if (wx === 'storm') this.toast('THUNDERSTORM - THE LIQUIDATOR WALKS IN THE RAIN', C.CY2, 5); else if (w > 1) this.toast('WEATHER: ' + WEATHER[wx].name, WEATHER[wx].col, 3);
     const nW = Math.round((8 + w * 5 + w * w * 0.4) * bm * clamp(1.15 - MX.scam * 0.25, 0.6, 1)), nD = w >= 2 ? Math.round((1 + Math.floor((w - 1) * 0.8)) * bm * MX.drone) : 0, nE = w >= 3 ? Math.round(Math.floor((w - 1) / 2) * bm * MX.enforcer) : 0;
     const nS = w >= 2 ? Math.round((1 + w * 0.9) * bm * MX.scam) : 0, nH = w >= ST.hackFrom ? Math.round((1 + (w - ST.hackFrom) * 0.4) * bm * MX.hacker) : 0;
     if (boss) {
@@ -71,7 +73,7 @@ const G = {
       FX.shake(0.4);
       this.bossPending = boss; this.bossT = 2.5;
     }
-    for (let i = 0; i < nW; i++) q.push('wraith'); for (let i = 0; i < nD; i++) q.push('drone'); for (let i = 0; i < nE; i++) q.push('enforcer'); for (let i = 0; i < nS; i++) q.push('scam'); for (let i = 0; i < nH; i++) q.push('hacker');
+    for (let i = 0; i < nW; i++) q.push('wraith'); for (let i = 0; i < nD; i++) q.push('drone'); for (let i = 0; i < nE; i++) q.push('enforcer'); for (let i = 0; i < nS; i++) q.push('scam'); for (let i = 0; i < nH; i++) q.push('hacker'); for (let i = 0; i < nL; i++) q.push('liquidator');
     for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
     this.queue = q.map(t => ({ t, elite: Math.random() < eliteP }));
     this.spawnT = 1.2; this.spawnGap = Math.max(0.35, 1.3 - w * 0.06);
@@ -149,6 +151,8 @@ const G = {
     if (!frozen) { updateHelpers(dt); updateSkills(dt); } else { for (const tm of this.timers) { tm.t -= dt; if (tm.t <= 0 && !tm.done) { tm.done = true; tm.fn(); } } this.timers = this.timers.filter(tm => !tm.done); }
     for (const e of this.enemies) updateEnemy(e, dt);
     if (!frozen) updateHazards(dt);
+    if (!frozen && World.layout && World.layout.tick) World.layout.tick(dt);
+    if (!frozen) Weather.update(dt);
     separateEnemies(); this.latchedN = this.enemies.filter(e => e.latched).length;
     this.enemies = this.enemies.filter(e => !e.dead);
     for (const b of this.proj) updateProj(b, dt); this.proj = this.proj.filter(b => b.life > 0);
@@ -543,7 +547,7 @@ function drawLighting(camX, camY) {
   // ambient: night slate → halving amber/crimson
   const A = [[62, 70, 118], [112, 64, 48], [116, 44, 54], [96, 36, 70]];
   const a0 = Math.floor(G.ambT), a1 = Math.min(3, a0 + 1), k = G.ambT - a0;
-  const SA = World.stage.amb, amb = [0, 1, 2].map(i => clamp(Math.round(lerp(A[a0][i], A[a1][i], k) * SA[i]), 0, 255));
+  const SA = World.stage.amb, wk = 1 - 0.2 * Weather.k, fl = Weather.flash * Weather.flash * 150, amb = [0, 1, 2].map(i => clamp(Math.round(lerp(A[a0][i], A[a1][i], k) * SA[i] * wk + fl * (i === 2 ? 1.1 : 0.9)), 0, 255));
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   g.fillStyle = `rgb(${amb[0]},${amb[1]},${amb[2]})`; g.fillRect(0, 0, VW, VH);
   g.globalCompositeOperation = 'lighter';
@@ -595,9 +599,11 @@ for (let i = 0; i < 260; i++) RAIN.push({ x: Math.random() * (VW + 60), y: Math.
 const SPLASH = [];
 function drawRain(ctx, camX, camY, t) {
   const dt = 1 / 60;
-  if (World.stage.weather !== 'rain' && drawWeather(ctx, camX, camY, t, World.stage.weather)) return;
-  for (const r of RAIN) {
-    r.y += r.s * dt; r.x -= r.s * 0.18 * dt;
+  if (World.stage.weather !== 'rain' && drawWeather(ctx, camX, camY, t, World.stage.weather) && Weather.k < 0.5) return;
+  const nR = Math.round(RAIN.length * Weather.k), wind = 0.18 + (Weather.kind === 'storm' ? 0.22 : 0);
+  for (let ri = 0; ri < nR; ri++) {
+    const r = RAIN[ri];
+    r.y += r.s * dt; r.x -= r.s * wind * dt;
     if (r.y > VH) { r.y = -6; r.x = Math.random() * (VW + 60); if (Math.random() < 0.35) SPLASH.push({ x: Math.random() * VW + camX, y: Math.random() * VH + camY, t: 0 }); }
     if (r.x < -4) r.x += VW + 60;
     ctx.fillStyle = PAL[r.z > 0.7 ? C.SL6 : C.SL5]; ctx.globalAlpha = r.z > 0.7 ? 0.55 : 0.3;

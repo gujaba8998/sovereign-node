@@ -9,13 +9,16 @@ const World = {
   stage: null,
   build(stage) {
     this.stage = stage || STAGES[0];
+    this.layout = LAYOUTS[this.stage.id] || null;
     const rng = mulberry32(1337);
     this.puddles = [
       { x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 },
       { x: 90, y: 120, rx: 18, ry: 5 }, { x: 200, y: 420, rx: 26, ry: 9 }, { x: 380, y: 400, rx: 18, ry: 7 },
       { x: 500, y: 330, rx: 20, ry: 7 }, { x: 300, y: 432, rx: 30, ry: 8 }, { x: 70, y: 380, rx: 15, ry: 6 }, { x: 520, y: 500, rx: 22, ry: 8 },
     ];
+    if (this.layout && this.layout.puddles) this.puddles = this.layout.puddles;
     this.bakeFloor(rng);
+    if (this.layout && this.layout.after) this.layout.after(this.floor.getContext('2d'));
     paintSlotPlates(this.floor.getContext('2d'));
     this.bakeFacade(rng);
     [this.decal, this.decalX] = mkCanvas(WORLD, WORLD);
@@ -29,6 +32,7 @@ const World = {
     if (y < 152) return 'road';
     if (y < 168) return 'walk';
     if (x >= 216 && x < 360 && y >= 252 && y < 376) return 'pad';
+    const lz = this.layout && this.layout.zone(x, y); if (lz) return lz;
     return 'lot';
   },
 
@@ -37,9 +41,10 @@ const World = {
     const asph = [C.K, C.MID, C.SL1, C.SL2, C.SL3], walk = [C.SL2, C.SL3, C.SL4, C.SL5], pad = [C.MID, C.SL1, C.SL2, C.SL3, C.SL4];
     const put = (x, y, ci) => { const i = (y * WORLD + x) * 4, p = PRGB[ci]; d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = 255; };
     for (let y = 0; y < WORLD; y++) for (let x = 0; x < WORLD; x++) {
-      const z = this.zoneAt(x, y); let ci;
+      const z = this.zoneAt(x, y);
       const n = fbm(x / 22, y / 22, 3), g = hash2(x, y, 11);
-      if (z === 'road' || z === 'lot' || z === 'facade') {
+      let ci = this.layout ? this.layout.floor(z, x, y, n, g) : undefined;
+      if (ci !== undefined) { /* country-specific ground */ } else if (z === 'road' || z === 'lot' || z === 'facade') {
         let t = 0.28 + n * 0.28 + (g - 0.5) * 0.18;
         if (z === 'lot') t -= 0.04;
         ci = Pnt.rampAt(asph, t, x, y);
@@ -71,7 +76,7 @@ const World = {
       const len = 10 + rng() * 40;
       for (let i = 0; i < len; i++) {
         a += (rng() - 0.5) * 0.9; x += Math.cos(a); y += Math.sin(a);
-        if (this.zoneAt(x, y) === 'pad') break;
+        { const zz = this.zoneAt(x, y); if (zz !== 'lot' && zz !== 'road' && zz !== 'facade' && zz !== 'walk') break; }
         ctx.fillStyle = PAL[C.K]; ctx.fillRect(x | 0, y | 0, 1, 1);
         if (rng() < 0.35) { ctx.fillStyle = PAL[rng() < 0.3 ? C.GR0 : C.SL3]; ctx.fillRect((x | 0) + 1, (y | 0) + 1, 1, 1); }
         if (rng() < 0.05) { const b = a + (rng() > 0.5 ? 1 : -1); for (let j = 0; j < 6; j++) { ctx.fillStyle = PAL[C.K]; ctx.fillRect((x + Math.cos(b) * j) | 0, (y + Math.sin(b) * j) | 0, 1, 1); } }
@@ -200,24 +205,14 @@ const World = {
     // pad barriers / sandbags (gaps at the 4 sides)
     for (const [x, y] of [[238, 268], [338, 268], [238, 386], [338, 386]]) this.addProp('barrier', x, y, P.barrier, [32, 8], { shoot: false });
     for (const [x, y] of [[206, 290], [206, 356], [372, 290], [372, 356]]) this.addProp('sandbags', x, y, P.sandbags, [24, 8], { shoot: false });
-    // street props
-    if (st.id !== 'th' && st.id !== 'us') this.addProp('car', 120, 256, P.car, [46, 13]);
-    this.addProp('car', 470, 470, st.id === 'us' ? ATLAS.stage.taxi : P.car, [46, 13], { flip: true });
-    if (st.id !== 'jp') this.addProp('dumpster', 486, 214, P.dumpster, [32, 11]);
-    this.addProp('trash', 512, 220, P.trash, null); this.addProp('trash', 462, 222, P.trash, null);
-    for (const [x, y] of [[392, 306], [150, 480], [168, 480], [159, 466]]) this.addProp('crate', x, y, P.crate, [16, 9]);
-    for (const [x, y] of [[100, 330], [470, 360]]) this.addProp('barrier', x, y, P.barrierS, [18, 8], { shoot: false });
-    for (const [x, y] of [[248, 132], [264, 140], [338, 128], [80, 210], [520, 390]]) this.addProp('cone', x, y, P.cone, null);
-    // lamps
+    // country-specific district (street props, lower lamps, shelters)
     const lamp = (x, y, cy) => { const pr = this.addProp('lamp', x, y, cy ? P.lampC : P.lampO, [6, 4]); pr.light = { x: x + 14, y: y, col: cy ? 'cy' : 'or', ph: Math.random() * 10, head: { x: x + 9, y: y - 52 } }; this.lamps.push(pr); };
-    lamp(48, 162, 0); lamp(204, 162, 1); lamp(392, 162, 0); lamp(540, 162, 1);
-    lamp(92, 420, 1); lamp(470, 420, 0); lamp(300, 520, 1); lamp(28, 260, 0);
-    // shelters with fading roofs
-    this.addRoof(152, 172, 80, 34, 30, 'bus');
-    this.addRoof(392, 438, 112, 56, 32, 'market');
-    this.addRoof(36, 444, 96, 80, 34, 'garage');
+    lamp(48, 162, 0); lamp(204, 162, 1); lamp(392, 162, 0); lamp(540, 162, 1); lamp(28, 260, 0);
+    for (const [x, y] of [[100, 330], [470, 360]]) this.addProp('barrier', x, y, P.barrierS, [18, 8], { shoot: false });
+    const lows = this.layout.props(this, P, ATLAS.stage);
+    for (const [x, y, c] of lows) lamp(x, y, c);
     // south fence (gaps for gates)
-    for (let x = 0; x < WORLD; x += 32) {
+    for (let x = 0; x < WORLD && !this.layout.noFence; x += 32) {
       if ((x >= 160 && x < 192) || (x >= 416 && x < 448)) continue;
       this.addProp('fence', x, 574, P.fenceS, null);
     }
@@ -242,6 +237,9 @@ const World = {
       } else if (style === 'bus') { // smoked glass canopy with frame
         const fr = i < 2 || i > w - 3 || j < 2 || (i % 20) === 0;
         ci = fr ? (j < 1 ? C.SL6 : C.SL4) : Pnt.rampAt([C.CY0, C.SL2, C.SL3, C.CY1], sh * 0.8 + (((i + j * 2) % 24) < 3 ? 0.45 : 0), i, j);
+      } else if (style === 'thatch') { // palm-leaf thatch
+        const m = (i + (j >> 2)) % 5; ci = Pnt.rampAt([C.BR1, C.BR2, C.OR1, C.OR2], sh + (m === 0 ? -0.3 : m === 2 ? 0.15 : 0) + (hash2(i, j, 5) - 0.5) * 0.25, i, j);
+        if (j % 9 === 8 && hash2(i, j, 3) > 0.3) ci = C.BR1;
       } else { // corrugated garage tin with rust
         const m = i % 4; ci = Pnt.rampAt([C.MID, C.SL1, C.SL2, C.SL3, C.SL4], sh + (m === 0 ? -0.35 : m === 1 ? 0.2 : m === 2 ? 0.05 : -0.1), i, j);
         const rust = fbm(i / 7, j / 7, 9); if (rust > 0.66) ci = m === 1 ? C.BR2 : m === 0 ? C.K : C.BR1;
@@ -250,7 +248,7 @@ const World = {
       p.set(i, j, ci);
     }
     p.boxV(0, h, w, 5, [C.K, C.MID, C.SL2, C.SL3], 0.8, 0.1);
-    p.glow = true; for (let i = 2; i < w - 2; i++) if (style !== 'garage' || i % 6 < 4) p.set(i, h + 2, style === 'market' ? C.MAG : style === 'bus' ? C.CY : C.BTC); p.glow = false;
+    p.glow = true; for (let i = 2; i < w - 2; i++) if (style !== 'garage' || i % 6 < 4) p.set(i, h + 2, style === 'market' ? C.MAG : style === 'bus' ? C.CY : style === 'thatch' ? C.OR3 : C.BTC); p.glow = false;
     if (style === 'bus') { p.rect(Math.floor(w / 2) - 12, 6, 24, 9, C.K); }
     p.outline(C.K);
     const roof = { x, y, w, h, H, spr: mkSpr(p, 0, 0), alpha: 1, style };

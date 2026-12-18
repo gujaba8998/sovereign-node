@@ -577,5 +577,5 @@ function bakeFx() {
 }
 
 function bakeAtlas() {
-  bakePlayer(); bakeWeapons(); bakeEnemies(); bakeProps(); bakeFx(); bakeBosses(); bakeStages(); bakeEnemies2(); bakeNodeWreck();
+  bakePlayer(); bakeWeapons(); bakeEnemies(); bakeProps(); bakeFx(); bakeBosses(); bakeStages(); bakeLayouts(); bakeEnemies2(); bakeWeather(); bakeNodeWreck();
 }

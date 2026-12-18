@@ -126,6 +126,7 @@ function spawnExtra(e, type, m, elite) {
   if (type === 'aidecoy') Object.assign(e, { hp: 70 * m, r: 14, spd: 50, kbRes: 1, fly: true, z: 26, phase: 2, st: 1.5, life: 14, sats: 0, hb: [18, 80, 6], orbit: rnd(0, 6.28) });
   if (type === 'ai') Object.assign(e, { hp: 2900 * m, r: 20, spd: 30, kbRes: 1, fly: true, z: 30, state: 'idle', st: 2, phase: 1, sats: 0, boss: true, hb: [24, 98, 6], anchor: 0, lines: null });
   if (type === 'quantum') Object.assign(e, { hp: 2900 * m, r: 18, spd: 30, kbRes: 1, fly: true, z: 34, state: 'idle', st: 2.5, phase: 1, sats: 0, boss: true, hb: [20, 108, 6], crack: 0, orbit: Math.PI / 2 });
+  if (type === 'liquidator') spawnLiquidator(e, m);
   if (type === 'drone' || type === 'cbdc') e.fly = true;
 }
 function wantsPlayer(e, pd, R) { const p = G.player; return p.dead <= 0 && pd < R; }
@@ -225,6 +226,12 @@ function updateHazards(dt) {
   for (const h of G.hazards) {
     h.t += dt;
     if (h.t >= h.max) {
+      if (h.kind === 'bolt') {
+        h.done = true; FX.arc(h.x + rnd(-8, 8), h.y - 150, h.x, h.y); FX.arc(h.x + rnd(-8, 8), h.y - 150, h.x, h.y); FX.ring(h.x, h.y, h.r, C.CY2, 0.25);
+        FX.flash(h.x, h.y, 60, 'cy', 0.12, 1.3); FX.sparks(h.x, h.y, 2, 12, [C.CY2, C.WHITE], 110); World.stamp('scorch', h.x, h.y); Audio.zap();
+        if (p.dead <= 0 && Math.hypot(p.x - h.x, (p.y - h.y) / 0.62) < h.r) hurtPlayer(p, h.dmg, 0, 0);
+        continue;
+      }
       h.done = true; FX.ring(h.x, h.y, h.r, C.GR2, 0.3); FX.sparks(h.x, h.y, 2, 14, [C.GR, C.GR2, C.WHITE], 110); FX.flash(h.x, h.y, 50, 'gr', 0.12); Audio.boom(0.35);
       if (p.dead <= 0 && Math.hypot(p.x - h.x, (p.y - h.y) / 0.62) < h.r) hurtPlayer(p, h.dmg, (p.x - h.x) / 10, (p.y - h.y) / 10);
     }
@@ -374,6 +381,7 @@ function quantumCrack(e) {
 // RENDER HELPERS
 // ---------------------------------------------------------------------------
 function enemySprite2(e) {
+  if (e.type === 'liquidator') return liquidatorSprite(e);
   if (e.type === 'scam') return ATLAS.scam[e.v][Math.min(2, Math.floor(e.pump))][e.hop > 0 ? 0 : (Math.floor(e.t * 3) % 2)];
   if (e.type === 'hacker') return e.state === 'hack' && e.hackN ? ATLAS.hacker.hack[Math.floor(e.t * 8) % 2] : ATLAS.hacker.walk[Math.floor(e.t * 6) % 4];
   if (e.type === 'ai' || e.type === 'aidecoy') return ATLAS.ai[(e.phase || 1) - 1][Math.floor(e.t * 5) % 4];
@@ -382,9 +390,10 @@ function enemySprite2(e) {
 }
 function drawTelegraphs2(ctx, t) {
   for (const h of G.hazards) {
-    const k = h.t / h.max;
-    ctx.fillStyle = PAL[C.GR1]; pxRing(ctx, h.x, h.y, h.r, 0.62, 3);
-    ctx.fillStyle = PAL[Math.floor(t * 20) % 2 ? C.GR2 : C.RD2]; pxRing(ctx, h.x, h.y, h.r * k, 0.62);
+    if (h.t < 0) continue;
+    const k = h.t / h.max, bolt = h.kind === 'bolt';
+    ctx.fillStyle = PAL[bolt ? C.CY0 : C.GR1]; pxRing(ctx, h.x, h.y, h.r, 0.62, 3);
+    ctx.fillStyle = PAL[Math.floor(t * 20) % 2 ? (bolt ? C.CY2 : C.GR2) : (bolt ? C.WHITE : C.RD2)]; pxRing(ctx, h.x, h.y, h.r * k, 0.62);
     ctx.fillRect(Math.round(h.x) - 1, Math.round(h.y) - 1, 3, 2);
   }
   for (const e of G.enemies) {
@@ -411,6 +420,7 @@ function drawTelegraphs2(ctx, t) {
   }
 }
 function enemyLights2(e, L) {
+  if (e.type === 'liquidator') { L(e.x, e.y - 24, 50, 'cy', e.state === 'slam' ? 1 : 0.55 + Math.random() * 0.2); return true; }
   if (e.type === 'scam') { L(e.x, e.y - 6 - (e.hz || 0), 18 + Math.floor(e.pump) * 4, e.v === 2 ? 'gr' : 'mg', e.state === 'rug' ? 1 : 0.4); return true; }
   if (e.type === 'hacker') { L(e.x, e.y - 10, 22, 'gr', e.state === 'hack' ? 0.8 : 0.4); if (e.hackN) L(e.hackN.x, e.hackN.y - 12, 30, 'gr', 0.6); return true; }
   if (e.type === 'ai' || e.type === 'aidecoy') { const c = e.phase === 1 ? 'cy' : e.phase === 2 ? 'mg' : 'rd'; L(e.x, e.y - e.z - 36, e.boss ? 110 : 60, c, e.boss ? 0.9 : 0.5); L(e.x, e.y, 46, c, 0.3); return true; }

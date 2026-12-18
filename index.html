@@ -763,7 +763,7 @@ function bakeFx() {
 }
 
 function bakeAtlas() {
-  bakePlayer(); bakeWeapons(); bakeEnemies(); bakeProps(); bakeFx(); bakeBosses(); bakeStages(); bakeEnemies2(); bakeNodeWreck();
+  bakePlayer(); bakeWeapons(); bakeEnemies(); bakeProps(); bakeFx(); bakeBosses(); bakeStages(); bakeLayouts(); bakeEnemies2(); bakeWeather(); bakeNodeWreck();
 }
 
 // ---- 15_atlas_boss.js
@@ -924,7 +924,7 @@ const Audio = {
     const rn = ctx.createBufferSource(); rn.buffer = b; rn.loop = true;
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.4;
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 600;
-    const rg = ctx.createGain(); rg.gain.value = 0.05; rn.connect(bp); bp.connect(hp); hp.connect(rg); rg.connect(this.master); rn.start();
+    const rg = ctx.createGain(); rg.gain.value = 0.006; rn.connect(bp); bp.connect(hp); hp.connect(rg); rg.connect(this.master); rn.start();
     this.rain = rg;
     Music.start();
   },
@@ -962,6 +962,7 @@ const Audio = {
   wraithHiss() { if (!this.ok('whiss', 900)) return; this.noise(0.4, 0.06, 'bandpass', 3000, 1200, 3); },
   laserCharge() { if (!this.ok('lc', 120)) return; this.osc('sine', 600, 2400, 0.7, 0.05); },
   enemyShot() { if (!this.ok('es', 60)) return; this.osc('square', 1800, 300, 0.12, 0.08); this.noise(0.06, 0.12, 'highpass', 2500); },
+  thunder() { if (!this.ok('thunder', 800)) return; this.noise(2.4, 0.32, 'lowpass', 380, 40, 0.7, 0.12); this.noise(0.2, 0.12, 'lowpass', 2400, 300, 1, 0); },
   slamWarn() { this.osc('sawtooth', 70, 140, 0.9, 0.12); },
   slam() { this.noise(0.6, 0.7, 'lowpass', 700, 50); this.osc('sine', 70, 25, 0.6, 0.9); this.osc('square', 140, 40, 0.2, 0.15); },
   shieldHit() { if (!this.ok('sh', 70)) return; this.osc('sine', 1200, 500, 0.12, 0.08); this.osc('triangle', 2400, 900, 0.08, 0.05); },
@@ -1052,13 +1053,16 @@ const World = {
   stage: null,
   build(stage) {
     this.stage = stage || STAGES[0];
+    this.layout = LAYOUTS[this.stage.id] || null;
     const rng = mulberry32(1337);
     this.puddles = [
       { x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 },
       { x: 90, y: 120, rx: 18, ry: 5 }, { x: 200, y: 420, rx: 26, ry: 9 }, { x: 380, y: 400, rx: 18, ry: 7 },
       { x: 500, y: 330, rx: 20, ry: 7 }, { x: 300, y: 432, rx: 30, ry: 8 }, { x: 70, y: 380, rx: 15, ry: 6 }, { x: 520, y: 500, rx: 22, ry: 8 },
     ];
+    if (this.layout && this.layout.puddles) this.puddles = this.layout.puddles;
     this.bakeFloor(rng);
+    if (this.layout && this.layout.after) this.layout.after(this.floor.getContext('2d'));
     paintSlotPlates(this.floor.getContext('2d'));
     this.bakeFacade(rng);
     [this.decal, this.decalX] = mkCanvas(WORLD, WORLD);
@@ -1072,6 +1076,7 @@ const World = {
     if (y < 152) return 'road';
     if (y < 168) return 'walk';
     if (x >= 216 && x < 360 && y >= 252 && y < 376) return 'pad';
+    const lz = this.layout && this.layout.zone(x, y); if (lz) return lz;
     return 'lot';
   },
 
@@ -1080,9 +1085,10 @@ const World = {
     const asph = [C.K, C.MID, C.SL1, C.SL2, C.SL3], walk = [C.SL2, C.SL3, C.SL4, C.SL5], pad = [C.MID, C.SL1, C.SL2, C.SL3, C.SL4];
     const put = (x, y, ci) => { const i = (y * WORLD + x) * 4, p = PRGB[ci]; d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = 255; };
     for (let y = 0; y < WORLD; y++) for (let x = 0; x < WORLD; x++) {
-      const z = this.zoneAt(x, y); let ci;
+      const z = this.zoneAt(x, y);
       const n = fbm(x / 22, y / 22, 3), g = hash2(x, y, 11);
-      if (z === 'road' || z === 'lot' || z === 'facade') {
+      let ci = this.layout ? this.layout.floor(z, x, y, n, g) : undefined;
+      if (ci !== undefined) { /* country-specific ground */ } else if (z === 'road' || z === 'lot' || z === 'facade') {
         let t = 0.28 + n * 0.28 + (g - 0.5) * 0.18;
         if (z === 'lot') t -= 0.04;
         ci = Pnt.rampAt(asph, t, x, y);
@@ -1114,7 +1120,7 @@ const World = {
       const len = 10 + rng() * 40;
       for (let i = 0; i < len; i++) {
         a += (rng() - 0.5) * 0.9; x += Math.cos(a); y += Math.sin(a);
-        if (this.zoneAt(x, y) === 'pad') break;
+        { const zz = this.zoneAt(x, y); if (zz !== 'lot' && zz !== 'road' && zz !== 'facade' && zz !== 'walk') break; }
         ctx.fillStyle = PAL[C.K]; ctx.fillRect(x | 0, y | 0, 1, 1);
         if (rng() < 0.35) { ctx.fillStyle = PAL[rng() < 0.3 ? C.GR0 : C.SL3]; ctx.fillRect((x | 0) + 1, (y | 0) + 1, 1, 1); }
         if (rng() < 0.05) { const b = a + (rng() > 0.5 ? 1 : -1); for (let j = 0; j < 6; j++) { ctx.fillStyle = PAL[C.K]; ctx.fillRect((x + Math.cos(b) * j) | 0, (y + Math.sin(b) * j) | 0, 1, 1); } }
@@ -1243,24 +1249,14 @@ const World = {
     // pad barriers / sandbags (gaps at the 4 sides)
     for (const [x, y] of [[238, 268], [338, 268], [238, 386], [338, 386]]) this.addProp('barrier', x, y, P.barrier, [32, 8], { shoot: false });
     for (const [x, y] of [[206, 290], [206, 356], [372, 290], [372, 356]]) this.addProp('sandbags', x, y, P.sandbags, [24, 8], { shoot: false });
-    // street props
-    if (st.id !== 'th' && st.id !== 'us') this.addProp('car', 120, 256, P.car, [46, 13]);
-    this.addProp('car', 470, 470, st.id === 'us' ? ATLAS.stage.taxi : P.car, [46, 13], { flip: true });
-    if (st.id !== 'jp') this.addProp('dumpster', 486, 214, P.dumpster, [32, 11]);
-    this.addProp('trash', 512, 220, P.trash, null); this.addProp('trash', 462, 222, P.trash, null);
-    for (const [x, y] of [[392, 306], [150, 480], [168, 480], [159, 466]]) this.addProp('crate', x, y, P.crate, [16, 9]);
-    for (const [x, y] of [[100, 330], [470, 360]]) this.addProp('barrier', x, y, P.barrierS, [18, 8], { shoot: false });
-    for (const [x, y] of [[248, 132], [264, 140], [338, 128], [80, 210], [520, 390]]) this.addProp('cone', x, y, P.cone, null);
-    // lamps
+    // country-specific district (street props, lower lamps, shelters)
     const lamp = (x, y, cy) => { const pr = this.addProp('lamp', x, y, cy ? P.lampC : P.lampO, [6, 4]); pr.light = { x: x + 14, y: y, col: cy ? 'cy' : 'or', ph: Math.random() * 10, head: { x: x + 9, y: y - 52 } }; this.lamps.push(pr); };
-    lamp(48, 162, 0); lamp(204, 162, 1); lamp(392, 162, 0); lamp(540, 162, 1);
-    lamp(92, 420, 1); lamp(470, 420, 0); lamp(300, 520, 1); lamp(28, 260, 0);
-    // shelters with fading roofs
-    this.addRoof(152, 172, 80, 34, 30, 'bus');
-    this.addRoof(392, 438, 112, 56, 32, 'market');
-    this.addRoof(36, 444, 96, 80, 34, 'garage');
+    lamp(48, 162, 0); lamp(204, 162, 1); lamp(392, 162, 0); lamp(540, 162, 1); lamp(28, 260, 0);
+    for (const [x, y] of [[100, 330], [470, 360]]) this.addProp('barrier', x, y, P.barrierS, [18, 8], { shoot: false });
+    const lows = this.layout.props(this, P, ATLAS.stage);
+    for (const [x, y, c] of lows) lamp(x, y, c);
     // south fence (gaps for gates)
-    for (let x = 0; x < WORLD; x += 32) {
+    for (let x = 0; x < WORLD && !this.layout.noFence; x += 32) {
       if ((x >= 160 && x < 192) || (x >= 416 && x < 448)) continue;
       this.addProp('fence', x, 574, P.fenceS, null);
     }
@@ -1285,6 +1281,9 @@ const World = {
       } else if (style === 'bus') { // smoked glass canopy with frame
         const fr = i < 2 || i > w - 3 || j < 2 || (i % 20) === 0;
         ci = fr ? (j < 1 ? C.SL6 : C.SL4) : Pnt.rampAt([C.CY0, C.SL2, C.SL3, C.CY1], sh * 0.8 + (((i + j * 2) % 24) < 3 ? 0.45 : 0), i, j);
+      } else if (style === 'thatch') { // palm-leaf thatch
+        const m = (i + (j >> 2)) % 5; ci = Pnt.rampAt([C.BR1, C.BR2, C.OR1, C.OR2], sh + (m === 0 ? -0.3 : m === 2 ? 0.15 : 0) + (hash2(i, j, 5) - 0.5) * 0.25, i, j);
+        if (j % 9 === 8 && hash2(i, j, 3) > 0.3) ci = C.BR1;
       } else { // corrugated garage tin with rust
         const m = i % 4; ci = Pnt.rampAt([C.MID, C.SL1, C.SL2, C.SL3, C.SL4], sh + (m === 0 ? -0.35 : m === 1 ? 0.2 : m === 2 ? 0.05 : -0.1), i, j);
         const rust = fbm(i / 7, j / 7, 9); if (rust > 0.66) ci = m === 1 ? C.BR2 : m === 0 ? C.K : C.BR1;
@@ -1293,7 +1292,7 @@ const World = {
       p.set(i, j, ci);
     }
     p.boxV(0, h, w, 5, [C.K, C.MID, C.SL2, C.SL3], 0.8, 0.1);
-    p.glow = true; for (let i = 2; i < w - 2; i++) if (style !== 'garage' || i % 6 < 4) p.set(i, h + 2, style === 'market' ? C.MAG : style === 'bus' ? C.CY : C.BTC); p.glow = false;
+    p.glow = true; for (let i = 2; i < w - 2; i++) if (style !== 'garage' || i % 6 < 4) p.set(i, h + 2, style === 'market' ? C.MAG : style === 'bus' ? C.CY : style === 'thatch' ? C.OR3 : C.BTC); p.glow = false;
     if (style === 'bus') { p.rect(Math.floor(w / 2) - 12, 6, 24, 9, C.K); }
     p.outline(C.K);
     const roof = { x, y, w, h, H, spr: mkSpr(p, 0, 0), alpha: 1, style };
@@ -1710,6 +1709,163 @@ function placeStageProps(W, st) {
   }
 }
 
+// ---- 36_layouts.js
+'use strict';
+// ============================================================================
+// Per-country district layouts: each country gets its own ground plan for the
+// lower district (y > 168). The node pad, extra node slots, gates and landmark
+// spot are shared so balance stays comparable.
+// ============================================================================
+const inEll = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1;
+
+function waterPx(x, y, n, g) {
+  let t = 0.35 + n * 0.35 + Math.sin(x * 0.35 + y * 0.9) * 0.08;
+  if (((x + y * 3) % 23) === 0 && g > 0.5) t = 0.95;
+  return Pnt.rampAt([C.K, C.BLU0, C.CY0, C.BLU, C.CY1], t, x, y);
+}
+
+// --- extra props -----------------------------------------------------------
+function paintFoodCart(v) {
+  const p = new Pnt(30, 30), body = v ? [C.SL3, C.SL5, C.SL6, C.PALE] : [C.RD0, C.RD1, C.RD, C.RD2];
+  p.rect(2, 2, 26, 3, v ? C.OR2 : C.BTC); for (let i = 2; i < 28; i += 4) p.rect(i, 2, 2, 3, v ? C.RD1 : C.PALE); // awning
+  p.rect(4, 5, 1, 10, C.SL4); p.rect(25, 5, 1, 10, C.SL4);
+  p.block(3, 15, 24, 3, 9, body, body);
+  p.glow = true; p.rect(6, 19, 18, 1, v ? C.OR2 : C.OR3); p.set(9, 13, C.OR2); p.set(15, 12, C.WHITE); p.set(20, 13, C.OR2); p.glow = false;
+  for (const wx of [7, 22]) { p.ell(wx, 27, 2.5, 2.5, [C.K, C.SL2, C.SL4], 0.3); }
+  return p.outline(C.K);
+}
+function paintBoat() {
+  const p = new Pnt(40, 14);
+  for (let i = 0; i < 40; i++) { const h = Math.round(4 - Math.abs(i - 20) / 7); p.rect(i, 8 - h, 1, h + 3, i % 7 === 0 ? C.BR1 : C.BR2); p.set(i, 8 - h, C.OR1); }
+  p.rect(14, 2, 12, 5, C.BTC); p.rect(14, 2, 12, 1, C.OR3); p.glow = true; p.set(20, 4, C.OR3); p.glow = false;
+  return p.outline(C.K);
+}
+function paintLantern() { // stone toro
+  const p = new Pnt(14, 26);
+  p.boxH(4, 20, 6, 5, [C.SL2, C.SL3, C.SL4]); p.rect(2, 18, 10, 2, C.SL4);
+  p.boxH(5, 12, 4, 6, [C.SL3, C.SL4, C.SL5]); p.glow = true; p.rect(6, 13, 2, 3, C.OR2); p.glow = false;
+  p.rect(1, 9, 12, 3, C.SL5); p.rect(3, 7, 8, 2, C.SL4); p.rect(6, 4, 2, 3, C.SL4);
+  return p.outline(C.K);
+}
+function paintSurf(v) {
+  const p = new Pnt(9, 30), col = [[C.CY1, C.CY, C.CY2], [C.OR1, C.BTC, C.OR3], [C.PU0, C.MAG, C.PNK]][v];
+  p.ell(4.5, 15, 3.5, 14, col, 0.25); p.line(4, 3, 4, 27, C.WHITE);
+  return p.outline(C.K);
+}
+function bakeLayouts() {
+  const A = ATLAS.stage;
+  A.cart = [0, 1].map(v => mkSpr(paintFoodCart(v), 15, 29));
+  A.boat = mkSpr(paintBoat(), 20, 11);
+  A.lantern = mkSpr(paintLantern(), 7, 25);
+  A.surf = [0, 1, 2].map(v => mkSpr(paintSurf(v), 4, 29));
+}
+
+// --- layouts -----------------------------------------------------------------
+const LAYOUTS = {
+  // Bangkok: khlong canal with a wooden bridge, night market on terracotta tiles
+  th: {
+    zone(x, y) {
+      if (y >= 516 && y < 540 && x < 250) return (x >= 158 && x < 196) ? 'bridge' : 'water';
+      if (x >= 376 && y >= 430 && y < 566) return 'tile';
+    },
+    floor(z, x, y, n, g) {
+      if (z === 'water') return waterPx(x, y, n, g);
+      if (z === 'bridge') { const ly = (x - 158) % 6; return ly === 0 ? C.K : Pnt.rampAt([C.BR1, C.BR2, C.OR1], 0.4 + n * 0.4 + (g - 0.5) * 0.2, x, y); }
+      if (z === 'tile') { const lx = (x - 376) % 12, ly = (y - 430) % 12; if (lx === 0 || ly === 0) return C.BR1; return Pnt.rampAt([C.BR1, C.BR2, C.OR1, C.RD1], 0.35 + n * 0.35 + (((lx >> 2) + (ly >> 2)) & 1) * 0.15, x, y); }
+    },
+    puddles: [{ x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 }, { x: 200, y: 420, rx: 26, ry: 9 }, { x: 70, y: 300, rx: 15, ry: 6 }],
+    props(W, P, A) {
+      W.addProp('water', 79, 540, null, [158, 24], { shoot: false }); W.addProp('water', 223, 540, null, [54, 24], { shoot: false });
+      W.addProp('boat', 70, 532, A.boat, null); W.addProp('boat', 226, 530, A.boat, null, { flip: true });
+      W.addRoof(152, 172, 80, 34, 30, 'bus');
+      W.addRoof(380, 438, 84, 44, 30, 'market'); W.addRoof(476, 438, 84, 44, 30, 'market'); W.addRoof(470, 504, 90, 40, 30, 'market');
+      W.addProp('cart', 404, 472, A.cart[0], [24, 8]); W.addProp('cart', 520, 472, A.cart[0], [24, 8], { flip: true }); W.addProp('cart', 500, 538, A.cart[1], [24, 8]);
+      W.addProp('dumpster', 486, 214, P.dumpster, [32, 11]); W.addProp('trash', 512, 220, P.trash, null);
+      for (const [x, y] of [[392, 306], [60, 470], [76, 470]]) W.addProp('crate', x, y, P.crate, [16, 9]);
+      for (const [x, y] of [[248, 132], [338, 128], [80, 210]]) W.addProp('cone', x, y, P.cone, null);
+      return [[92, 420, 1], [250, 505, 0], [300, 556, 1]];
+    },
+  },
+  // Tokyo: raked zen gravel under the pagoda, koi pond, stone lanterns, ramen stall
+  jp: {
+    zone(x, y) {
+      if (inEll(x, y, 110, 494, 56, 24)) return inEll(x, y, 110, 494, 50, 20) ? 'water' : 'rim';
+      if (x >= 380 && x < 568 && y >= 372 && y < 440) return 'gravel';
+      if (x >= 278 && x < 298 && y >= 168 && y < 252) return 'stone';
+    },
+    floor(z, x, y, n, g) {
+      if (z === 'water') return (inEll(x, y, 90, 488, 6, 3) || inEll(x, y, 130, 500, 5, 3)) ? (g > 0.5 ? C.OR2 : C.BTC) : waterPx(x, y, n, g);
+      if (z === 'rim') return Pnt.rampAt([C.SL2, C.SL3, C.SL4, C.SL5], 0.3 + n * 0.5 + (g - 0.5) * 0.3, x, y);
+      if (z === 'gravel') { const ring = Math.sin(Math.hypot(x - 452, (y - 406) * 1.8) * 0.9); return Pnt.rampAt([C.SL3, C.SL4, C.SL5, C.SL6], 0.35 + ring * 0.2 + (g - 0.5) * 0.35, x, y); }
+      if (z === 'stone') { const ly = (y - 168) % 14; return (ly === 0 || x === 278 || x === 297) ? C.K : Pnt.rampAt([C.SL3, C.SL4, C.SL5], 0.4 + n * 0.4, x, y); }
+    },
+    puddles: [{ x: 150, y: 230, rx: 22, ry: 8 }, { x: 300, y: 128, rx: 34, ry: 7 }, { x: 200, y: 420, rx: 26, ry: 9 }, { x: 520, y: 500, rx: 22, ry: 8 }],
+    props(W, P, A) {
+      W.addProp('water', 110, 510, null, [96, 30], { shoot: false });
+      for (const [x, y] of [[392, 380], [512, 380], [392, 448], [512, 448], [44, 470], [176, 470]]) W.addProp('lantern', x, y, A.lantern, [8, 4], { shoot: false });
+      W.addProp('car', 120, 256, P.car, [46, 13]);
+      W.addRoof(152, 172, 80, 34, 30, 'bus');
+      W.addRoof(400, 490, 96, 44, 30, 'market'); W.addProp('cart', 448, 524, A.cart[1], [24, 8]);
+      for (const [x, y] of [[392, 306], [520, 470]]) W.addProp('crate', x, y, P.crate, [16, 9]);
+      W.addProp('trash', 462, 222, P.trash, null);
+      return [[92, 420, 1], [470, 476, 0], [300, 540, 1]];
+    },
+  },
+  // San Salvador: Bitcoin Beach — sand, surf line, thatch beach shacks
+  sv: {
+    zone(x, y) {
+      const shore = 548 + Math.sin(x * 0.05) * 5;
+      if (y >= shore) return 'surf';
+      if (y >= 470 - Math.sin(x * 0.03) * 8) return 'sand';
+    },
+    floor(z, x, y, n, g) {
+      const shore = 548 + Math.sin(x * 0.05) * 5;
+      if (z === 'surf') return y < shore + 3 ? C.PALE : waterPx(x, y, n, g);
+      if (z === 'sand') { let t = 0.45 + n * 0.35 + (g - 0.5) * 0.3; if (y > shore - 8) t -= 0.25; return Pnt.rampAt([C.BR1, C.BR2, C.OR1, C.OR2], t, x, y); }
+    },
+    puddles: [{ x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 }, { x: 200, y: 420, rx: 26, ry: 9 }],
+    noFence: true,
+    after(ctx) { text(ctx, 'BITCOIN BEACH', 340, 528, C.BR1, 'c'); text(ctx, 'BITCOIN BEACH', 340, 527, C.OR3, 'c'); },
+    props(W, P, A) {
+      W.addProp('car', 120, 256, P.car, [46, 13]);
+      W.addRoof(372, 438, 96, 44, 32, 'thatch'); W.addRoof(36, 428, 92, 40, 32, 'thatch');
+      W.addProp('cart', 420, 476, A.cart[0], [24, 8]);
+      for (const [x, y, v] of [[488, 492, 0], [498, 494, 1], [508, 492, 2], [64, 520, 1]]) W.addProp('surf', x, y, A.surf[v], [6, 3], { shoot: false });
+      W.addProp('dumpster', 486, 214, P.dumpster, [32, 11]);
+      for (const [x, y] of [[392, 306], [150, 480], [168, 480]]) W.addProp('crate', x, y, P.crate, [16, 9]);
+      return [[92, 400, 1], [470, 420, 0], [300, 524, 1]];
+    },
+  },
+  // New York: a second avenue crossing the district, steam vents, subway entrance, hot-dog cart
+  us: {
+    zone(x, y) {
+      if (y >= 400 && y < 456) return (y < 404 || y >= 452) ? 'curb' : 'road2';
+    },
+    floor(z, x, y, n, g) {
+      if (z === 'curb') return y === 400 || y === 455 ? C.K : C.SL5;
+      if (z === 'road2') {
+        let ci = Pnt.rampAt([C.K, C.MID, C.SL1, C.SL2, C.SL3], 0.28 + n * 0.28 + (g - 0.5) * 0.18, x, y);
+        if ((y === 428 || y === 430) && (x % 32) < 18) ci = C.OR2;
+        if (((x >= 150 && x < 202) || (x >= 406 && x < 458)) && (x % 10) < 6) ci = Pnt.rampAt([C.SL4, C.SL5, C.SL6], 0.3 + n * 0.6, x, y);
+        for (const [vx, vy] of US_VENTS) if (inEll(x, y, vx, vy, 6, 3)) ci = ((x + y) & 1) ? C.K : C.SL3;
+        return ci;
+      }
+    },
+    puddles: [{ x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 }, { x: 520, y: 500, rx: 22, ry: 8 }, { x: 90, y: 520, rx: 20, ry: 7 }],
+    tick(dt) { for (const v of US_VENTS) if (Math.random() < dt * 3) FX.smoke(v[0] + rnd(-3, 3), v[1], 2, 1, Math.random() < 0.5 ? C.SL4 : C.SL3); },
+    props(W, P, A) {
+      W.addProp('car', 250, 436, A.taxi, [46, 13]); W.addProp('car', 520, 446, A.taxi, [46, 13], { flip: true }); W.addProp('car', 60, 446, P.car, [46, 13]);
+      W.addRoof(40, 478, 72, 34, 30, 'bus');
+      W.addRoof(384, 482, 112, 40, 30, 'market'); W.addProp('cart', 440, 512, A.cart[1], [24, 8]);
+      W.addProp('dumpster', 486, 214, P.dumpster, [32, 11]); W.addProp('trash', 512, 220, P.trash, null); W.addProp('trash', 520, 530, P.trash, null);
+      for (const [x, y] of [[392, 306], [150, 500], [168, 500]]) W.addProp('crate', x, y, P.crate, [16, 9]);
+      for (const [x, y] of [[248, 132], [264, 140], [338, 128]]) W.addProp('cone', x, y, P.cone, null);
+      return [[92, 396, 1], [470, 396, 0], [220, 470, 1], [540, 470, 0]];
+    },
+  },
+};
+const US_VENTS = [[96, 424], [340, 440], [520, 416]];
+
 // ---- 37_nodes.js
 // ============================================================================
 // Multi-node network — main node + 2 buildable slots; destroyed nodes rebuild
@@ -1878,6 +2034,124 @@ function drawBuildPrompt(ctx, t, camX, camY) {
   panel(ctx, Math.round(x - w / 2), y - 3, w, 12, ok ? C.CY : C.RD1, C.K, 0.8);
   text(ctx, label, x, y, ok ? C.CY2 : C.RD2, 'c');
 }
+
+// ---- 38_weather.js
+'use strict';
+// ============================================================================
+// Dynamic weather (rolled per wave) + THE LIQUIDATOR, a storm-only brute
+// ============================================================================
+const WEATHER = {
+  clear: { k: 0, name: 'CLEAR SKIES', col: C.SL6 },
+  drizzle: { k: 0.3, name: 'DRIZZLE', col: C.CY1 },
+  rain: { k: 0.65, name: 'HEAVY RAIN', col: C.CY },
+  storm: { k: 1, name: 'THUNDERSTORM', col: C.CY2 },
+};
+const Weather = {
+  kind: 'drizzle', k: 0.3, target: 0.3, flash: 0, boltT: 8,
+  reset() { this.kind = 'drizzle'; this.k = this.target = 0.3; this.flash = 0; this.boltT = 8; },
+  roll(w, bossWave) {
+    let kind = 'drizzle';
+    if (w === 4) kind = 'storm'; // first storm is guaranteed so every run meets the Liquidator
+    else if (w > 1) {
+      const r = Math.random(), ps = bossWave ? 0 : Math.min(0.4, 0.06 + w * 0.03);
+      kind = r < ps ? 'storm' : r < ps + 0.3 ? 'rain' : r < ps + 0.62 ? 'drizzle' : 'clear';
+    }
+    this.kind = kind; this.target = WEATHER[kind].k; this.boltT = rnd(3, 6);
+    return kind;
+  },
+  update(dt) {
+    this.k += clamp(this.target - this.k, -dt * 0.25, dt * 0.25);
+    this.flash = Math.max(0, this.flash - dt * 2.2);
+    if (Audio.rain && Audio.ctx) Audio.rain.gain.setTargetAtTime(0.003 + 0.014 * this.k, Audio.t, 0.6);
+    if (this.kind === 'storm' && G.state === 'play') {
+      this.boltT -= dt;
+      if (this.boltT <= 0) { this.boltT = rnd(5, 11); this.flash = 1; FX.shake(0.12); Audio.thunder(); }
+    }
+  },
+};
+
+// --- THE LIQUIDATOR: a hulking storm elemental of black water and lightning ---
+function paintLiquidator(f, slam) {
+  const W = 40, H = 50, cx = 20, foot = 48, p = new Pnt(W, H), body = [C.K, C.BLU0, C.CY0, C.BLU, C.CY1];
+  const bob = slam ? 2 : Math.round(Math.sin(f / 4 * Math.PI * 2));
+  // legs: columns of churning water
+  for (const [lx, s] of [[cx - 9, 1], [cx + 3, -1]]) {
+    const lift = slam ? 0 : Math.round(Math.max(0, Math.sin(f / 4 * Math.PI * 2) * s) * 2);
+    p.boxH(lx, foot - 12, 7, 12 - lift, body, 0.2); p.rect(lx - 1, foot - 1 - lift, 9, 1, C.CY1);
+  }
+  // torso
+  p.ell(cx, foot - 22 + bob, 13, 11, body, 0.15);
+  // shoulders + arms (raised when slamming)
+  for (const s of [-1, 1]) {
+    const ax = cx + s * 14, ay = foot - 30 + bob;
+    p.ell(ax, ay, 5, 4, body, 0.2);
+    if (slam) { p.boxH(ax - 3, ay - 16, 6, 14, body); p.ell(ax, ay - 17, 4, 4, [C.BLU, C.CY1, C.CY2], 0.4); }
+    else { p.boxH(ax - 3, ay + 2, 6, 14, body); p.ell(ax, ay + 17, 4, 4, [C.BLU, C.CY1, C.CY2], 0.4); }
+  }
+  // storm-cloud head
+  for (const [hx, hy, r] of [[cx - 5, 9, 5], [cx + 4, 8, 6], [cx, 5, 5], [cx + 8, 12, 4], [cx - 8, 12, 4]]) p.ell(hx, hy + bob, r, r - 1, [C.SL2, C.SL3, C.SL4, C.SL5], 0.2);
+  p.glow = true;
+  p.rect(cx - 5, 11 + bob, 3, 2, C.WHITE); p.rect(cx + 3, 11 + bob, 3, 2, C.WHITE); // eyes
+  // lightning veins (crawl per frame)
+  const veins = [[[cx - 6, 18], [cx - 2, 24], [cx - 5, 29], [cx, 34]], [[cx + 7, 19], [cx + 3, 25], [cx + 7, 30]], [[cx - 1, 22], [cx + 2, 28], [cx - 1, 33]]];
+  veins.forEach((v, i) => { if ((f + i) % 3 === 2) return; for (let k = 0; k < v.length - 1; k++) p.line(v[k][0], v[k][1] + bob, v[k + 1][0], v[k + 1][1] + bob, (f + k) % 2 ? C.CY2 : C.WHITE); });
+  // the ₿-crushing liquidation sigil on its chest
+  p.rect(cx - 2, foot - 25 + bob, 4, 1, C.RD2); p.rect(cx - 2, foot - 22 + bob, 4, 1, C.RD2); p.set(cx, foot - 27 + bob, C.RD2); p.set(cx, foot - 20 + bob, C.RD2);
+  p.glow = false;
+  return p.outline(C.K);
+}
+function bakeWeather() {
+  ATLAS.liq = { walk: [0, 1, 2, 3].map(f => mkSpr(paintLiquidator(f, false), 20, 48)), slam: [0, 1].map(f => mkSpr(paintLiquidator(f, true), 20, 48)) };
+}
+
+function spawnLiquidator(e, m) {
+  Object.assign(e, { hp: 520 * m, r: 11, spd: 30, kbRes: 0.92, state: 'walk', st: 0, callT: 3, sats: 45, hb: [13, 44, 5] });
+}
+function updateLiquidator(e, dt) {
+  const p = G.player, alive = p.dead <= 0, stunned = e.stun > 0;
+  if (!e.entered) { enemyMove(e, e.entry.x, e.entry.y, e.spd * 1.6, dt); return; }
+  if (stunned) return;
+  const pd = dist(e.x, e.y, p.x, p.y), N = World.nearNode(e.x, e.y) || World.node;
+  if (e.state === 'slam') {
+    e.st -= dt;
+    if (e.st <= 0) {
+      e.state = 'walk';
+      FX.ring(e.x, e.y, 40, C.CY2, 0.35); FX.ring(e.x, e.y, 26, C.WHITE, 0.25); FX.flash(e.x, e.y - 10, 80, 'cy', 0.15, 1.3);
+      FX.sparks(e.x, e.y, 4, 26, [C.CY, C.CY2, C.WHITE], 140); World.stamp('crater', e.x, e.y); Audio.boom(0.8); FX.shake(0.35);
+      if (alive && Math.hypot(p.x - e.x, (p.y - e.y) / 0.62) < 40) hurtPlayer(p, 24, (p.x - e.x) / (pd || 1) * 3, (p.y - e.y) / (pd || 1) * 3);
+      if (World.distToNode(e.x, e.y) < 34) damageNode(30, e.x, e.y - 8);
+    }
+    return;
+  }
+  // call down lightning on the player (telegraphed strike circles)
+  e.callT -= dt;
+  if (e.callT <= 0 && alive && pd < 220) {
+    e.callT = e.elite ? 3.6 : 4.6;
+    const n = e.elite ? 4 : 3;
+    for (let i = 0; i < n; i++) {
+      const a = rnd(0, 6.28), d = i === 0 ? 0 : rnd(22, 46);
+      G.hazards.push({ x: clamp(p.x + p.vx * 0.5 + Math.cos(a) * d, 12, WORLD - 12), y: clamp(p.y + p.vy * 0.5 + Math.sin(a) * d * 0.7, 90, WORLD - 12), t: -i * 0.18, max: 1.1, r: 18, dmg: 18, kind: 'bolt' });
+    }
+    FX.arc(e.x - 6, e.y - 50, e.x - 10, e.y - 120); FX.arc(e.x + 6, e.y - 50, e.x + 12, e.y - 120);
+    FX.pop(e.x, e.y - 56, 'MARGIN CALL', C.CY2); Audio.laserCharge();
+  }
+  // close enough to something worth crushing → wind-up slam
+  const nd = World.distToNode(e.x, e.y);
+  if ((alive && pd < 30) || nd < 26) { e.state = 'slam'; e.st = 0.6; Audio.slamWarn(); return; }
+  // hunt the player when near, else wade toward the node
+  if (alive && pd < 150) { enemyMove(e, p.x, p.y, e.spd * (e.elite ? 1.25 : 1), dt); }
+  else { const [fx, fy] = World.flowDir(e.x, e.y); e.x += fx * e.spd * dt; e.y += fy * e.spd * dt; if (Math.abs(fx) > 0.2) e.flip = fx < 0; }
+  if (Math.random() < dt * 6) FX.part({ x: e.x + rnd(-8, 8), y: e.y, z: 2, vx: rnd(-15, 15), vy: rnd(-8, 8), vz: rnd(10, 30), g: 120, life: 0.4, max: 0.4, col: C.CY1, drag: 0.95 });
+}
+function killLiquidator(e) {
+  FX.explode(e.x, e.y - 10, 1.6); FX.ring(e.x, e.y, 50, C.CY2, 0.4);
+  for (let i = 0; i < 4; i++) FX.arc(e.x + rnd(-10, 10), e.y - 140, e.x + rnd(-14, 14), e.y - 10);
+  FX.sparks(e.x, e.y, 10, 30, [C.CY, C.CY2, C.WHITE, C.BLU], 140); FX.flash(e.x, e.y, 120, 'cy', 0.2, 1.5);
+  World.stamp('crater', e.x, e.y); FX.pop(e.x, e.y - 50, 'LIQUIDATED', C.CY2);
+  G.hitstop = Math.max(G.hitstop, 0.06); FX.shake(0.4); Audio.boom(1); Audio.thunder();
+  dropPickup('part', e.x, e.y); for (let i = 0; i < 4; i++) dropPickup('xp', e.x, e.y, 6);
+}
+function liquidatorSprite(e) { return e.state === 'slam' ? ATLAS.liq.slam[Math.floor(e.t * 10) % 2] : ATLAS.liq.walk[Math.floor(e.t * 5) % 4]; }
 
 // ---- 40_entities.js
 // ============================================================================
@@ -2097,6 +2371,8 @@ function killEnemy(e, src, nx = 0, ny = 0) {
     for (let i = 0; i < 5; i++) FX.part({ x: e.x, y: e.y, z: e.z, vx: rnd(-60, 60), vy: rnd(-40, 40), vz: rnd(20, 70), g: 260, life: 4, max: 4, kind: 'debris', spr: pick(ATLAS.fx.debris), bounce: 1, drag: 0.97 });
     G.hitstop = Math.max(G.hitstop, 0.045);
     if (Math.random() < 0.3) dropPickup('part', e.x, e.y);
+  } else if (e.type === 'liquidator') {
+    killLiquidator(e);
   } else if (e.type === 'scam' || e.type === 'hacker' || e.type === 'aidecoy') {
     killEnemy2(e, src, nx, ny);
   } else {
@@ -2122,8 +2398,8 @@ function updateEnemy(e, dt) {
   e.x += e.kvx * dt; e.y += e.kvy * dt; const kd = Math.pow(0.0008, dt); e.kvx *= kd; e.kvy *= kd;
   if (!e.entered && dist(e.x, e.y, e.entry.x, e.entry.y) < 10) e.entered = true;
   if (e.boss) { if (e.stun <= 0) updateBoss(e, dt); else if (e.fly) e.z = Math.max(8, e.z - dt * 20); if (e.entered) { e.x = clamp(e.x, 20, WORLD - 20); e.y = clamp(e.y, 80, WORLD - 14); } return; }
-  if (e.type === 'scam' || e.type === 'hacker' || e.type === 'aidecoy') {
-    updateEnemy2(e, dt);
+  if (e.type === 'scam' || e.type === 'hacker' || e.type === 'aidecoy' || e.type === 'liquidator') {
+    if (e.type === 'liquidator') updateLiquidator(e, dt); else updateEnemy2(e, dt);
     if (!e.fly && e.entered) World.collideCircle(e, e.r);
     if (e.entered) { e.x = clamp(e.x, 8, WORLD - 8); e.y = clamp(e.y, 70, WORLD - 8); }
     return;
@@ -2649,6 +2925,7 @@ function spawnExtra(e, type, m, elite) {
   if (type === 'aidecoy') Object.assign(e, { hp: 70 * m, r: 14, spd: 50, kbRes: 1, fly: true, z: 26, phase: 2, st: 1.5, life: 14, sats: 0, hb: [18, 80, 6], orbit: rnd(0, 6.28) });
   if (type === 'ai') Object.assign(e, { hp: 2900 * m, r: 20, spd: 30, kbRes: 1, fly: true, z: 30, state: 'idle', st: 2, phase: 1, sats: 0, boss: true, hb: [24, 98, 6], anchor: 0, lines: null });
   if (type === 'quantum') Object.assign(e, { hp: 2900 * m, r: 18, spd: 30, kbRes: 1, fly: true, z: 34, state: 'idle', st: 2.5, phase: 1, sats: 0, boss: true, hb: [20, 108, 6], crack: 0, orbit: Math.PI / 2 });
+  if (type === 'liquidator') spawnLiquidator(e, m);
   if (type === 'drone' || type === 'cbdc') e.fly = true;
 }
 function wantsPlayer(e, pd, R) { const p = G.player; return p.dead <= 0 && pd < R; }
@@ -2748,6 +3025,12 @@ function updateHazards(dt) {
   for (const h of G.hazards) {
     h.t += dt;
     if (h.t >= h.max) {
+      if (h.kind === 'bolt') {
+        h.done = true; FX.arc(h.x + rnd(-8, 8), h.y - 150, h.x, h.y); FX.arc(h.x + rnd(-8, 8), h.y - 150, h.x, h.y); FX.ring(h.x, h.y, h.r, C.CY2, 0.25);
+        FX.flash(h.x, h.y, 60, 'cy', 0.12, 1.3); FX.sparks(h.x, h.y, 2, 12, [C.CY2, C.WHITE], 110); World.stamp('scorch', h.x, h.y); Audio.zap();
+        if (p.dead <= 0 && Math.hypot(p.x - h.x, (p.y - h.y) / 0.62) < h.r) hurtPlayer(p, h.dmg, 0, 0);
+        continue;
+      }
       h.done = true; FX.ring(h.x, h.y, h.r, C.GR2, 0.3); FX.sparks(h.x, h.y, 2, 14, [C.GR, C.GR2, C.WHITE], 110); FX.flash(h.x, h.y, 50, 'gr', 0.12); Audio.boom(0.35);
       if (p.dead <= 0 && Math.hypot(p.x - h.x, (p.y - h.y) / 0.62) < h.r) hurtPlayer(p, h.dmg, (p.x - h.x) / 10, (p.y - h.y) / 10);
     }
@@ -2897,6 +3180,7 @@ function quantumCrack(e) {
 // RENDER HELPERS
 // ---------------------------------------------------------------------------
 function enemySprite2(e) {
+  if (e.type === 'liquidator') return liquidatorSprite(e);
   if (e.type === 'scam') return ATLAS.scam[e.v][Math.min(2, Math.floor(e.pump))][e.hop > 0 ? 0 : (Math.floor(e.t * 3) % 2)];
   if (e.type === 'hacker') return e.state === 'hack' && e.hackN ? ATLAS.hacker.hack[Math.floor(e.t * 8) % 2] : ATLAS.hacker.walk[Math.floor(e.t * 6) % 4];
   if (e.type === 'ai' || e.type === 'aidecoy') return ATLAS.ai[(e.phase || 1) - 1][Math.floor(e.t * 5) % 4];
@@ -2905,9 +3189,10 @@ function enemySprite2(e) {
 }
 function drawTelegraphs2(ctx, t) {
   for (const h of G.hazards) {
-    const k = h.t / h.max;
-    ctx.fillStyle = PAL[C.GR1]; pxRing(ctx, h.x, h.y, h.r, 0.62, 3);
-    ctx.fillStyle = PAL[Math.floor(t * 20) % 2 ? C.GR2 : C.RD2]; pxRing(ctx, h.x, h.y, h.r * k, 0.62);
+    if (h.t < 0) continue;
+    const k = h.t / h.max, bolt = h.kind === 'bolt';
+    ctx.fillStyle = PAL[bolt ? C.CY0 : C.GR1]; pxRing(ctx, h.x, h.y, h.r, 0.62, 3);
+    ctx.fillStyle = PAL[Math.floor(t * 20) % 2 ? (bolt ? C.CY2 : C.GR2) : (bolt ? C.WHITE : C.RD2)]; pxRing(ctx, h.x, h.y, h.r * k, 0.62);
     ctx.fillRect(Math.round(h.x) - 1, Math.round(h.y) - 1, 3, 2);
   }
   for (const e of G.enemies) {
@@ -2934,6 +3219,7 @@ function drawTelegraphs2(ctx, t) {
   }
 }
 function enemyLights2(e, L) {
+  if (e.type === 'liquidator') { L(e.x, e.y - 24, 50, 'cy', e.state === 'slam' ? 1 : 0.55 + Math.random() * 0.2); return true; }
   if (e.type === 'scam') { L(e.x, e.y - 6 - (e.hz || 0), 18 + Math.floor(e.pump) * 4, e.v === 2 ? 'gr' : 'mg', e.state === 'rug' ? 1 : 0.4); return true; }
   if (e.type === 'hacker') { L(e.x, e.y - 10, 22, 'gr', e.state === 'hack' ? 0.8 : 0.4); if (e.hackN) L(e.hackN.x, e.hackN.y - 12, 30, 'gr', 0.6); return true; }
   if (e.type === 'ai' || e.type === 'aidecoy') { const c = e.phase === 1 ? 'cy' : e.phase === 2 ? 'mg' : 'rd'; L(e.x, e.y - e.z - 36, e.boss ? 110 : 60, c, e.boss ? 0.9 : 0.5); L(e.x, e.y, 46, c, 0.3); return true; }
@@ -3473,7 +3759,7 @@ const SHOP = [
 
 const G = {
   state: 'title', t: 0, cam: { x: 0, y: 0, tx: 0, ty: 0, trauma: 0, kx: 0, ky: 0 }, hitstop: 0,
-  reset() {
+  reset() { Weather.reset();
     this.enemies = []; this.proj = []; this.parts = []; this.picks = []; this.flashes = []; this.pops = []; this.rings = []; this.arcs = []; this.swings = [];
     this.player = makePlayer(); this.upg = {}; this.turrets = []; this.buddy = null; this.nades = []; this.beams = []; this.timers = []; this.boss = null; this.cards = null; this.pendingLv = 0; this.sats = 40; this.hashParts = 0; this.epoch = 0; this.wave = 0;
     this.hazards = []; this.buildHint = null; makeNodes();
@@ -3511,6 +3797,8 @@ const G = {
     if (!(this.wave > 1 && (this.wave - 1) % 3 === 0)) { const w0 = this.wave; this.banner('WAVE ' + w0, w0 === 1 ? 'INFLATION WRAITHS INBOUND' : w0 === 2 ? 'SCAM COINS PUMPING - KILL THEM BEFORE THE RUG PULL' : w0 === 3 ? 'MALWARE ENFORCERS BREACHING' : w0 === ST.hackFrom ? 'HACKERS CRYPTOJACK YOUR NODE - KILL THEM TO GET THE SATS BACK' : 'HOSTILES INBOUND', C.WHITE); Audio.waveStart(); }
     const w = this.wave, q = [], eliteP = Math.min(0.7, this.epoch * 0.28);
     const boss = stageBossAt(ST, w), bm = boss ? 0.45 : 1;
+    const wx = Weather.roll(w, !!boss), nL = wx === 'storm' ? 1 + Math.floor(w / 6) : 0;
+    if (wx === 'storm') this.toast('THUNDERSTORM - THE LIQUIDATOR WALKS IN THE RAIN', C.CY2, 5); else if (w > 1) this.toast('WEATHER: ' + WEATHER[wx].name, WEATHER[wx].col, 3);
     const nW = Math.round((8 + w * 5 + w * w * 0.4) * bm * clamp(1.15 - MX.scam * 0.25, 0.6, 1)), nD = w >= 2 ? Math.round((1 + Math.floor((w - 1) * 0.8)) * bm * MX.drone) : 0, nE = w >= 3 ? Math.round(Math.floor((w - 1) / 2) * bm * MX.enforcer) : 0;
     const nS = w >= 2 ? Math.round((1 + w * 0.9) * bm * MX.scam) : 0, nH = w >= ST.hackFrom ? Math.round((1 + (w - ST.hackFrom) * 0.4) * bm * MX.hacker) : 0;
     if (boss) {
@@ -3521,7 +3809,7 @@ const G = {
       FX.shake(0.4);
       this.bossPending = boss; this.bossT = 2.5;
     }
-    for (let i = 0; i < nW; i++) q.push('wraith'); for (let i = 0; i < nD; i++) q.push('drone'); for (let i = 0; i < nE; i++) q.push('enforcer'); for (let i = 0; i < nS; i++) q.push('scam'); for (let i = 0; i < nH; i++) q.push('hacker');
+    for (let i = 0; i < nW; i++) q.push('wraith'); for (let i = 0; i < nD; i++) q.push('drone'); for (let i = 0; i < nE; i++) q.push('enforcer'); for (let i = 0; i < nS; i++) q.push('scam'); for (let i = 0; i < nH; i++) q.push('hacker'); for (let i = 0; i < nL; i++) q.push('liquidator');
     for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
     this.queue = q.map(t => ({ t, elite: Math.random() < eliteP }));
     this.spawnT = 1.2; this.spawnGap = Math.max(0.35, 1.3 - w * 0.06);
@@ -3599,6 +3887,8 @@ const G = {
     if (!frozen) { updateHelpers(dt); updateSkills(dt); } else { for (const tm of this.timers) { tm.t -= dt; if (tm.t <= 0 && !tm.done) { tm.done = true; tm.fn(); } } this.timers = this.timers.filter(tm => !tm.done); }
     for (const e of this.enemies) updateEnemy(e, dt);
     if (!frozen) updateHazards(dt);
+    if (!frozen && World.layout && World.layout.tick) World.layout.tick(dt);
+    if (!frozen) Weather.update(dt);
     separateEnemies(); this.latchedN = this.enemies.filter(e => e.latched).length;
     this.enemies = this.enemies.filter(e => !e.dead);
     for (const b of this.proj) updateProj(b, dt); this.proj = this.proj.filter(b => b.life > 0);
@@ -3993,7 +4283,7 @@ function drawLighting(camX, camY) {
   // ambient: night slate → halving amber/crimson
   const A = [[62, 70, 118], [112, 64, 48], [116, 44, 54], [96, 36, 70]];
   const a0 = Math.floor(G.ambT), a1 = Math.min(3, a0 + 1), k = G.ambT - a0;
-  const SA = World.stage.amb, amb = [0, 1, 2].map(i => clamp(Math.round(lerp(A[a0][i], A[a1][i], k) * SA[i]), 0, 255));
+  const SA = World.stage.amb, wk = 1 - 0.2 * Weather.k, fl = Weather.flash * Weather.flash * 150, amb = [0, 1, 2].map(i => clamp(Math.round(lerp(A[a0][i], A[a1][i], k) * SA[i] * wk + fl * (i === 2 ? 1.1 : 0.9)), 0, 255));
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   g.fillStyle = `rgb(${amb[0]},${amb[1]},${amb[2]})`; g.fillRect(0, 0, VW, VH);
   g.globalCompositeOperation = 'lighter';
@@ -4045,9 +4335,11 @@ for (let i = 0; i < 260; i++) RAIN.push({ x: Math.random() * (VW + 60), y: Math.
 const SPLASH = [];
 function drawRain(ctx, camX, camY, t) {
   const dt = 1 / 60;
-  if (World.stage.weather !== 'rain' && drawWeather(ctx, camX, camY, t, World.stage.weather)) return;
-  for (const r of RAIN) {
-    r.y += r.s * dt; r.x -= r.s * 0.18 * dt;
+  if (World.stage.weather !== 'rain' && drawWeather(ctx, camX, camY, t, World.stage.weather) && Weather.k < 0.5) return;
+  const nR = Math.round(RAIN.length * Weather.k), wind = 0.18 + (Weather.kind === 'storm' ? 0.22 : 0);
+  for (let ri = 0; ri < nR; ri++) {
+    const r = RAIN[ri];
+    r.y += r.s * dt; r.x -= r.s * wind * dt;
     if (r.y > VH) { r.y = -6; r.x = Math.random() * (VW + 60); if (Math.random() < 0.35) SPLASH.push({ x: Math.random() * VW + camX, y: Math.random() * VH + camY, t: 0 }); }
     if (r.x < -4) r.x += VW + 60;
     ctx.fillStyle = PAL[r.z > 0.7 ? C.SL6 : C.SL5]; ctx.globalAlpha = r.z > 0.7 ? 0.55 : 0.3;

@@ -24,7 +24,7 @@ const Audio = {
     const rn = ctx.createBufferSource(); rn.buffer = b; rn.loop = true;
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.4;
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 600;
-    const rg = ctx.createGain(); rg.gain.value = 0.05; rn.connect(bp); bp.connect(hp); hp.connect(rg); rg.connect(this.master); rn.start();
+    const rg = ctx.createGain(); rg.gain.value = 0.006; rn.connect(bp); bp.connect(hp); hp.connect(rg); rg.connect(this.master); rn.start();
     this.rain = rg;
     Music.start();
   },
@@ -62,6 +62,7 @@ const Audio = {
   wraithHiss() { if (!this.ok('whiss', 900)) return; this.noise(0.4, 0.06, 'bandpass', 3000, 1200, 3); },
   laserCharge() { if (!this.ok('lc', 120)) return; this.osc('sine', 600, 2400, 0.7, 0.05); },
   enemyShot() { if (!this.ok('es', 60)) return; this.osc('square', 1800, 300, 0.12, 0.08); this.noise(0.06, 0.12, 'highpass', 2500); },
+  thunder() { if (!this.ok('thunder', 800)) return; this.noise(2.4, 0.32, 'lowpass', 380, 40, 0.7, 0.12); this.noise(0.2, 0.12, 'lowpass', 2400, 300, 1, 0); },
   slamWarn() { this.osc('sawtooth', 70, 140, 0.9, 0.12); },
   slam() { this.noise(0.6, 0.7, 'lowpass', 700, 50); this.osc('sine', 70, 25, 0.6, 0.9); this.osc('square', 140, 40, 0.2, 0.15); },
   shieldHit() { if (!this.ok('sh', 70)) return; this.osc('sine', 1200, 500, 0.12, 0.08); this.osc('triangle', 2400, 900, 0.08, 0.05); },

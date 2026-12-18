@@ -52,3 +52,8 @@ Pulse Pistol, Lightning SMG, Cold-Storage Shotgun, Hash Railgun (piercing beam),
 Single self-contained HTML5 Canvas game (480x270 virtual framebuffer, nearest-neighbour upscale). All sprites are painted procedurally at boot, all sound is synthesized with Web Audio. No external assets.
 
 Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it to `index.html` at the repo root for GitHub Pages).
+
+## Weather & country districts
+- Weather is rolled each wave: clear, drizzle, heavy rain or thunderstorm. Rain sound follows the weather.
+- Thunderstorms bring **THE LIQUIDATOR**, a storm brute that calls telegraphed lightning ("margin call") and slams.
+- Each country has its own district: Bangkok khlong canal + night market, Tokyo zen gravel + koi pond + stone lanterns, San Salvador Bitcoin Beach, New York cross avenue with steam vents.
