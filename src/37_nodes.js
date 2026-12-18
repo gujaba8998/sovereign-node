@@ -49,6 +49,7 @@ const nodeCost = n => n.state === 'empty' ? NODE_SLOTS[n.i].cost : n.main ? REBU
 
 function damageNode(amount, x, y, pierce) {
   if (G.state !== 'play') return;
+  if (G.hodlT > 0) { if (Math.random() < 0.3) FX.pop(x === undefined ? World.node.x : x, (y === undefined ? World.node.y : y) - 20, 'HODL', C.CY2); return; }
   const N = World.nearNode(x === undefined ? World.node.x : x, y === undefined ? World.node.y : y); if (!N) return;
   N.lastHit = 0;
   if (N.shield > 0 && !pierce) {

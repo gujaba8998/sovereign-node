@@ -22,12 +22,13 @@ const PAL = [
   '#0d3b4a', '#11707e', '#1fd1e0', '#9ff8ff', '#3d0a16', '#7c1028', '#d41f3a', '#ff6b6b', // 16-23 cyan / crimson
   '#1c3b22', '#3f7a3c', '#8bc06a', '#d7f0a0', '#2b1638', '#5c2a78', '#c03fd6', '#48525e', // 24-31 fiat green / glitch
   '#1d3f9e', '#3f73e0', '#f2a7c3', '#c25d86', // 32-35 flag blue / sakura (country stages)
+  '#6e4128', '#b97a50', '#e2ae84', // 36-38 skin (Ajarn Tum)
 ];
 const PRGB = PAL.map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
 const C = {
   K: 0, MID: 1, SL1: 2, SL2: 3, SL3: 4, SL4: 5, SL5: 6, SL6: 7, PALE: 8, WHITE: 9,
   BR1: 10, BR2: 11, OR1: 12, BTC: 13, OR2: 14, OR3: 15, CY0: 16, CY1: 17, CY: 18, CY2: 19,
-  RD0: 20, RD1: 21, RD: 22, RD2: 23, GR0: 24, GR1: 25, GR: 26, GR2: 27, PU0: 28, PU1: 29, MAG: 30, MET: 31, BLU0: 32, BLU: 33, PNK: 34, PNK0: 35,
+  RD0: 20, RD1: 21, RD: 22, RD2: 23, GR0: 24, GR1: 25, GR: 26, GR2: 27, PU0: 28, PU1: 29, MAG: 30, MET: 31, BLU0: 32, BLU: 33, PNK: 34, PNK0: 35, SK0: 36, SK: 37, SK2: 38,
 };
 const rgba = (i, a = 1) => `rgba(${PRGB[i][0]},${PRGB[i][1]},${PRGB[i][2]},${a})`;
 

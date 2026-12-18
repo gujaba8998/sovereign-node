@@ -62,3 +62,4 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - Bigger map: 832x832 px (52x52 tiles) with outer districts per country and 7 enemy gates.
 - FINAL SURGE: from wave 3, when ~80% of a wave has spawned, a big extra swarm pours through every gate.
 - New weapons (keys 5-7): Block Bomber grenade launcher, Fee Burner flamethrower (sets enemies burning), Hash Cannon spin-up minigun (slows you while firing).
+- **Ajarn Tum** (appears with his permission, nickname only): a friendly Thai Bitcoin educator NPC who drops in on wave 2 and every even wave from 4, fires laser eyes at enemies, shares Bitcoin wisdom and leaves a gift: Laser Eyes, HODL Shield, Orange Pill or Cold Wallet.

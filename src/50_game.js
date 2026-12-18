@@ -26,7 +26,7 @@ const SHOP = [
 
 const G = {
   state: 'title', t: 0, cam: { x: 0, y: 0, tx: 0, ty: 0, trauma: 0, kx: 0, ky: 0 }, hitstop: 0,
-  reset() { Weather.reset();
+  reset() { this.tum = null; this.gift = null; this.lasers = []; this.hodlT = 0; this.tumCall = 0; this.tumTalk = null; Weather.reset();
     this.enemies = []; this.proj = []; this.parts = []; this.picks = []; this.flashes = []; this.pops = []; this.rings = []; this.arcs = []; this.swings = [];
     this.player = makePlayer(); this.upg = {}; this.turrets = []; this.buddy = null; this.nades = []; this.beams = []; this.timers = []; this.boss = null; this.cards = null; this.pendingLv = 0; this.sats = 40; this.hashParts = 0; this.epoch = 0; this.wave = 0;
     this.hazards = []; this.buildHint = null; makeNodes();
@@ -64,6 +64,7 @@ const G = {
     if (!(this.wave > 1 && (this.wave - 1) % 3 === 0)) { const w0 = this.wave; this.banner('WAVE ' + w0, w0 === 1 ? 'INFLATION WRAITHS INBOUND' : w0 === 2 ? 'SCAM COINS PUMPING - KILL THEM BEFORE THE RUG PULL' : w0 === 3 ? 'MALWARE ENFORCERS BREACHING' : w0 === ST.hackFrom ? 'HACKERS CRYPTOJACK YOUR NODE - KILL THEM TO GET THE SATS BACK' : 'HOSTILES INBOUND', C.WHITE); Audio.waveStart(); }
     const w = this.wave, q = [], eliteP = Math.min(0.7, this.epoch * 0.28);
     const boss = stageBossAt(ST, w), bm = boss ? 0.45 : 1;
+    tumSchedule(w);
     const wx = Weather.roll(w, !!boss), nL = wx === 'storm' ? 1 + Math.floor(w / 6) : 0;
     if (wx === 'storm') this.toast(stormOf().name + ' - ' + stormOf().liq + ' IS COMING. STORM DAMAGES NODES', stormOf().col, 5); else if (w > 1) this.toast('WEATHER: ' + WEATHER[wx].name, WEATHER[wx].col, 3);
     const nW = Math.round((8 + w * 5 + w * w * 0.4) * bm * clamp(1.15 - MX.scam * 0.25, 0.6, 1)), nD = w >= 2 ? Math.round((1 + Math.floor((w - 1) * 0.8)) * bm * MX.drone) : 0, nE = w >= 3 ? Math.round(Math.floor((w - 1) / 2) * bm * MX.enforcer) : 0;
@@ -157,6 +158,7 @@ const G = {
     if (!frozen) updateHazards(dt);
     if (!frozen && World.layout && World.layout.tick) World.layout.tick(dt);
     if (!frozen) Weather.update(dt);
+    if (!frozen && this.state === 'play') { updateTum(dt); updateGifts(dt); }
     separateEnemies(); this.latchedN = this.enemies.filter(e => e.latched).length;
     this.enemies = this.enemies.filter(e => !e.dead);
     for (const b of this.proj) updateProj(b, dt); this.proj = this.proj.filter(b => b.life > 0);
@@ -310,6 +312,7 @@ function render(alpha) {
   // shadows pass list + entities
   const shadows = [];
   // player
+  if (G.state === 'play' || G.state === 'over') drawTumWorld(addDraw, shadows, t);
   if (p.dead <= 0 && G.state !== 'title') {
     shadows.push([p.x, p.y, 6]);
     const blink = p.inv > 0 && p.inv < 1.9 && Math.floor(t * 20) % 2 === 0 && p.flash <= 0;
@@ -383,6 +386,7 @@ function render(alpha) {
   ctx.globalCompositeOperation = 'source-over';
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
   // ---- EMISSIVE pass (unaffected by darkness)
+  drawTumFx(ctx, t);
   ctx.drawImage(World.facadeE, 0, 0);
   for (const s of World.signs) { const f = signFlicker(s, t); if (f < 1) { ctx.globalAlpha = 1 - f; ctx.fillStyle = PAL[C.K]; ctx.fillRect(s.x - 18, s.y - 7, 36, 13); ctx.globalAlpha = 1; } }
   for (const d of L) if (d.efn) d.efn(ctx);
@@ -572,7 +576,7 @@ function drawLighting(camX, camY) {
     const s = Light.spr(Math.round(r / 2) * 2, col);
     while (int > 0) { g.globalAlpha = Math.min(1, int); g.drawImage(s, sx - s.width / 2, sy - s.height / 2); int -= 1; }
   };
-  nodeLights(L, t);
+  nodeLights(L, t); tumLights(L);
   L(World.terminal.x, World.terminal.y - 8, 40, 'cy', 0.8);
   for (const pr of World.props) if (pr.type === 'rack') L(pr.x, pr.y - 10, 28, 'gr', 0.35);
   // street lamps
@@ -668,6 +672,7 @@ function bar(ctx, x, y, w, h, k, col, back = C.RD0, seg = 0) {
   if (seg) { ctx.fillStyle = PAL[C.K]; for (let i = seg; i < w; i += seg) ctx.fillRect(x + i, y, 1, h); }
 }
 function drawHUD(ctx, t, camX, camY) {
+  drawTumHUD(ctx, t);
   const p = G.player, N = G.nodeS, F = ATLAS.fx;
   // --- XP bar (full width, survivor-style)
   { const k = p.xp / xpNeed(p.lvl); ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, 3); ctx.fillStyle = PAL[C.CY0]; ctx.fillRect(0, 0, VW, 2); ctx.fillStyle = PAL[C.CY]; ctx.fillRect(0, 0, Math.round(VW * k), 2); ctx.fillStyle = PAL[C.CY2]; ctx.fillRect(Math.max(0, Math.round(VW * k) - 2), 0, 2, 2); }
