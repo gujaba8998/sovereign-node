@@ -59,3 +59,6 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - Each country has its own district: Bangkok khlong canal + night market, Tokyo zen gravel + koi pond + stone lanterns, San Salvador Bitcoin Beach, New York cross avenue with steam vents.
 - Day/night cycle (6-minute day, HUD clock). Rain can fall in daytime too.
 - Each country has its own storm: Bangkok monsoon (lightning), Tokyo typhoon (wind pushes you west), San Salvador volcanic ash storm (lava bombs), New York blizzard (you move slower). Storms strike the nodes and bring a matching Liquidator variant.
+- Bigger map: 832x832 px (52x52 tiles) with outer districts per country and 7 enemy gates.
+- FINAL SURGE: from wave 3, when ~80% of a wave has spawned, a big extra swarm pours through every gate.
+- New weapons (keys 5-7): Block Bomber grenade launcher, Fee Burner flamethrower (sets enemies burning), Hash Cannon spin-up minigun (slows you while firing).

@@ -18,7 +18,7 @@ const PASSIVES = {
 };
 const WPN_BONUS = {
   pistol: ['+1 PULSE BOLT', '+1 PULSE BOLT'], smg: ['+1 CHAIN JUMP', '+1 CHAIN JUMP'],
-  shotgun: ['+3 PELLETS', '+3 PELLETS'], rail: ['WIDER BEAM', 'DOUBLE BEAM'],
+  shotgun: ['+3 PELLETS', '+3 PELLETS'], rail: ['WIDER BEAM', 'DOUBLE BEAM'], launcher: ['+8 BLAST RADIUS', '+8 BLAST RADIUS'], flamer: ['+1 FLAME, LONGER BURN', '+1 FLAME, LONGER BURN'], minigun: ['FASTER SPIN-UP', 'FASTER SPIN-UP'],
 };
 const MAXL = 5;
 const xpNeed = lv => 5 + lv * 4 + Math.floor(lv * lv * 0.45);
@@ -30,7 +30,7 @@ const EVOS = {
 };
 
 function initSkills(p) {
-  Object.assign(p, { lvl: 1, xp: 0, skills: {}, pas: {}, evo: {}, wl: { pistol: 1, smg: 1, shotgun: 1, rail: 1 }, spdMult: 1, magBonus: 0, armorX: 0, rateMult: 1, reloadMult: 1, crit: 0, sk: { orbA: 0, orbHit: new Map(), auraT: 0, boltT: 2, novaT: 3 } });
+  Object.assign(p, { lvl: 1, xp: 0, skills: {}, pas: {}, evo: {}, wl: { pistol: 1, smg: 1, shotgun: 1, rail: 1, launcher: 1, flamer: 1, minigun: 1 }, spdMult: 1, magBonus: 0, armorX: 0, rateMult: 1, reloadMult: 1, crit: 0, sk: { orbA: 0, orbHit: new Map(), auraT: 0, boltT: 2, novaT: 3 } });
 }
 function gainXP(n) {
   const p = G.player; p.xp += n * (1 + 0.1 * Meta.l('growth'));

@@ -6,6 +6,9 @@ const Input = { k: {}, pressed: {}, mb: [false, false, false], clicked: false, v
 const SHOP = [
   { id: 'smg', name: 'LIGHTNING SMG', desc: 'RAPID FIRE. HITS CHAIN-ARC TO 2 NEARBY TARGETS.', cost: () => 150, avail: p => !p.owned.smg, buy: p => { p.owned.smg = true; p.weapon = 'smg'; p.ammo.smg = playerMag(p, 'smg'); }, tag: p => p.owned.smg ? 'OWNED [2]' : null },
   { id: 'shotgun', name: 'COLD-STORAGE SHOTGUN', desc: '8-PELLET SPREAD. MASSIVE KNOCKBACK. CLEARS SWARMS.', cost: () => 220, avail: p => !p.owned.shotgun, buy: p => { p.owned.shotgun = true; p.weapon = 'shotgun'; p.ammo.shotgun = playerMag(p, 'shotgun'); }, tag: p => p.owned.shotgun ? 'OWNED [3]' : null },
+  { id: 'launcher', name: 'BLOCK BOMBER', desc: 'GRENADE LAUNCHER. SHELLS BURST IN A WIDE BLAST.', cost: () => 260, avail: p => !p.owned.launcher, buy: p => { p.owned.launcher = true; p.weapon = 'launcher'; p.ammo.launcher = playerMag(p, 'launcher'); }, tag: p => p.owned.launcher ? 'OWNED [5]' : null },
+  { id: 'flamer', name: 'FEE BURNER', desc: 'FLAMETHROWER. PIERCES CROWDS, SETS THEM BURNING.', cost: () => 240, avail: p => !p.owned.flamer, buy: p => { p.owned.flamer = true; p.weapon = 'flamer'; p.ammo.flamer = playerMag(p, 'flamer'); }, tag: p => p.owned.flamer ? 'OWNED [6]' : null },
+  { id: 'minigun', name: 'HASH CANNON', desc: 'MINIGUN. SPINS UP TO A BULLET STORM. SLOWS YOU WHILE FIRING.', cost: () => 380, avail: p => !p.owned.minigun, buy: p => { p.owned.minigun = true; p.weapon = 'minigun'; p.ammo.minigun = playerMag(p, 'minigun'); }, tag: p => p.owned.minigun ? 'OWNED [7]' : null },
   { id: 'rail', name: 'HASH RAILGUN', desc: 'CHARGED BEAM PIERCES EVERY TARGET IN LINE. BOSS KILLER.', cost: () => 300, avail: p => !p.owned.rail, buy: p => { p.owned.rail = true; p.weapon = 'rail'; p.ammo.rail = playerMag(p, 'rail'); }, tag: p => p.owned.rail ? 'OWNED [4]' : null },
   { id: 'turret', name: 'SENTRY TURRET', desc: 'AUTO-TURRET GUARDS THE NODE. UP TO 4.', cost: () => Math.round(140 * Math.pow(1.35, G.turrets.length)), avail: () => G.turrets.length < 4, buy: () => { const s = TURRET_SLOTS[G.turrets.length]; G.turrets.push({ x: s[0], y: s[1], aim: 0, cd: 0, flash: 0 }); FX.ring(s[0], s[1], 16, C.CY, 0.4); }, lvl: () => G.turrets.length, max: 4 },
   { id: 'buddy', name: 'HODL DRONE', desc: 'COMPANION DRONE ORBITS YOU AND SNIPES HOSTILES.', cost: () => 200, avail: () => !G.buddy, buy: p => { G.buddy = { x: p.x, y: p.y, t: 0, cd: 0 }; }, tag: () => G.buddy ? 'ACTIVE' : null },
@@ -76,6 +79,7 @@ const G = {
     for (let i = 0; i < nW; i++) q.push('wraith'); for (let i = 0; i < nD; i++) q.push('drone'); for (let i = 0; i < nE; i++) q.push('enforcer'); for (let i = 0; i < nS; i++) q.push('scam'); for (let i = 0; i < nH; i++) q.push('hacker'); for (let i = 0; i < nL; i++) q.push('liquidator');
     for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
     this.queue = q.map(t => ({ t, elite: Math.random() < eliteP }));
+    this.queueTotal = this.queue.length; this.surged = false; this.surgeT = 0;
     this.spawnT = 1.2; this.spawnGap = Math.max(0.35, 1.3 - w * 0.06);
   },
   halving() {
@@ -131,14 +135,14 @@ const G = {
     if (!frozen) {
       if (this.phase === 'inter') { this.interT -= dt; if (this.interT <= 0) this.startWave(); }
       else {
-        this.spawnT -= dt;
+        this.spawnT -= dt; this.surgeT = (this.surgeT || 0) - dt; maybeSurge(this);
         if (this.queue.length && this.spawnT <= 0) {
-          const gate = pick(World.gates.slice(0, 4).concat(World.gates)), grp = rndi(2, 4 + Math.floor(this.wave / 2));
+          const gate = pick(World.gates.slice(0, 4).concat(World.gates)), grp = rndi(2, 4 + Math.floor(this.wave / 2)) + (this.surgeT > 0 ? 3 : 0);
           for (let gi = 0; gi < grp && this.queue.length; gi++) {
             const s = this.queue.shift(); const g = s.t === 'enforcer' && gate === World.gates[4] ? World.gates[0] : gate;
             spawnEnemy(s.t, g, s.elite);
           }
-          this.spawnT = this.spawnGap * rnd(0.6, 1.4);
+          this.spawnT = this.spawnGap * rnd(0.6, 1.4) * (this.surgeT > 0 ? 0.35 : 1);
         }
         if (this.bossPending) { this.bossT -= dt; if (this.bossT <= 0) { const g = this.bossPending !== 'printer' ? World.gates[4] : pick(World.gates.slice(0, 4)); spawnEnemy(this.bossPending, g, false); this.bossPending = null; } }
         if (!this.queue.length && !this.enemies.length && !this.bossPending && !this.timers.length) this.endWave();
@@ -487,7 +491,8 @@ function enemySprite(e) {
 function drawProj(ctx, b) { /* bodies are drawn in emissive pass; ground shadow dot here */ ctx.fillStyle = PAL[C.K]; ctx.globalAlpha = 0.4; ctx.fillRect(Math.round(b.x), Math.round(b.y), 2, 1); ctx.globalAlpha = 1; }
 function drawProjGlow(ctx, b) {
   const x = Math.round(b.x), y = Math.round(b.y - b.z), sp = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / sp, dy = b.vy / sp;
-  if (b.kind === 'pulse') { ctx.fillStyle = PAL[C.CY]; pxLine(ctx, x - dx * 7, y - dy * 7, x, y); ctx.fillStyle = PAL[C.CY2]; pxLine(ctx, x - dx * 3, y - dy * 3, x, y); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
+  if (drawProj2(ctx, b, x, y)) { }
+  else if (b.kind === 'pulse') { ctx.fillStyle = PAL[C.CY]; pxLine(ctx, x - dx * 7, y - dy * 7, x, y); ctx.fillStyle = PAL[C.CY2]; pxLine(ctx, x - dx * 3, y - dy * 3, x, y); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
   else if (b.kind === 'spark') { ctx.fillStyle = PAL[C.OR2]; pxLine(ctx, x - dx * 5, y - dy * 5, x, y); ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); }
   else if (b.kind === 'pellet') { ctx.fillStyle = PAL[C.BTC]; pxLine(ctx, x - dx * 3, y - dy * 3, x, y); ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); }
   else if (b.kind === 'bill') { ctx.fillStyle = PAL[C.GR1]; ctx.fillRect(x - 2, y - 1, 5, 3); ctx.fillStyle = PAL[C.GR]; ctx.fillRect(x - 1, y - 1, 3, 2); ctx.fillStyle = PAL[C.GR2]; ctx.fillRect(x, y - 1, 1, 1); }
@@ -585,7 +590,7 @@ function drawLighting(camX, camY) {
   }
   // dynamic lights
   for (const f of G.flashes) L(f.x, f.y, f.r, f.col, f.int * (f.life / f.max));
-  for (const b of G.proj) L(b.x, b.y - b.z, b.kind === 'pellet' ? 14 : 22, b.kind === 'bill' ? 'gr' : b.kind === 'qbit' ? 'mg' : b.kind === 'pred' ? 'cy' : b.owner === 'e' ? 'rd' : b.kind === 'pulse' ? 'cy' : 'or', 0.7);
+  for (const b of G.proj) L(b.x, b.y - b.z, b.kind === 'pellet' || b.kind === 'flame' ? 14 : b.kind === 'shell' ? 18 : 22, b.kind === 'bill' ? 'gr' : b.kind === 'qbit' ? 'mg' : b.kind === 'pred' ? 'cy' : b.owner === 'e' ? 'rd' : b.kind === 'pulse' ? 'cy' : 'or', 0.7);
   for (const bm of G.beams) { const n = 6; for (let i = 0; i <= n; i++) L(lerp(bm.x0, bm.x1, i / n), lerp(bm.y0, bm.y1, i / n), 34, bm.col, bm.life / bm.max); }
   for (const tu of G.turrets) L(tu.x, tu.y - 8, 26, 'cy', 0.45);
   if (G.buddy && p.dead <= 0) L(G.buddy.x, G.buddy.y - 16, 26, 'or', 0.5);
@@ -677,11 +682,11 @@ function drawHUD(ctx, t, camX, camY) {
     for (let i = 0; i < mag; i++) { const x = 9 + (i % Math.floor(110 / gap)) * gap, y = 29 + Math.floor(i / Math.floor(110 / gap)) * 5; ctx.fillStyle = PAL[i < am ? (am / mag < 0.25 ? C.RD2 : C.OR2) : C.SL2]; ctx.fillRect(x, y, pw, 4); }
   }
   // weapon slots
-  WEAPON_ORDER.forEach((w, i) => { const x = 4 + i * 14, y = 45; panel(ctx, x, y, 12, 10, p.weapon === w ? C.BTC : C.SL3, C.K, 0.7); text(ctx, String(i + 1), x + 4, y + 2, p.owned[w] ? (p.weapon === w ? C.OR3 : C.PALE) : C.SL3, 'l', 1, -1); });
-  panel(ctx, 96, 45, 30, 10, C.CY, C.K, 0.7); text(ctx, 'LV' + p.lvl, 98, 47, C.CY2, 'l', 1, -1);
+  WEAPON_ORDER.forEach((w, i) => { const x = 4 + i * 10, y = 45; panel(ctx, x, y, 9, 10, p.weapon === w ? C.BTC : C.SL3, C.K, 0.7); text(ctx, String(i + 1), x + 3, y + 2, p.owned[w] ? (p.weapon === w ? C.OR3 : C.PALE) : C.SL3, 'l', 1, -1); });
+  panel(ctx, 100, 45, 26, 10, C.CY, C.K, 0.7); text(ctx, 'LV' + p.lvl, 102, 47, C.CY2, 'l', 1, -1);
   // skill pips
   Object.keys(SKILLS).forEach((id, i) => { const l = p.skills[id] || 0; if (!l) return; const x = 4 + i * 30, y = 58; panel(ctx, x, y, 28, 9, SKILLS[id].col, C.K, 0.6); text(ctx, p.evo[id] ? id.slice(0, 2) + '*' : id.slice(0, 2) + l, x + 3, y + 1, p.evo[id] ? C.OR3 : SKILLS[id].col, 'l', 1, -1); });
-  panel(ctx, 62, 45, 30, 10, (p.emp || 0) > 0 ? C.CY1 : C.SL3, C.K, 0.7); text(ctx, 'Q:' + (p.emp || 0), 65, 47, (p.emp || 0) > 0 ? C.CY2 : C.SL4, 'l', 1, -1);
+  panel(ctx, 76, 45, 22, 10, (p.emp || 0) > 0 ? C.CY1 : C.SL3, C.K, 0.7); text(ctx, 'Q:' + (p.emp || 0), 78, 47, (p.emp || 0) > 0 ? C.CY2 : C.SL4, 'l', 1, -1);
   if (G.boss && !G.boss.dead) {
     const B = G.boss, bw = 220, bx = Math.round(VW / 2 - bw / 2), by = 36;
     const BI = BOSS_INFO[B.type], q = B.type === 'quantum';
@@ -700,7 +705,7 @@ function drawHUD(ctx, t, camX, camY) {
   const nextHalvingWave = Math.floor(G.wave / 3) * 3 + 4 - (G.phase === 'inter' && G.wave % 3 === 0 && G.wave > 0 ? 3 : 0);
   text(ctx, 'HALVING W' + nextHalvingWave, cx + 78, 17, hcol, 'r');
   { const d = DayNight.day() > 0.5, wcol = Weather.kind === 'storm' ? stormOf().col : WEATHER[Weather.kind].col;
-    const tx = 4, ty = 56; panel(ctx, tx, ty, 122, 11, d ? C.OR1 : C.SL3); ctx.fillStyle = PAL[d ? C.OR3 : C.PALE];
+    const tx = 4, ty = 69; panel(ctx, tx, ty, 122, 11, d ? C.OR1 : C.SL3); ctx.fillStyle = PAL[d ? C.OR3 : C.PALE];
     pxRing(ctx, tx + 7, ty + 5, 2, 1); if (d) ctx.fillRect(tx + 6, ty + 4, 3, 3); else { ctx.fillStyle = PAL[C.K]; ctx.fillRect(tx + 8, ty + 3, 2, 3); }
     text(ctx, DayNight.clock(), tx + 13, ty + 2, d ? C.OR3 : C.PALE); text(ctx, Weather.name(), tx + 118, ty + 2, Weather.kind === 'storm' && Math.floor(t * 3) % 2 ? C.WHITE : wcol, 'r');}
   // --- wallet (top-right)

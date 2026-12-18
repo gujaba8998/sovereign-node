@@ -139,7 +139,7 @@ function killBoss(e) {
 // ---------------------------------------------------------------------------
 // HELPERS: sentry turrets, HODL companion drone, EMP grenades, railgun
 // ---------------------------------------------------------------------------
-const TURRET_SLOTS = [[226, 336], [350, 336], [288, 388], [288, 250], [198, 260], [378, 380]];
+const TURRET_SLOTS = [[226, 336], [350, 336], [288, 388], [288, 250], [198, 260], [378, 380]].map(([x, y]) => [x + OX, y]);
 function nearestEnemy(x, y, range) {
   let best = null, bd = range * range;
   for (const e of G.enemies) { if (e.dead || !e.entered) continue; const d = dist2(x, y, e.x, e.y - (e.hb ? 14 : 0)); if (d < bd) { bd = d; best = e; } }

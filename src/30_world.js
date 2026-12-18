@@ -17,6 +17,7 @@ const World = {
       { x: 500, y: 330, rx: 20, ry: 7 }, { x: 300, y: 432, rx: 30, ry: 8 }, { x: 70, y: 380, rx: 15, ry: 6 }, { x: 520, y: 500, rx: 22, ry: 8 },
     ];
     if (this.layout && this.layout.puddles) this.puddles = this.layout.puddles;
+    this.puddles = this.puddles.map(q => Object.assign({}, q, { x: q.x + OX })).concat(this.stage.id === 'sv' ? [] : [{ x: 50, y: 300, rx: 20, ry: 7 }, { x: 760, y: 380, rx: 26, ry: 8 }, { x: 300, y: 700, rx: 30, ry: 9 }, { x: 560, y: 760, rx: 22, ry: 7 }, { x: 700, y: 640, rx: 18, ry: 6 }]);
     this.bakeFloor(rng);
     if (this.layout && this.layout.after) this.layout.after(this.floor.getContext('2d'));
     paintSlotPlates(this.floor.getContext('2d'));
@@ -26,7 +27,8 @@ const World = {
     this.buildFlow();
   },
 
-  zoneAt(x, y) { // floor zone by world px
+  zoneAt(X, y) { // floor zone by world px (absolute X → district-local x)
+    const x = X - OX;
     if (y < 64) return 'facade';
     if (y < 88) return 'walk';
     if (y < 152) return 'road';
@@ -40,8 +42,8 @@ const World = {
     const [c, ctx] = mkCanvas(WORLD, WORLD), im = ctx.createImageData(WORLD, WORLD), d = im.data;
     const asph = [C.K, C.MID, C.SL1, C.SL2, C.SL3], walk = [C.SL2, C.SL3, C.SL4, C.SL5], pad = [C.MID, C.SL1, C.SL2, C.SL3, C.SL4];
     const put = (x, y, ci) => { const i = (y * WORLD + x) * 4, p = PRGB[ci]; d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = 255; };
-    for (let y = 0; y < WORLD; y++) for (let x = 0; x < WORLD; x++) {
-      const z = this.zoneAt(x, y);
+    for (let y = 0; y < WORLD; y++) for (let X = 0; X < WORLD; X++) {
+      const x = X - OX, z = this.zoneAt(X, y);
       const n = fbm(x / 22, y / 22, 3), g = hash2(x, y, 11);
       let ci = this.layout ? this.layout.floor(z, x, y, n, g) : undefined;
       if (ci !== undefined) { /* country-specific ground */ } else if (z === 'road' || z === 'lot' || z === 'facade') {
@@ -49,12 +51,12 @@ const World = {
         if (z === 'lot') t -= 0.04;
         ci = Pnt.rampAt(asph, t, x, y);
         if (g > 0.985) ci = C.SL4; // aggregate glints
-        if (z === 'road' && y >= 119 && y <= 120 && (x % 32) < 16) ci = (g > 0.25) ? C.OR1 : C.BR2;  // faded centre line
-        if (z === 'road' && x >= 252 && x < 324 && y >= 94 && y < 146 && (x % 12) < 7) ci = Pnt.rampAt([C.SL4, C.SL5, C.SL6], 0.3 + n * 0.6, x, y); // crosswalk
-        if (z === 'lot' && y > 400 && y < 404 && (x % 64) < 2 && x > 40) ci = C.SL4; // parking ticks
-        if (z === 'lot' && (x % 64) === 0 && y > 404 && y < 440) ci = (g > 0.3) ? C.SL4 : C.SL2;
+        if (z === 'road' && y >= 119 && y <= 120 && md(x, 32) < 16) ci = (g > 0.25) ? C.OR1 : C.BR2;  // faded centre line
+        if (z === 'road' && x >= 252 && x < 324 && y >= 94 && y < 146 && md(x, 12) < 7) ci = Pnt.rampAt([C.SL4, C.SL5, C.SL6], 0.3 + n * 0.6, x, y); // crosswalk
+        if (z === 'lot' && y > 400 && y < 404 && md(x, 64) < 2 && x > 40) ci = C.SL4; // parking ticks
+        if (z === 'lot' && md(x, 64) === 0 && y > 404 && y < 440) ci = (g > 0.3) ? C.SL4 : C.SL2;
       } else if (z === 'walk') {
-        const lx = x % 24, ly = (y - 64) % 12;
+        const lx = md(x, 24), ly = (y - 64) % 12;
         let t = 0.45 + n * 0.3 + (g - 0.5) * 0.12; if (lx === 0 || ly === 0) t = 0.05; if (lx === 1 || ly === 1) t += 0.15;
         ci = Pnt.rampAt(walk, t, x, y);
         if (y === 87 || y === 152) ci = C.SL6; if (y === 88 || y === 153) ci = C.K; // curbs
@@ -67,7 +69,7 @@ const World = {
         const gx = x - 216, gy = y - 252;
         if (gx < 3 || gx > 140 || gy < 3 || gy > 120) ci = (((gx + gy) >> 2) & 1) ? C.BTC : C.K; // hazard edge
       }
-      put(x, y, ci);
+      put(X, y, ci);
     }
     ctx.putImageData(im, 0, 0);
     // cracks
@@ -125,7 +127,7 @@ const World = {
   bakeFacade(rng) {
     const H = 64, p = new Pnt(WORLD, H);
     let x = 0; const segs = [];
-    while (x < WORLD) { let w = [80, 96, 112, 64][Math.floor(rng() * 4)]; if (x < 272 && x + w > 272) w = 272 - x; if (x >= 272 && x < 304) w = 32; segs.push([x, w]); x += w; }
+    while (x < WORLD) { let w = [80, 96, 112, 64][Math.floor(rng() * 4)]; if (x < 272 + OX && x + w > 272 + OX) w = 272 + OX - x; if (x >= 272 + OX && x < 304 + OX) w = 32; segs.push([x, w]); x += w; }
     const wallRamps = [[C.MID, C.SL1, C.SL2, C.SL3], [C.K, C.MID, C.PU0, C.SL1], [C.BR1, C.MID, C.SL1, C.SL2], [C.MID, C.SL1, C.CY0, C.SL2]];
     segs.forEach(([sx, w], si) => {
       if (sx === 272) { // alley: dark depth, steam pipes
@@ -185,6 +187,7 @@ const World = {
   },
 
   addProp(type, x, y, spr, box, opts = {}) {
+    if (!opts.abs) x += OX;
     const pr = Object.assign({ type, x, y, spr, box, flip: false, shoot: true }, opts);
     if (box) { pr.bx = x - box[0] / 2; pr.by = y - box[1]; pr.bw = box[0]; pr.bh = box[1]; this.boxes.push(pr); }
     this.props.push(pr); return pr;
@@ -206,26 +209,29 @@ const World = {
     for (const [x, y] of [[238, 268], [338, 268], [238, 386], [338, 386]]) this.addProp('barrier', x, y, P.barrier, [32, 8], { shoot: false });
     for (const [x, y] of [[206, 290], [206, 356], [372, 290], [372, 356]]) this.addProp('sandbags', x, y, P.sandbags, [24, 8], { shoot: false });
     // country-specific district (street props, lower lamps, shelters)
-    const lamp = (x, y, cy) => { const pr = this.addProp('lamp', x, y, cy ? P.lampC : P.lampO, [6, 4]); pr.light = { x: x + 14, y: y, col: cy ? 'cy' : 'or', ph: Math.random() * 10, head: { x: x + 9, y: y - 52 } }; this.lamps.push(pr); };
+    const lamp = (x, y, cy) => { const pr = this.addProp('lamp', x, y, cy ? P.lampC : P.lampO, [6, 4]); pr.light = { x: pr.x + 14, y: y, col: cy ? 'cy' : 'or', ph: Math.random() * 10, head: { x: pr.x + 9, y: y - 52 } }; this.lamps.push(pr); };
     lamp(48, 162, 0); lamp(204, 162, 1); lamp(392, 162, 0); lamp(540, 162, 1); lamp(28, 260, 0);
     for (const [x, y] of [[100, 330], [470, 360]]) this.addProp('barrier', x, y, P.barrierS, [18, 8], { shoot: false });
     const lows = this.layout.props(this, P, ATLAS.stage);
     for (const [x, y, c] of lows) lamp(x, y, c);
+    for (const [x, y, c] of placeOuterDecor(this, P, ATLAS.stage)) lamp(x, y, c);
     // south fence (gaps for gates)
     for (let x = 0; x < WORLD && !this.layout.noFence; x += 32) {
-      if ((x >= 160 && x < 192) || (x >= 416 && x < 448)) continue;
-      this.addProp('fence', x, 574, P.fenceS, null);
+      if ((x >= 160 + OX && x < 192 + OX) || (x >= 416 + OX && x < 448 + OX)) continue;
+      this.addProp('fence', x, WORLD - 2, P.fenceS, null, { abs: true });
     }
     // gates: spawn outside → entry point inside
     this.gates = [
       { sx: -16, sy: 296, ex: 22, ey: 296 }, { sx: WORLD + 16, sy: 230, ex: WORLD - 22, ey: 230 },
-      { sx: 176, sy: WORLD + 18, ex: 176, ey: WORLD - 24 }, { sx: 432, sy: WORLD + 18, ex: 432, ey: WORLD - 24 },
-      { sx: 288, sy: 30, ex: 288, ey: 92 },
+      { sx: 176 + OX, sy: WORLD + 18, ex: 176 + OX, ey: WORLD - 24 }, { sx: 432 + OX, sy: WORLD + 18, ex: 432 + OX, ey: WORLD - 24 },
+      { sx: 288 + OX, sy: 30, ex: 288 + OX, ey: 92 },
+      { sx: -16, sy: 650, ex: 22, ey: 650 }, { sx: WORLD + 16, sy: 620, ex: WORLD - 22, ey: 620 },
     ];
     placeStageProps(this, st);
   },
 
   addRoof(x, y, w, h, H, style) {
+    x += OX;
     const P = ATLAS.props, p = new Pnt(w, h + 6);
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const sh = 0.75 - Math.floor(j / h * 3) / 3 * 0.35;
@@ -256,7 +262,7 @@ const World = {
       const x2 = roof.spr.c.getContext('2d'); text(x2, 'BUS', Math.floor(w / 2) - 9, 7, C.CY2, 'l', 1, -1);
     }
     this.roofs.push(roof);
-    for (const [px, py] of [[x + 3, y + 2], [x + w - 3, y + 2], [x + 3, y + h], [x + w - 3, y + h]]) this.addProp('post', px, py, P.post, [4, 3], { shoot: false });
+    for (const [px, py] of [[x + 3, y + 2], [x + w - 3, y + 2], [x + 3, y + h], [x + w - 3, y + h]]) this.addProp('post', px, py, P.post, [4, 3], { shoot: false, abs: true });
   },
 
   // ---- collision helpers (foot-level AABBs)

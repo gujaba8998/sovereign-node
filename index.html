@@ -26,12 +26,15 @@ canvas{display:block;touch-action:none;-webkit-user-select:none;user-select:none
 // ============================================================================
 // SOVEREIGN NODE — core constants, palette, math, pixel font
 // ============================================================================
-const TS = 16, MAP = 36, WORLD = MAP * TS, VH = 270;
+const TS = 16, MAP = 52, WORLD = MAP * TS, VH = 270;
+// the original 576px district is centred horizontally in the bigger map: OX shifts its local coordinates
+const OX = 128;
+const md = (a, m) => ((a % m) + m) % m;
 // phones: coarse pointer. Widen the virtual screen to the phone's aspect (up to the whole map width) so there are no black side bars.
 const IS_TOUCH = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
 const VW = (() => {
   if (!IS_TOUCH) return 480;
-  try { const a = Math.max(screen.width, screen.height) / Math.min(screen.width, screen.height); return Math.max(480, Math.min(WORLD, Math.round(VH * a / 2) * 2)); } catch (e) { return 480; }
+  try { const a = Math.max(screen.width, screen.height) / Math.min(screen.width, screen.height); return Math.max(480, Math.min(640, Math.round(VH * a / 2) * 2)); } catch (e) { return 480; }
 })();
 
 // 32-colour cypherpunk palette
@@ -763,7 +766,7 @@ function bakeFx() {
 }
 
 function bakeAtlas() {
-  bakePlayer(); bakeWeapons(); bakeEnemies(); bakeProps(); bakeFx(); bakeBosses(); bakeStages(); bakeLayouts(); bakeEnemies2(); bakeWeather(); bakeNodeWreck();
+  bakePlayer(); bakeWeapons(); bakeEnemies(); bakeProps(); bakeFx(); bakeBosses(); bakeStages(); bakeLayouts(); bakeEnemies2(); bakeWeather(); bakeArsenal(); bakeNodeWreck();
 }
 
 // ---- 15_atlas_boss.js
@@ -1061,6 +1064,7 @@ const World = {
       { x: 500, y: 330, rx: 20, ry: 7 }, { x: 300, y: 432, rx: 30, ry: 8 }, { x: 70, y: 380, rx: 15, ry: 6 }, { x: 520, y: 500, rx: 22, ry: 8 },
     ];
     if (this.layout && this.layout.puddles) this.puddles = this.layout.puddles;
+    this.puddles = this.puddles.map(q => Object.assign({}, q, { x: q.x + OX })).concat(this.stage.id === 'sv' ? [] : [{ x: 50, y: 300, rx: 20, ry: 7 }, { x: 760, y: 380, rx: 26, ry: 8 }, { x: 300, y: 700, rx: 30, ry: 9 }, { x: 560, y: 760, rx: 22, ry: 7 }, { x: 700, y: 640, rx: 18, ry: 6 }]);
     this.bakeFloor(rng);
     if (this.layout && this.layout.after) this.layout.after(this.floor.getContext('2d'));
     paintSlotPlates(this.floor.getContext('2d'));
@@ -1070,7 +1074,8 @@ const World = {
     this.buildFlow();
   },
 
-  zoneAt(x, y) { // floor zone by world px
+  zoneAt(X, y) { // floor zone by world px (absolute X → district-local x)
+    const x = X - OX;
     if (y < 64) return 'facade';
     if (y < 88) return 'walk';
     if (y < 152) return 'road';
@@ -1084,8 +1089,8 @@ const World = {
     const [c, ctx] = mkCanvas(WORLD, WORLD), im = ctx.createImageData(WORLD, WORLD), d = im.data;
     const asph = [C.K, C.MID, C.SL1, C.SL2, C.SL3], walk = [C.SL2, C.SL3, C.SL4, C.SL5], pad = [C.MID, C.SL1, C.SL2, C.SL3, C.SL4];
     const put = (x, y, ci) => { const i = (y * WORLD + x) * 4, p = PRGB[ci]; d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = 255; };
-    for (let y = 0; y < WORLD; y++) for (let x = 0; x < WORLD; x++) {
-      const z = this.zoneAt(x, y);
+    for (let y = 0; y < WORLD; y++) for (let X = 0; X < WORLD; X++) {
+      const x = X - OX, z = this.zoneAt(X, y);
       const n = fbm(x / 22, y / 22, 3), g = hash2(x, y, 11);
       let ci = this.layout ? this.layout.floor(z, x, y, n, g) : undefined;
       if (ci !== undefined) { /* country-specific ground */ } else if (z === 'road' || z === 'lot' || z === 'facade') {
@@ -1093,12 +1098,12 @@ const World = {
         if (z === 'lot') t -= 0.04;
         ci = Pnt.rampAt(asph, t, x, y);
         if (g > 0.985) ci = C.SL4; // aggregate glints
-        if (z === 'road' && y >= 119 && y <= 120 && (x % 32) < 16) ci = (g > 0.25) ? C.OR1 : C.BR2;  // faded centre line
-        if (z === 'road' && x >= 252 && x < 324 && y >= 94 && y < 146 && (x % 12) < 7) ci = Pnt.rampAt([C.SL4, C.SL5, C.SL6], 0.3 + n * 0.6, x, y); // crosswalk
-        if (z === 'lot' && y > 400 && y < 404 && (x % 64) < 2 && x > 40) ci = C.SL4; // parking ticks
-        if (z === 'lot' && (x % 64) === 0 && y > 404 && y < 440) ci = (g > 0.3) ? C.SL4 : C.SL2;
+        if (z === 'road' && y >= 119 && y <= 120 && md(x, 32) < 16) ci = (g > 0.25) ? C.OR1 : C.BR2;  // faded centre line
+        if (z === 'road' && x >= 252 && x < 324 && y >= 94 && y < 146 && md(x, 12) < 7) ci = Pnt.rampAt([C.SL4, C.SL5, C.SL6], 0.3 + n * 0.6, x, y); // crosswalk
+        if (z === 'lot' && y > 400 && y < 404 && md(x, 64) < 2 && x > 40) ci = C.SL4; // parking ticks
+        if (z === 'lot' && md(x, 64) === 0 && y > 404 && y < 440) ci = (g > 0.3) ? C.SL4 : C.SL2;
       } else if (z === 'walk') {
-        const lx = x % 24, ly = (y - 64) % 12;
+        const lx = md(x, 24), ly = (y - 64) % 12;
         let t = 0.45 + n * 0.3 + (g - 0.5) * 0.12; if (lx === 0 || ly === 0) t = 0.05; if (lx === 1 || ly === 1) t += 0.15;
         ci = Pnt.rampAt(walk, t, x, y);
         if (y === 87 || y === 152) ci = C.SL6; if (y === 88 || y === 153) ci = C.K; // curbs
@@ -1111,7 +1116,7 @@ const World = {
         const gx = x - 216, gy = y - 252;
         if (gx < 3 || gx > 140 || gy < 3 || gy > 120) ci = (((gx + gy) >> 2) & 1) ? C.BTC : C.K; // hazard edge
       }
-      put(x, y, ci);
+      put(X, y, ci);
     }
     ctx.putImageData(im, 0, 0);
     // cracks
@@ -1169,7 +1174,7 @@ const World = {
   bakeFacade(rng) {
     const H = 64, p = new Pnt(WORLD, H);
     let x = 0; const segs = [];
-    while (x < WORLD) { let w = [80, 96, 112, 64][Math.floor(rng() * 4)]; if (x < 272 && x + w > 272) w = 272 - x; if (x >= 272 && x < 304) w = 32; segs.push([x, w]); x += w; }
+    while (x < WORLD) { let w = [80, 96, 112, 64][Math.floor(rng() * 4)]; if (x < 272 + OX && x + w > 272 + OX) w = 272 + OX - x; if (x >= 272 + OX && x < 304 + OX) w = 32; segs.push([x, w]); x += w; }
     const wallRamps = [[C.MID, C.SL1, C.SL2, C.SL3], [C.K, C.MID, C.PU0, C.SL1], [C.BR1, C.MID, C.SL1, C.SL2], [C.MID, C.SL1, C.CY0, C.SL2]];
     segs.forEach(([sx, w], si) => {
       if (sx === 272) { // alley: dark depth, steam pipes
@@ -1229,6 +1234,7 @@ const World = {
   },
 
   addProp(type, x, y, spr, box, opts = {}) {
+    if (!opts.abs) x += OX;
     const pr = Object.assign({ type, x, y, spr, box, flip: false, shoot: true }, opts);
     if (box) { pr.bx = x - box[0] / 2; pr.by = y - box[1]; pr.bw = box[0]; pr.bh = box[1]; this.boxes.push(pr); }
     this.props.push(pr); return pr;
@@ -1250,26 +1256,29 @@ const World = {
     for (const [x, y] of [[238, 268], [338, 268], [238, 386], [338, 386]]) this.addProp('barrier', x, y, P.barrier, [32, 8], { shoot: false });
     for (const [x, y] of [[206, 290], [206, 356], [372, 290], [372, 356]]) this.addProp('sandbags', x, y, P.sandbags, [24, 8], { shoot: false });
     // country-specific district (street props, lower lamps, shelters)
-    const lamp = (x, y, cy) => { const pr = this.addProp('lamp', x, y, cy ? P.lampC : P.lampO, [6, 4]); pr.light = { x: x + 14, y: y, col: cy ? 'cy' : 'or', ph: Math.random() * 10, head: { x: x + 9, y: y - 52 } }; this.lamps.push(pr); };
+    const lamp = (x, y, cy) => { const pr = this.addProp('lamp', x, y, cy ? P.lampC : P.lampO, [6, 4]); pr.light = { x: pr.x + 14, y: y, col: cy ? 'cy' : 'or', ph: Math.random() * 10, head: { x: pr.x + 9, y: y - 52 } }; this.lamps.push(pr); };
     lamp(48, 162, 0); lamp(204, 162, 1); lamp(392, 162, 0); lamp(540, 162, 1); lamp(28, 260, 0);
     for (const [x, y] of [[100, 330], [470, 360]]) this.addProp('barrier', x, y, P.barrierS, [18, 8], { shoot: false });
     const lows = this.layout.props(this, P, ATLAS.stage);
     for (const [x, y, c] of lows) lamp(x, y, c);
+    for (const [x, y, c] of placeOuterDecor(this, P, ATLAS.stage)) lamp(x, y, c);
     // south fence (gaps for gates)
     for (let x = 0; x < WORLD && !this.layout.noFence; x += 32) {
-      if ((x >= 160 && x < 192) || (x >= 416 && x < 448)) continue;
-      this.addProp('fence', x, 574, P.fenceS, null);
+      if ((x >= 160 + OX && x < 192 + OX) || (x >= 416 + OX && x < 448 + OX)) continue;
+      this.addProp('fence', x, WORLD - 2, P.fenceS, null, { abs: true });
     }
     // gates: spawn outside → entry point inside
     this.gates = [
       { sx: -16, sy: 296, ex: 22, ey: 296 }, { sx: WORLD + 16, sy: 230, ex: WORLD - 22, ey: 230 },
-      { sx: 176, sy: WORLD + 18, ex: 176, ey: WORLD - 24 }, { sx: 432, sy: WORLD + 18, ex: 432, ey: WORLD - 24 },
-      { sx: 288, sy: 30, ex: 288, ey: 92 },
+      { sx: 176 + OX, sy: WORLD + 18, ex: 176 + OX, ey: WORLD - 24 }, { sx: 432 + OX, sy: WORLD + 18, ex: 432 + OX, ey: WORLD - 24 },
+      { sx: 288 + OX, sy: 30, ex: 288 + OX, ey: 92 },
+      { sx: -16, sy: 650, ex: 22, ey: 650 }, { sx: WORLD + 16, sy: 620, ex: WORLD - 22, ey: 620 },
     ];
     placeStageProps(this, st);
   },
 
   addRoof(x, y, w, h, H, style) {
+    x += OX;
     const P = ATLAS.props, p = new Pnt(w, h + 6);
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const sh = 0.75 - Math.floor(j / h * 3) / 3 * 0.35;
@@ -1300,7 +1309,7 @@ const World = {
       const x2 = roof.spr.c.getContext('2d'); text(x2, 'BUS', Math.floor(w / 2) - 9, 7, C.CY2, 'l', 1, -1);
     }
     this.roofs.push(roof);
-    for (const [px, py] of [[x + 3, y + 2], [x + w - 3, y + 2], [x + 3, y + h], [x + w - 3, y + h]]) this.addProp('post', px, py, P.post, [4, 3], { shoot: false });
+    for (const [px, py] of [[x + 3, y + 2], [x + w - 3, y + 2], [x + 3, y + h], [x + w - 3, y + h]]) this.addProp('post', px, py, P.post, [4, 3], { shoot: false, abs: true });
   },
 
   // ---- collision helpers (foot-level AABBs)
@@ -1775,7 +1784,7 @@ const LAYOUTS = {
     },
     puddles: [{ x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 }, { x: 200, y: 420, rx: 26, ry: 9 }, { x: 70, y: 300, rx: 15, ry: 6 }],
     props(W, P, A) {
-      W.addProp('water', 79, 540, null, [158, 24], { shoot: false }); W.addProp('water', 223, 540, null, [54, 24], { shoot: false });
+      W.addProp('water', 15, 540, null, [286, 24], { shoot: false }); W.addProp('water', 223, 540, null, [54, 24], { shoot: false });
       W.addProp('boat', 70, 532, A.boat, null); W.addProp('boat', 226, 530, A.boat, null, { flip: true });
       W.addRoof(152, 172, 80, 34, 30, 'bus');
       W.addRoof(380, 438, 84, 44, 30, 'market'); W.addRoof(476, 438, 84, 44, 30, 'market'); W.addRoof(470, 504, 90, 40, 30, 'market');
@@ -1814,18 +1823,18 @@ const LAYOUTS = {
   // San Salvador: Bitcoin Beach — sand, surf line, thatch beach shacks
   sv: {
     zone(x, y) {
-      const shore = 548 + Math.sin(x * 0.05) * 5;
+      const shore = WORLD - 44 + Math.sin(x * 0.05) * 5;
       if (y >= shore) return 'surf';
       if (y >= 470 - Math.sin(x * 0.03) * 8) return 'sand';
     },
     floor(z, x, y, n, g) {
-      const shore = 548 + Math.sin(x * 0.05) * 5;
+      const shore = WORLD - 44 + Math.sin(x * 0.05) * 5;
       if (z === 'surf') return y < shore + 3 ? C.PALE : waterPx(x, y, n, g);
       if (z === 'sand') { let t = 0.45 + n * 0.35 + (g - 0.5) * 0.3; if (y > shore - 8) t -= 0.25; return Pnt.rampAt([C.BR1, C.BR2, C.OR1, C.OR2], t, x, y); }
     },
     puddles: [{ x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 }, { x: 200, y: 420, rx: 26, ry: 9 }],
     noFence: true,
-    after(ctx) { text(ctx, 'BITCOIN BEACH', 340, 528, C.BR1, 'c'); text(ctx, 'BITCOIN BEACH', 340, 527, C.OR3, 'c'); },
+    after(ctx) { text(ctx, 'BITCOIN BEACH', 340 + OX, 700, C.BR1, 'c'); text(ctx, 'BITCOIN BEACH', 340 + OX, 699, C.OR3, 'c'); },
     props(W, P, A) {
       W.addProp('car', 120, 256, P.car, [46, 13]);
       W.addRoof(372, 438, 96, 44, 32, 'thatch'); W.addRoof(36, 428, 92, 40, 32, 'thatch');
@@ -1845,14 +1854,14 @@ const LAYOUTS = {
       if (z === 'curb') return y === 400 || y === 455 ? C.K : C.SL5;
       if (z === 'road2') {
         let ci = Pnt.rampAt([C.K, C.MID, C.SL1, C.SL2, C.SL3], 0.28 + n * 0.28 + (g - 0.5) * 0.18, x, y);
-        if ((y === 428 || y === 430) && (x % 32) < 18) ci = C.OR2;
-        if (((x >= 150 && x < 202) || (x >= 406 && x < 458)) && (x % 10) < 6) ci = Pnt.rampAt([C.SL4, C.SL5, C.SL6], 0.3 + n * 0.6, x, y);
+        if ((y === 428 || y === 430) && md(x, 32) < 18) ci = C.OR2;
+        if (((x >= 150 && x < 202) || (x >= 406 && x < 458)) && md(x, 10) < 6) ci = Pnt.rampAt([C.SL4, C.SL5, C.SL6], 0.3 + n * 0.6, x, y);
         for (const [vx, vy] of US_VENTS) if (inEll(x, y, vx, vy, 6, 3)) ci = ((x + y) & 1) ? C.K : C.SL3;
         return ci;
       }
     },
     puddles: [{ x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 }, { x: 520, y: 500, rx: 22, ry: 8 }, { x: 90, y: 520, rx: 20, ry: 7 }],
-    tick(dt) { for (const v of US_VENTS) if (Math.random() < dt * 3) FX.smoke(v[0] + rnd(-3, 3), v[1], 2, 1, Math.random() < 0.5 ? C.SL4 : C.SL3); },
+    tick(dt) { for (const v of US_VENTS) if (Math.random() < dt * 3) FX.smoke(v[0] + OX + rnd(-3, 3), v[1], 2, 1, Math.random() < 0.5 ? C.SL4 : C.SL3); },
     props(W, P, A) {
       W.addProp('car', 250, 436, A.taxi, [46, 13]); W.addProp('car', 520, 446, A.taxi, [46, 13], { flip: true }); W.addProp('car', 60, 446, P.car, [46, 13]);
       W.addRoof(40, 478, 72, 34, 30, 'bus');
@@ -1866,6 +1875,25 @@ const LAYOUTS = {
 };
 const US_VENTS = [[96, 424], [340, 440], [520, 416]];
 
+// --- outer districts of the bigger map (local coords: x -128..704, y up to WORLD) ---
+const OUTER_SPOTS = [[-70, 240], [-90, 430], [-60, 560], [640, 270], [660, 470], [620, 600], [70, 640], [250, 720], [380, 650], [560, 720], [-80, 740], [680, 770], [130, 780], [470, 790]];
+const OUTER_LAMPS = [[-100, 300, 1], [650, 340, 0], [150, 620, 0], [430, 700, 1], [620, 690, 1], [-60, 660, 0], [300, 770, 0]];
+const OUTER_ROOF = { th: 'market', jp: 'market', sv: 'thatch', us: 'bus' };
+function placeOuterDecor(W, P, A) {
+  const id = W.stage.id;
+  const deco = {
+    th: [(x, y) => W.addProp('car', x, y, A.tuktuk, [34, 10]), (x, y) => W.addProp('cart', x, y, A.cart[0], [24, 8]), (x, y) => W.addProp('crate', x, y, P.crate, [16, 9])],
+    jp: [(x, y) => W.addProp('tree', x, y, A.sakura, [8, 5]), (x, y) => W.addProp('lantern', x, y, A.lantern, [8, 4], { shoot: false }), (x, y) => W.addProp('vending', x, y, A.vending[x & 1], [14, 6])],
+    sv: [(x, y) => W.addProp('tree', x, y, A.palm[0], [6, 4], { anim: A.palm, animRate: 1.2 }), (x, y) => W.addProp('surf', x, y, A.surf[md(x >> 4, 3)], [6, 3], { shoot: false }), (x, y) => W.addProp('cart', x, y, A.cart[0], [24, 8])],
+    us: [(x, y) => W.addProp('car', x, y, A.taxi, [46, 13], { flip: x > 300 }), (x, y) => W.addProp('hydrant', x, y, A.hydrant, [6, 4], { shoot: false }), (x, y) => W.addProp('cart', x, y, A.cart[1], [24, 8])],
+  }[id] || [];
+  OUTER_SPOTS.forEach(([x, y], i) => { if (id === 'th' && y >= 510 && y < 548 && x < 250) return; const f = deco[i % deco.length]; if (f) f(x, y); });
+  for (const [x, y] of [[-40, 380], [700 - 40, 520], [330, 610]]) W.addProp('barrier', x, y, P.barrierS, [18, 8], { shoot: false });
+  W.addRoof(200, 640, 96, 40, 30, OUTER_ROOF[id] || 'garage');
+  W.addRoof(560, 560, 84, 40, 30, id === 'us' ? 'market' : OUTER_ROOF[id] || 'garage');
+  return OUTER_LAMPS;
+}
+
 // ---- 37_nodes.js
 // ============================================================================
 // Multi-node network — main node + 2 buildable slots; destroyed nodes rebuild
@@ -1875,7 +1903,7 @@ const REBUILD_COST = { main: 180, extra: 120 };
 
 function paintSlotPlates(ctx) {
   for (const sl of NODE_SLOTS.slice(1)) {
-    const x0 = sl.x - 30, y0 = sl.y - 24, w = 60, h = 32;
+    const x0 = sl.x + OX - 30, y0 = sl.y - 24, w = 60, h = 32;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const edge = x < 2 || y < 2 || x >= w - 2 || y >= h - 2;
       let ci = edge ? ((((x + y) >> 2) & 1) ? C.BTC : C.K) : Pnt.rampAt([C.MID, C.SL1, C.SL2, C.SL3], 0.45 + fbm((x0 + x) / 9, (y0 + y) / 9, 4) * 0.3 - ((x % 15 === 2 || y % 15 === 2) ? 0.4 : 0), x0 + x, y0 + y);
@@ -2252,7 +2280,7 @@ const FX = {
 function makePlayer() {
   const p = {
     x: World.node.x, y: World.node.y + 46, vx: 0, vy: 0, r: 5, hp: 100, maxhp: 100, aim: 0, dir: 0, flip: false,
-    animT: 0, moving: false, weapon: 'pistol', owned: { pistol: true }, ammo: { pistol: 12, smg: 40, shotgun: 6, rail: 4 }, emp: 1,
+    animT: 0, moving: false, weapon: 'pistol', owned: { pistol: true }, ammo: { pistol: 12, smg: 40, shotgun: 6, rail: 4, launcher: 4, flamer: 70, minigun: 140 }, spin: 0, emp: 1,
     reloading: 0, reloadMax: 1, cd: 0, meleeCd: 0, meleeT: 0, recoil: 0, inv: 0, dead: 0, flash: 0,
     helmet: 0, armor: 0, dmgMult: 1, magMult: 1, muzzle: 0, step: 0,
   };
@@ -2271,7 +2299,7 @@ function updatePlayer(p, dt) {
   let my = (I.k.KeyS || I.k.ArrowDown ? 1 : 0) - (I.k.KeyW || I.k.ArrowUp ? 1 : 0);
   const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
   if (Touch.on) { const [tx, ty] = touchMove(); if (tx || ty) { mx = tx; my = ty; } }
-  const spd = 86 * p.spdMult * (Weather.storming() && stormOf().slow || 1), acc = 14;
+  const spd = 86 * p.spdMult * (Weather.storming() && stormOf().slow || 1) * (p.weapon === 'minigun' && p.firing ? 0.62 : 1), acc = 14;
   p.vx = lerp(p.vx, mx * spd, Math.min(1, acc * dt)); p.vy = lerp(p.vy, my * spd, Math.min(1, acc * dt));
   p.x += p.vx * dt; p.y += p.vy * dt;
   World.collideCircle(p, p.r);
@@ -2299,9 +2327,11 @@ function updatePlayer(p, dt) {
     if (p.reloading <= 0) { p.ammo[p.weapon] = playerMag(p, p.weapon); Audio.osc('square', 1100, 1100, 0.03, 0.05); }
   }
   if (I.pressed.KeyR && p.reloading <= 0 && p.ammo[p.weapon] < playerMag(p, p.weapon)) startReload(p);
-  for (let i = 0; i < 4; i++) if (I.pressed['Digit' + (i + 1)] && p.owned[WEAPON_ORDER[i]] && p.weapon !== WEAPON_ORDER[i]) { p.weapon = WEAPON_ORDER[i]; p.reloading = 0; p.cd = 0.15; Audio.pump(); }
+  for (let i = 0; i < WEAPON_ORDER.length; i++) if (I.pressed['Digit' + (i + 1)] && p.owned[WEAPON_ORDER[i]] && p.weapon !== WEAPON_ORDER[i]) { p.weapon = WEAPON_ORDER[i]; p.reloading = 0; p.cd = 0.15; Audio.pump(); }
   if (I.wheel) { const own = WEAPON_ORDER.filter(w => p.owned[w]); if (own.length > 1) { const i = own.indexOf(p.weapon); p.weapon = own[(i + (I.wheel > 0 ? 1 : own.length - 1)) % own.length]; p.reloading = 0; p.cd = 0.15; Audio.pump(); } }
   // fire
+  p.spin = p.weapon === 'minigun' && firing && p.reloading <= 0 ? Math.min(1, p.spin + dt / (0.8 - wBonus(p, 'minigun') * 0.2)) : Math.max(0, p.spin - dt * 1.5);
+  p.firing = firing;
   if (firing && p.cd <= 0 && p.reloading <= 0 && p.meleeT <= 0) {
     if (p.ammo[p.weapon] > 0) fireWeapon(p, W);
     else { if (!Touch.on) Audio.empty(); startReload(p); }
@@ -2319,21 +2349,23 @@ function muzzlePos(p) {
 }
 function fireWeapon(p, W) {
   const wn = p.weapon, bon = wBonus(p, wn), dm = wDmg(p, wn);
-  p.cd = W.rate * wRate(p, wn); p.ammo[p.weapon]--; p.recoil = W.recoil; p.muzzle = 0.05;
+  p.cd = (wn === 'minigun' ? lerp(0.22, W.rate, p.spin) : W.rate) * wRate(p, wn); p.ammo[p.weapon]--; p.recoil = W.recoil; p.muzzle = 0.05;
   const [mx, my] = muzzlePos(p);
   if (W.hitscan) railShot(p, mx, my);
-  else for (let i = 0, np = W.pellets + (wn === 'shotgun' ? bon * 3 : wn === 'pistol' ? bon : 0); i < np; i++) {
+  else for (let i = 0, np = W.pellets + (wn === 'shotgun' ? bon * 3 : wn === 'pistol' ? bon : wn === 'flamer' ? 1 + bon : 0); i < np; i++) {
     const a = wn === 'pistol' && np > 1 ? p.aim + (i - (np - 1) / 2) * 0.09 : p.aim + rnd(-W.spread, W.spread);
     const sp = W.spd * (W.pellets > 1 ? rnd(0.85, 1.1) : 1);
-    G.proj.push({ x: mx, y: my + 11, z: 11, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: W.life * (W.pellets > 1 ? rnd(0.8, 1.1) : 1), dmg: W.dmg * p.dmgMult * dm, kb: W.kb, owner: 'p', kind: W.proj, wpn: p.weapon, chain: W.chain ? W.chain + (wn === 'smg' ? bon : 0) : 0, px: mx, py: my + 11 });
+    G.proj.push({ x: mx, y: my + 11, z: 11, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: W.life * (W.pellets > 1 ? rnd(0.8, 1.1) : 1), dmg: W.dmg * p.dmgMult * dm, kb: W.kb, owner: 'p', kind: W.proj, wpn: p.weapon, chain: W.chain ? W.chain + (wn === 'smg' ? bon : 0) : 0, px: mx, py: my + 11 , bon: bon});
   }
   FX.flash(mx, my + 11, p.weapon === 'shotgun' || p.weapon === 'rail' ? 70 : 46, p.weapon === 'pistol' || p.weapon === 'rail' ? 'cy' : 'or', 0.06, 1.2);
   FX.shake(W.kick * 0.04, -Math.cos(p.aim) * W.kick, -Math.sin(p.aim) * W.kick);
   // ejected casing (brass for SG/SMG, energy cell for pistol)
   const ea = p.aim + (Math.cos(p.aim) > 0 ? -Math.PI / 2 : Math.PI / 2) + rnd(-0.4, 0.4);
   const ccol = p.weapon === 'pistol' || p.weapon === 'rail' ? C.CY : p.weapon === 'shotgun' ? C.RD : C.OR2;
-  FX.part({ x: p.x, y: p.y, z: 12, vx: Math.cos(ea) * rnd(30, 60), vy: Math.sin(ea) * rnd(15, 30), vz: rnd(40, 70), g: 320, life: 6, max: 6, col: ccol, kind: 'casing', drag: 0.98, bounce: 2, size: p.weapon === 'shotgun' ? 2 : 1 });
-  if (p.weapon === 'pistol') Audio.pistol(); else if (p.weapon === 'smg') Audio.smg(); else if (p.weapon === 'shotgun') Audio.shotgun();
+  if (p.weapon !== 'flamer') FX.part({ x: p.x, y: p.y, z: 12, vx: Math.cos(ea) * rnd(30, 60), vy: Math.sin(ea) * rnd(15, 30), vz: rnd(40, 70), g: 320, life: 6, max: 6, col: ccol, kind: 'casing', drag: 0.98, bounce: 2, size: p.weapon === 'shotgun' ? 2 : 1 });
+  if (p.weapon === 'pistol') Audio.pistol(); else if (p.weapon === 'smg' || p.weapon === 'minigun') Audio.smg(); else if (p.weapon === 'shotgun') Audio.shotgun();
+  else if (p.weapon === 'launcher') { Audio.osc('sine', 180, 60, 0.18, 0.35); Audio.noise(0.12, 0.2, 'lowpass', 1200, 200); }
+  else if (p.weapon === 'flamer' && Audio.ok('flame', 90)) Audio.noise(0.12, 0.09, 'bandpass', 900, 500, 0.8);
   if (p.ammo[p.weapon] <= 0) setTimeout(() => { if (G.player === p && p.reloading <= 0 && p.ammo[p.weapon] <= 0) startReload(p); }, 160);
 }
 function melee(p) {
@@ -2437,7 +2469,7 @@ function enemyMove(e, tx, ty, spd, dt) {
 }
 function updateEnemy(e, dt) {
   const p = G.player, N = World.nearNode(e.x, e.y) || World.node;
-  e.t += dt; if (e.flash > 0) e.flash--; e.stun -= dt;
+  e.t += dt; if (e.flash > 0) e.flash--; e.stun -= dt; updateBurn(e, dt);
   // knockback velocity
   e.x += e.kvx * dt; e.y += e.kvy * dt; const kd = Math.pow(0.0008, dt); e.kvx *= kd; e.kvy *= kd;
   if (!e.entered && dist(e.x, e.y, e.entry.x, e.entry.y) < 10) e.entered = true;
@@ -2533,9 +2565,12 @@ function updateProj(b, dt) {
   const steps = 3;
   for (let s = 0; s < steps; s++) {
     b.px = b.x; b.py = b.y;
+    if (b.kind === 'flame') flameStep(b, dt / steps);
     b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
     const blk = World.pointBlocked(b.x, b.y);
     if (blk && !(b.owner === 'e' && blk.type === 'node') && !(b.owner === 'p' && blk.friendly)) {
+      if (b.kind === 'shell') { b.x = b.px; b.y = b.py; shellBoom(b); return; }
+      if (b.kind === 'flame') { b.life = 0; return; }
       FX.sparks(b.x, b.y, b.z, 5, b.owner === 'e' ? [C.RD, C.RD2] : [C.OR2, C.WHITE, C.CY2], 80, Math.atan2(-b.vy, -b.vx), 1);
       FX.flash(b.x, b.y, 18, b.owner === 'e' ? 'rd' : 'or', 0.05); Audio.clink();
       b.life = 0; return;
@@ -2543,7 +2578,9 @@ function updateProj(b, dt) {
     if (b.owner === 'p') {
       for (const e of G.enemies) {
         if (e.dead) continue;
-        if (enemyHit(e, b.x, b.y, b.kind === 'pellet' ? 2 : 1)) {
+        if (enemyHit(e, b.x, b.y, b.kind === 'pellet' || b.kind === 'flame' ? 3 : 1)) {
+          if (b.kind === 'shell') { shellBoom(b); return; }
+          if (b.kind === 'flame') { flameHit(b, e); continue; }
           const sp = Math.hypot(b.vx, b.vy) || 1;
           hurtEnemy(e, b.dmg, b.vx / sp, b.vy / sp, b.kb, b.wpn);
           FX.sparks(b.x, b.y, b.z, b.kind === 'pellet' ? 3 : 5, b.kind === 'pulse' ? [C.CY, C.CY2, C.WHITE] : [C.OR2, C.OR3, C.WHITE], 90, Math.atan2(b.vy, b.vx), 0.6);
@@ -2558,6 +2595,7 @@ function updateProj(b, dt) {
     }
   }
   b.life -= dt;
+  if (b.kind === 'shell' && b.life <= 0) shellBoom(b);
   if (b.kind === 'spark' && Math.random() < 0.4) FX.part({ x: b.x, y: b.y, z: b.z, vx: rnd(-20, 20), vy: rnd(-20, 20), vz: 0, life: 0.12, max: 0.12, col: pick([C.CY2, C.OR3]), em: true });
 }
 function chainArc(src, dmg, n) {
@@ -2617,6 +2655,104 @@ function updatePart(q, dt) {
       q.life = 0;
     } else { q.vz = 0; q.vx *= 0.5; q.vy *= 0.5; if (q.kind === 'bill' || q.kind === undefined) { if (q.kind === 'bill' && Math.random() < 0.6) World.stamp('px', q.x, q.y, C.GR1); q.life = Math.min(q.life, 0.05); } }
   }
+}
+
+// ---- 41_arsenal.js
+'use strict';
+// ============================================================================
+// Extra arsenal: Block Bomber (grenade launcher), Fee Burner (flamethrower),
+// Hash Cannon (spin-up minigun) + the end-of-wave FINAL SURGE
+// ============================================================================
+Object.assign(WEAPONS, {
+  launcher: { name: 'BLOCK BOMBER', mag: 4, rate: 0.72, dmg: 60, spd: 230, spread: 0.02, pellets: 1, kb: 170, reload: 1.6, life: 0.62, kick: 5, recoil: 4, fx: 'shotgun', proj: 'shell' },
+  flamer: { name: 'FEE BURNER', mag: 70, rate: 0.035, dmg: 4, spd: 200, spread: 0.2, pellets: 1, kb: 8, reload: 1.9, life: 0.34, kick: 0.3, recoil: 0.5, fx: 'smg', proj: 'flame' },
+  minigun: { name: 'HASH CANNON', mag: 140, rate: 0.045, dmg: 8, spd: 470, spread: 0.07, pellets: 1, kb: 40, reload: 2.4, life: 0.6, kick: 1, recoil: 1, fx: 'smg', proj: 'slug' },
+});
+WEAPON_ORDER.push('launcher', 'flamer', 'minigun');
+
+function paintWeapon2(kind) {
+  let p, gx, gy, mz;
+  if (kind === 'launcher') { // stubby drum launcher, orange-capped shells
+    p = new Pnt(18, 9); gx = 4; gy = 6; mz = 17;
+    p.boxV(4, 1, 13, 4, [C.SL2, C.SL3, C.SL4, C.SL5], 0.9, 0.3); p.ell(8, 5, 3.5, 3, [C.MID, C.SL2, C.SL4], 0.3);
+    p.boxV(0, 4, 6, 3, R.slate); p.rect(15, 1, 2, 4, C.SL6);
+    p.glow = true; p.set(7, 4, C.BTC); p.set(9, 4, C.OR2); p.set(16, 2, C.OR3); p.glow = false;
+  } else if (kind === 'flamer') { // tank-fed nozzle with pilot light
+    p = new Pnt(19, 9); gx = 4; gy = 6; mz = 18;
+    p.boxV(3, 2, 14, 2, R.metal, 0.9, 0.3); p.ell(6, 6, 3, 2.5, [C.RD0, C.RD1, C.RD, C.RD2], 0.3);
+    p.boxV(0, 4, 5, 3, R.slate); p.rect(16, 1, 2, 4, C.SL5);
+    p.glow = true; p.set(18, 3, C.OR3); p.set(17, 3, C.BTC); p.glow = false;
+  } else { // minigun: 3 barrels + drum
+    p = new Pnt(22, 9); gx = 4; gy = 6; mz = 21;
+    for (let i = 0; i < 3; i++) p.rect(8, 1 + i * 1, 13, 1, [C.SL5, C.SL6, C.SL4][i]);
+    p.boxV(3, 1, 6, 5, R.slate); p.ell(5, 6, 3, 2.5, [C.MID, C.SL2, C.SL3], 0.3); p.rect(20, 0, 2, 5, C.SL3);
+    p.glow = true; p.set(6, 3, C.BTC); p.set(12, 4, C.OR2); p.glow = false;
+  }
+  p.set(gx - 1, gy, C.SL2); p.set(gx, gy, C.SL3); p.set(gx - 1, gy + 1, C.SL1); p.set(gx, gy + 1, C.SL2);
+  return { p, gx, gy, mz };
+}
+function bakeArsenal() {
+  for (const k of ['launcher', 'flamer', 'minigun']) {
+    const { p, gx, gy, mz } = paintWeapon2(k), size = Math.ceil(Math.max(p.w, p.h) * 2.2) + 4, pv = p.flipV(), frames = [];
+    for (let i = 0; i < NROT; i++) {
+      const a = i / NROT * Math.PI * 2, left = Math.cos(a) < -0.01;
+      frames.push(mkSpr(rotPnt(left ? pv : p, gx + 0.5, (left ? p.h - 1 - gy : gy) + 0.5, a, size).outline(C.K), size / 2, size / 2));
+    }
+    ATLAS.weapons[k] = { frames, mz, size };
+  }
+}
+
+// Block Bomber shell detonation
+function shellBoom(b) {
+  if (b.boomed) return; b.boomed = true; b.life = 0;
+  const R = 34 + (b.bon || 0) * 8;
+  FX.explode(b.x, b.y, 1.1); FX.ring(b.x, b.y, R, C.OR2, 0.3); World.stamp('scorch', b.x, b.y); Audio.boom(0.6); FX.shake(0.22);
+  for (const e of G.enemies) {
+    if (e.dead) continue;
+    const d = Math.hypot(e.x - b.x, (e.y - b.y) / 0.7); if (d > R + (e.r || 6)) continue;
+    const k = 1 - 0.5 * clamp(d / R, 0, 1), nx = (e.x - b.x) / (d || 1), ny = (e.y - b.y) / (d || 1);
+    hurtEnemy(e, b.dmg * k, nx, ny, b.kb, 'launcher');
+  }
+  G.hitstop = Math.max(G.hitstop, 0.02);
+}
+// Fee Burner: flames pierce, set enemies burning
+function flameHit(b, e) {
+  b.hit = b.hit || new Set(); if (b.hit.has(e)) return; b.hit.add(e);
+  const sp = Math.hypot(b.vx, b.vy) || 1; hurtEnemy(e, b.dmg, b.vx / sp, b.vy / sp, b.kb, 'flamer');
+  e.burn = Math.max(e.burn || 0, 1.6 + (b.bon || 0) * 0.5); e.burnD = 7 * G.player.dmgMult * (1 + (b.bon || 0) * 0.3);
+}
+function updateBurn(e, dt) {
+  if (!(e.burn > 0) || e.dead) return;
+  e.burn -= dt; e.burnT = (e.burnT || 0) - dt;
+  if (Math.random() < dt * 14) FX.part({ x: e.x + rnd(-4, 4), y: e.y, z: 6 + rnd(0, 10), vx: rnd(-6, 6), vy: rnd(-4, 4), vz: rnd(15, 30), life: 0.35, max: 0.35, col: pick([C.OR3, C.OR2, C.BTC, C.RD2]), em: true, drag: 0.9 });
+  if (e.burnT <= 0) { e.burnT = 0.3; hurtEnemy(e, e.burnD * 0.3, 0, 0, 0, 'burn'); }
+}
+function flameStep(b, dt) {
+  const d = Math.pow(0.06, dt); b.vx *= d; b.vy *= d; b.age = (b.age || 0) + dt;
+}
+function drawProj2(ctx, b, x, y) {
+  if (b.kind === 'shell') { ctx.fillStyle = PAL[C.K]; ctx.fillRect(x - 2, y - 1, 4, 3); ctx.fillStyle = PAL[C.SL5]; ctx.fillRect(x - 1, y - 1, 3, 2); ctx.fillStyle = PAL[C.BTC]; ctx.fillRect(x, y, 1, 1); return true; }
+  if (b.kind === 'flame') {
+    const k = clamp((b.age || 0) / 0.34, 0, 1), s = 2 + Math.floor(k * 4);
+    ctx.globalAlpha = 0.9 - k * 0.5; ctx.fillStyle = PAL[k < 0.25 ? C.OR3 : k < 0.5 ? C.OR2 : k < 0.75 ? C.BTC : C.RD1];
+    ctx.fillRect(x - (s >> 1), y - (s >> 1), s, s); if (k < 0.6) { ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); } ctx.globalAlpha = 1; return true;
+  }
+  if (b.kind === 'slug') { const sp = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / sp, dy = b.vy / sp; ctx.fillStyle = PAL[C.BTC]; pxLine(ctx, x - dx * 6, y - dy * 6, x, y); ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); return true; }
+  return false;
+}
+
+// FINAL SURGE: from wave 3, when most of the wave is out the gates burst open
+function maybeSurge(G) {
+  if (G.wave < 3 || G.surged || !G.queueTotal || G.bossPending || G.boss) return;
+  if (G.queue.length > G.queueTotal * 0.2) return;
+  G.surged = true;
+  const w = G.wave, n = Math.round(G.queueTotal * (0.55 + Math.min(0.45, w * 0.03)));
+  const MX = World.stage.mix, add = [];
+  for (let i = 0; i < n; i++) { const r = Math.random(); add.push(r < 0.68 ? 'wraith' : r < 0.68 + 0.14 * MX.scam ? 'scam' : r < 0.9 ? 'drone' : 'enforcer'); }
+  G.queue.push(...add.map(t => ({ t, elite: Math.random() < Math.min(0.5, G.epoch * 0.2) })));
+  G.surgeT = 7; G.spawnT = 0.3;
+  G.banner('FINAL SURGE', n + ' HOSTILES BREACHING ALL GATES', C.RD2, 2.6);
+  Audio.siren(); FX.shake(0.3);
 }
 
 // ---- 45_bosses.js
@@ -2761,7 +2897,7 @@ function killBoss(e) {
 // ---------------------------------------------------------------------------
 // HELPERS: sentry turrets, HODL companion drone, EMP grenades, railgun
 // ---------------------------------------------------------------------------
-const TURRET_SLOTS = [[226, 336], [350, 336], [288, 388], [288, 250], [198, 260], [378, 380]];
+const TURRET_SLOTS = [[226, 336], [350, 336], [288, 388], [288, 250], [198, 260], [378, 380]].map(([x, y]) => [x + OX, y]);
 function nearestEnemy(x, y, range) {
   let best = null, bd = range * range;
   for (const e of G.enemies) { if (e.dead || !e.entered) continue; const d = dist2(x, y, e.x, e.y - (e.hb ? 14 : 0)); if (d < bd) { bd = d; best = e; } }
@@ -3292,7 +3428,7 @@ const PASSIVES = {
 };
 const WPN_BONUS = {
   pistol: ['+1 PULSE BOLT', '+1 PULSE BOLT'], smg: ['+1 CHAIN JUMP', '+1 CHAIN JUMP'],
-  shotgun: ['+3 PELLETS', '+3 PELLETS'], rail: ['WIDER BEAM', 'DOUBLE BEAM'],
+  shotgun: ['+3 PELLETS', '+3 PELLETS'], rail: ['WIDER BEAM', 'DOUBLE BEAM'], launcher: ['+8 BLAST RADIUS', '+8 BLAST RADIUS'], flamer: ['+1 FLAME, LONGER BURN', '+1 FLAME, LONGER BURN'], minigun: ['FASTER SPIN-UP', 'FASTER SPIN-UP'],
 };
 const MAXL = 5;
 const xpNeed = lv => 5 + lv * 4 + Math.floor(lv * lv * 0.45);
@@ -3304,7 +3440,7 @@ const EVOS = {
 };
 
 function initSkills(p) {
-  Object.assign(p, { lvl: 1, xp: 0, skills: {}, pas: {}, evo: {}, wl: { pistol: 1, smg: 1, shotgun: 1, rail: 1 }, spdMult: 1, magBonus: 0, armorX: 0, rateMult: 1, reloadMult: 1, crit: 0, sk: { orbA: 0, orbHit: new Map(), auraT: 0, boltT: 2, novaT: 3 } });
+  Object.assign(p, { lvl: 1, xp: 0, skills: {}, pas: {}, evo: {}, wl: { pistol: 1, smg: 1, shotgun: 1, rail: 1, launcher: 1, flamer: 1, minigun: 1 }, spdMult: 1, magBonus: 0, armorX: 0, rateMult: 1, reloadMult: 1, crit: 0, sk: { orbA: 0, orbHit: new Map(), auraT: 0, boltT: 2, novaT: 3 } });
 }
 function gainXP(n) {
   const p = G.player; p.xp += n * (1 + 0.1 * Meta.l('growth'));
@@ -3786,6 +3922,9 @@ const Input = { k: {}, pressed: {}, mb: [false, false, false], clicked: false, v
 const SHOP = [
   { id: 'smg', name: 'LIGHTNING SMG', desc: 'RAPID FIRE. HITS CHAIN-ARC TO 2 NEARBY TARGETS.', cost: () => 150, avail: p => !p.owned.smg, buy: p => { p.owned.smg = true; p.weapon = 'smg'; p.ammo.smg = playerMag(p, 'smg'); }, tag: p => p.owned.smg ? 'OWNED [2]' : null },
   { id: 'shotgun', name: 'COLD-STORAGE SHOTGUN', desc: '8-PELLET SPREAD. MASSIVE KNOCKBACK. CLEARS SWARMS.', cost: () => 220, avail: p => !p.owned.shotgun, buy: p => { p.owned.shotgun = true; p.weapon = 'shotgun'; p.ammo.shotgun = playerMag(p, 'shotgun'); }, tag: p => p.owned.shotgun ? 'OWNED [3]' : null },
+  { id: 'launcher', name: 'BLOCK BOMBER', desc: 'GRENADE LAUNCHER. SHELLS BURST IN A WIDE BLAST.', cost: () => 260, avail: p => !p.owned.launcher, buy: p => { p.owned.launcher = true; p.weapon = 'launcher'; p.ammo.launcher = playerMag(p, 'launcher'); }, tag: p => p.owned.launcher ? 'OWNED [5]' : null },
+  { id: 'flamer', name: 'FEE BURNER', desc: 'FLAMETHROWER. PIERCES CROWDS, SETS THEM BURNING.', cost: () => 240, avail: p => !p.owned.flamer, buy: p => { p.owned.flamer = true; p.weapon = 'flamer'; p.ammo.flamer = playerMag(p, 'flamer'); }, tag: p => p.owned.flamer ? 'OWNED [6]' : null },
+  { id: 'minigun', name: 'HASH CANNON', desc: 'MINIGUN. SPINS UP TO A BULLET STORM. SLOWS YOU WHILE FIRING.', cost: () => 380, avail: p => !p.owned.minigun, buy: p => { p.owned.minigun = true; p.weapon = 'minigun'; p.ammo.minigun = playerMag(p, 'minigun'); }, tag: p => p.owned.minigun ? 'OWNED [7]' : null },
   { id: 'rail', name: 'HASH RAILGUN', desc: 'CHARGED BEAM PIERCES EVERY TARGET IN LINE. BOSS KILLER.', cost: () => 300, avail: p => !p.owned.rail, buy: p => { p.owned.rail = true; p.weapon = 'rail'; p.ammo.rail = playerMag(p, 'rail'); }, tag: p => p.owned.rail ? 'OWNED [4]' : null },
   { id: 'turret', name: 'SENTRY TURRET', desc: 'AUTO-TURRET GUARDS THE NODE. UP TO 4.', cost: () => Math.round(140 * Math.pow(1.35, G.turrets.length)), avail: () => G.turrets.length < 4, buy: () => { const s = TURRET_SLOTS[G.turrets.length]; G.turrets.push({ x: s[0], y: s[1], aim: 0, cd: 0, flash: 0 }); FX.ring(s[0], s[1], 16, C.CY, 0.4); }, lvl: () => G.turrets.length, max: 4 },
   { id: 'buddy', name: 'HODL DRONE', desc: 'COMPANION DRONE ORBITS YOU AND SNIPES HOSTILES.', cost: () => 200, avail: () => !G.buddy, buy: p => { G.buddy = { x: p.x, y: p.y, t: 0, cd: 0 }; }, tag: () => G.buddy ? 'ACTIVE' : null },
@@ -3856,6 +3995,7 @@ const G = {
     for (let i = 0; i < nW; i++) q.push('wraith'); for (let i = 0; i < nD; i++) q.push('drone'); for (let i = 0; i < nE; i++) q.push('enforcer'); for (let i = 0; i < nS; i++) q.push('scam'); for (let i = 0; i < nH; i++) q.push('hacker'); for (let i = 0; i < nL; i++) q.push('liquidator');
     for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
     this.queue = q.map(t => ({ t, elite: Math.random() < eliteP }));
+    this.queueTotal = this.queue.length; this.surged = false; this.surgeT = 0;
     this.spawnT = 1.2; this.spawnGap = Math.max(0.35, 1.3 - w * 0.06);
   },
   halving() {
@@ -3911,14 +4051,14 @@ const G = {
     if (!frozen) {
       if (this.phase === 'inter') { this.interT -= dt; if (this.interT <= 0) this.startWave(); }
       else {
-        this.spawnT -= dt;
+        this.spawnT -= dt; this.surgeT = (this.surgeT || 0) - dt; maybeSurge(this);
         if (this.queue.length && this.spawnT <= 0) {
-          const gate = pick(World.gates.slice(0, 4).concat(World.gates)), grp = rndi(2, 4 + Math.floor(this.wave / 2));
+          const gate = pick(World.gates.slice(0, 4).concat(World.gates)), grp = rndi(2, 4 + Math.floor(this.wave / 2)) + (this.surgeT > 0 ? 3 : 0);
           for (let gi = 0; gi < grp && this.queue.length; gi++) {
             const s = this.queue.shift(); const g = s.t === 'enforcer' && gate === World.gates[4] ? World.gates[0] : gate;
             spawnEnemy(s.t, g, s.elite);
           }
-          this.spawnT = this.spawnGap * rnd(0.6, 1.4);
+          this.spawnT = this.spawnGap * rnd(0.6, 1.4) * (this.surgeT > 0 ? 0.35 : 1);
         }
         if (this.bossPending) { this.bossT -= dt; if (this.bossT <= 0) { const g = this.bossPending !== 'printer' ? World.gates[4] : pick(World.gates.slice(0, 4)); spawnEnemy(this.bossPending, g, false); this.bossPending = null; } }
         if (!this.queue.length && !this.enemies.length && !this.bossPending && !this.timers.length) this.endWave();
@@ -4267,7 +4407,8 @@ function enemySprite(e) {
 function drawProj(ctx, b) { /* bodies are drawn in emissive pass; ground shadow dot here */ ctx.fillStyle = PAL[C.K]; ctx.globalAlpha = 0.4; ctx.fillRect(Math.round(b.x), Math.round(b.y), 2, 1); ctx.globalAlpha = 1; }
 function drawProjGlow(ctx, b) {
   const x = Math.round(b.x), y = Math.round(b.y - b.z), sp = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / sp, dy = b.vy / sp;
-  if (b.kind === 'pulse') { ctx.fillStyle = PAL[C.CY]; pxLine(ctx, x - dx * 7, y - dy * 7, x, y); ctx.fillStyle = PAL[C.CY2]; pxLine(ctx, x - dx * 3, y - dy * 3, x, y); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
+  if (drawProj2(ctx, b, x, y)) { }
+  else if (b.kind === 'pulse') { ctx.fillStyle = PAL[C.CY]; pxLine(ctx, x - dx * 7, y - dy * 7, x, y); ctx.fillStyle = PAL[C.CY2]; pxLine(ctx, x - dx * 3, y - dy * 3, x, y); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
   else if (b.kind === 'spark') { ctx.fillStyle = PAL[C.OR2]; pxLine(ctx, x - dx * 5, y - dy * 5, x, y); ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); }
   else if (b.kind === 'pellet') { ctx.fillStyle = PAL[C.BTC]; pxLine(ctx, x - dx * 3, y - dy * 3, x, y); ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); }
   else if (b.kind === 'bill') { ctx.fillStyle = PAL[C.GR1]; ctx.fillRect(x - 2, y - 1, 5, 3); ctx.fillStyle = PAL[C.GR]; ctx.fillRect(x - 1, y - 1, 3, 2); ctx.fillStyle = PAL[C.GR2]; ctx.fillRect(x, y - 1, 1, 1); }
@@ -4365,7 +4506,7 @@ function drawLighting(camX, camY) {
   }
   // dynamic lights
   for (const f of G.flashes) L(f.x, f.y, f.r, f.col, f.int * (f.life / f.max));
-  for (const b of G.proj) L(b.x, b.y - b.z, b.kind === 'pellet' ? 14 : 22, b.kind === 'bill' ? 'gr' : b.kind === 'qbit' ? 'mg' : b.kind === 'pred' ? 'cy' : b.owner === 'e' ? 'rd' : b.kind === 'pulse' ? 'cy' : 'or', 0.7);
+  for (const b of G.proj) L(b.x, b.y - b.z, b.kind === 'pellet' || b.kind === 'flame' ? 14 : b.kind === 'shell' ? 18 : 22, b.kind === 'bill' ? 'gr' : b.kind === 'qbit' ? 'mg' : b.kind === 'pred' ? 'cy' : b.owner === 'e' ? 'rd' : b.kind === 'pulse' ? 'cy' : 'or', 0.7);
   for (const bm of G.beams) { const n = 6; for (let i = 0; i <= n; i++) L(lerp(bm.x0, bm.x1, i / n), lerp(bm.y0, bm.y1, i / n), 34, bm.col, bm.life / bm.max); }
   for (const tu of G.turrets) L(tu.x, tu.y - 8, 26, 'cy', 0.45);
   if (G.buddy && p.dead <= 0) L(G.buddy.x, G.buddy.y - 16, 26, 'or', 0.5);
@@ -4457,11 +4598,11 @@ function drawHUD(ctx, t, camX, camY) {
     for (let i = 0; i < mag; i++) { const x = 9 + (i % Math.floor(110 / gap)) * gap, y = 29 + Math.floor(i / Math.floor(110 / gap)) * 5; ctx.fillStyle = PAL[i < am ? (am / mag < 0.25 ? C.RD2 : C.OR2) : C.SL2]; ctx.fillRect(x, y, pw, 4); }
   }
   // weapon slots
-  WEAPON_ORDER.forEach((w, i) => { const x = 4 + i * 14, y = 45; panel(ctx, x, y, 12, 10, p.weapon === w ? C.BTC : C.SL3, C.K, 0.7); text(ctx, String(i + 1), x + 4, y + 2, p.owned[w] ? (p.weapon === w ? C.OR3 : C.PALE) : C.SL3, 'l', 1, -1); });
-  panel(ctx, 96, 45, 30, 10, C.CY, C.K, 0.7); text(ctx, 'LV' + p.lvl, 98, 47, C.CY2, 'l', 1, -1);
+  WEAPON_ORDER.forEach((w, i) => { const x = 4 + i * 10, y = 45; panel(ctx, x, y, 9, 10, p.weapon === w ? C.BTC : C.SL3, C.K, 0.7); text(ctx, String(i + 1), x + 3, y + 2, p.owned[w] ? (p.weapon === w ? C.OR3 : C.PALE) : C.SL3, 'l', 1, -1); });
+  panel(ctx, 100, 45, 26, 10, C.CY, C.K, 0.7); text(ctx, 'LV' + p.lvl, 102, 47, C.CY2, 'l', 1, -1);
   // skill pips
   Object.keys(SKILLS).forEach((id, i) => { const l = p.skills[id] || 0; if (!l) return; const x = 4 + i * 30, y = 58; panel(ctx, x, y, 28, 9, SKILLS[id].col, C.K, 0.6); text(ctx, p.evo[id] ? id.slice(0, 2) + '*' : id.slice(0, 2) + l, x + 3, y + 1, p.evo[id] ? C.OR3 : SKILLS[id].col, 'l', 1, -1); });
-  panel(ctx, 62, 45, 30, 10, (p.emp || 0) > 0 ? C.CY1 : C.SL3, C.K, 0.7); text(ctx, 'Q:' + (p.emp || 0), 65, 47, (p.emp || 0) > 0 ? C.CY2 : C.SL4, 'l', 1, -1);
+  panel(ctx, 76, 45, 22, 10, (p.emp || 0) > 0 ? C.CY1 : C.SL3, C.K, 0.7); text(ctx, 'Q:' + (p.emp || 0), 78, 47, (p.emp || 0) > 0 ? C.CY2 : C.SL4, 'l', 1, -1);
   if (G.boss && !G.boss.dead) {
     const B = G.boss, bw = 220, bx = Math.round(VW / 2 - bw / 2), by = 36;
     const BI = BOSS_INFO[B.type], q = B.type === 'quantum';
@@ -4480,7 +4621,7 @@ function drawHUD(ctx, t, camX, camY) {
   const nextHalvingWave = Math.floor(G.wave / 3) * 3 + 4 - (G.phase === 'inter' && G.wave % 3 === 0 && G.wave > 0 ? 3 : 0);
   text(ctx, 'HALVING W' + nextHalvingWave, cx + 78, 17, hcol, 'r');
   { const d = DayNight.day() > 0.5, wcol = Weather.kind === 'storm' ? stormOf().col : WEATHER[Weather.kind].col;
-    const tx = 4, ty = 56; panel(ctx, tx, ty, 122, 11, d ? C.OR1 : C.SL3); ctx.fillStyle = PAL[d ? C.OR3 : C.PALE];
+    const tx = 4, ty = 69; panel(ctx, tx, ty, 122, 11, d ? C.OR1 : C.SL3); ctx.fillStyle = PAL[d ? C.OR3 : C.PALE];
     pxRing(ctx, tx + 7, ty + 5, 2, 1); if (d) ctx.fillRect(tx + 6, ty + 4, 3, 3); else { ctx.fillStyle = PAL[C.K]; ctx.fillRect(tx + 8, ty + 3, 2, 3); }
     text(ctx, DayNight.clock(), tx + 13, ty + 2, d ? C.OR3 : C.PALE); text(ctx, Weather.name(), tx + 118, ty + 2, Weather.kind === 'storm' && Math.floor(t * 3) % 2 ? C.WHITE : wcol, 'r');}
   // --- wallet (top-right)

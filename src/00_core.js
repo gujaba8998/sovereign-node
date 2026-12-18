@@ -2,12 +2,15 @@
 // ============================================================================
 // SOVEREIGN NODE — core constants, palette, math, pixel font
 // ============================================================================
-const TS = 16, MAP = 36, WORLD = MAP * TS, VH = 270;
+const TS = 16, MAP = 52, WORLD = MAP * TS, VH = 270;
+// the original 576px district is centred horizontally in the bigger map: OX shifts its local coordinates
+const OX = 128;
+const md = (a, m) => ((a % m) + m) % m;
 // phones: coarse pointer. Widen the virtual screen to the phone's aspect (up to the whole map width) so there are no black side bars.
 const IS_TOUCH = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
 const VW = (() => {
   if (!IS_TOUCH) return 480;
-  try { const a = Math.max(screen.width, screen.height) / Math.min(screen.width, screen.height); return Math.max(480, Math.min(WORLD, Math.round(VH * a / 2) * 2)); } catch (e) { return 480; }
+  try { const a = Math.max(screen.width, screen.height) / Math.min(screen.width, screen.height); return Math.max(480, Math.min(640, Math.round(VH * a / 2) * 2)); } catch (e) { return 480; }
 })();
 
 // 32-colour cypherpunk palette

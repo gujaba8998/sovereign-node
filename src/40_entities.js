@@ -52,7 +52,7 @@ const FX = {
 function makePlayer() {
   const p = {
     x: World.node.x, y: World.node.y + 46, vx: 0, vy: 0, r: 5, hp: 100, maxhp: 100, aim: 0, dir: 0, flip: false,
-    animT: 0, moving: false, weapon: 'pistol', owned: { pistol: true }, ammo: { pistol: 12, smg: 40, shotgun: 6, rail: 4 }, emp: 1,
+    animT: 0, moving: false, weapon: 'pistol', owned: { pistol: true }, ammo: { pistol: 12, smg: 40, shotgun: 6, rail: 4, launcher: 4, flamer: 70, minigun: 140 }, spin: 0, emp: 1,
     reloading: 0, reloadMax: 1, cd: 0, meleeCd: 0, meleeT: 0, recoil: 0, inv: 0, dead: 0, flash: 0,
     helmet: 0, armor: 0, dmgMult: 1, magMult: 1, muzzle: 0, step: 0,
   };
@@ -71,7 +71,7 @@ function updatePlayer(p, dt) {
   let my = (I.k.KeyS || I.k.ArrowDown ? 1 : 0) - (I.k.KeyW || I.k.ArrowUp ? 1 : 0);
   const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
   if (Touch.on) { const [tx, ty] = touchMove(); if (tx || ty) { mx = tx; my = ty; } }
-  const spd = 86 * p.spdMult * (Weather.storming() && stormOf().slow || 1), acc = 14;
+  const spd = 86 * p.spdMult * (Weather.storming() && stormOf().slow || 1) * (p.weapon === 'minigun' && p.firing ? 0.62 : 1), acc = 14;
   p.vx = lerp(p.vx, mx * spd, Math.min(1, acc * dt)); p.vy = lerp(p.vy, my * spd, Math.min(1, acc * dt));
   p.x += p.vx * dt; p.y += p.vy * dt;
   World.collideCircle(p, p.r);
@@ -99,9 +99,11 @@ function updatePlayer(p, dt) {
     if (p.reloading <= 0) { p.ammo[p.weapon] = playerMag(p, p.weapon); Audio.osc('square', 1100, 1100, 0.03, 0.05); }
   }
   if (I.pressed.KeyR && p.reloading <= 0 && p.ammo[p.weapon] < playerMag(p, p.weapon)) startReload(p);
-  for (let i = 0; i < 4; i++) if (I.pressed['Digit' + (i + 1)] && p.owned[WEAPON_ORDER[i]] && p.weapon !== WEAPON_ORDER[i]) { p.weapon = WEAPON_ORDER[i]; p.reloading = 0; p.cd = 0.15; Audio.pump(); }
+  for (let i = 0; i < WEAPON_ORDER.length; i++) if (I.pressed['Digit' + (i + 1)] && p.owned[WEAPON_ORDER[i]] && p.weapon !== WEAPON_ORDER[i]) { p.weapon = WEAPON_ORDER[i]; p.reloading = 0; p.cd = 0.15; Audio.pump(); }
   if (I.wheel) { const own = WEAPON_ORDER.filter(w => p.owned[w]); if (own.length > 1) { const i = own.indexOf(p.weapon); p.weapon = own[(i + (I.wheel > 0 ? 1 : own.length - 1)) % own.length]; p.reloading = 0; p.cd = 0.15; Audio.pump(); } }
   // fire
+  p.spin = p.weapon === 'minigun' && firing && p.reloading <= 0 ? Math.min(1, p.spin + dt / (0.8 - wBonus(p, 'minigun') * 0.2)) : Math.max(0, p.spin - dt * 1.5);
+  p.firing = firing;
   if (firing && p.cd <= 0 && p.reloading <= 0 && p.meleeT <= 0) {
     if (p.ammo[p.weapon] > 0) fireWeapon(p, W);
     else { if (!Touch.on) Audio.empty(); startReload(p); }
@@ -119,21 +121,23 @@ function muzzlePos(p) {
 }
 function fireWeapon(p, W) {
   const wn = p.weapon, bon = wBonus(p, wn), dm = wDmg(p, wn);
-  p.cd = W.rate * wRate(p, wn); p.ammo[p.weapon]--; p.recoil = W.recoil; p.muzzle = 0.05;
+  p.cd = (wn === 'minigun' ? lerp(0.22, W.rate, p.spin) : W.rate) * wRate(p, wn); p.ammo[p.weapon]--; p.recoil = W.recoil; p.muzzle = 0.05;
   const [mx, my] = muzzlePos(p);
   if (W.hitscan) railShot(p, mx, my);
-  else for (let i = 0, np = W.pellets + (wn === 'shotgun' ? bon * 3 : wn === 'pistol' ? bon : 0); i < np; i++) {
+  else for (let i = 0, np = W.pellets + (wn === 'shotgun' ? bon * 3 : wn === 'pistol' ? bon : wn === 'flamer' ? 1 + bon : 0); i < np; i++) {
     const a = wn === 'pistol' && np > 1 ? p.aim + (i - (np - 1) / 2) * 0.09 : p.aim + rnd(-W.spread, W.spread);
     const sp = W.spd * (W.pellets > 1 ? rnd(0.85, 1.1) : 1);
-    G.proj.push({ x: mx, y: my + 11, z: 11, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: W.life * (W.pellets > 1 ? rnd(0.8, 1.1) : 1), dmg: W.dmg * p.dmgMult * dm, kb: W.kb, owner: 'p', kind: W.proj, wpn: p.weapon, chain: W.chain ? W.chain + (wn === 'smg' ? bon : 0) : 0, px: mx, py: my + 11 });
+    G.proj.push({ x: mx, y: my + 11, z: 11, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: W.life * (W.pellets > 1 ? rnd(0.8, 1.1) : 1), dmg: W.dmg * p.dmgMult * dm, kb: W.kb, owner: 'p', kind: W.proj, wpn: p.weapon, chain: W.chain ? W.chain + (wn === 'smg' ? bon : 0) : 0, px: mx, py: my + 11 , bon: bon});
   }
   FX.flash(mx, my + 11, p.weapon === 'shotgun' || p.weapon === 'rail' ? 70 : 46, p.weapon === 'pistol' || p.weapon === 'rail' ? 'cy' : 'or', 0.06, 1.2);
   FX.shake(W.kick * 0.04, -Math.cos(p.aim) * W.kick, -Math.sin(p.aim) * W.kick);
   // ejected casing (brass for SG/SMG, energy cell for pistol)
   const ea = p.aim + (Math.cos(p.aim) > 0 ? -Math.PI / 2 : Math.PI / 2) + rnd(-0.4, 0.4);
   const ccol = p.weapon === 'pistol' || p.weapon === 'rail' ? C.CY : p.weapon === 'shotgun' ? C.RD : C.OR2;
-  FX.part({ x: p.x, y: p.y, z: 12, vx: Math.cos(ea) * rnd(30, 60), vy: Math.sin(ea) * rnd(15, 30), vz: rnd(40, 70), g: 320, life: 6, max: 6, col: ccol, kind: 'casing', drag: 0.98, bounce: 2, size: p.weapon === 'shotgun' ? 2 : 1 });
-  if (p.weapon === 'pistol') Audio.pistol(); else if (p.weapon === 'smg') Audio.smg(); else if (p.weapon === 'shotgun') Audio.shotgun();
+  if (p.weapon !== 'flamer') FX.part({ x: p.x, y: p.y, z: 12, vx: Math.cos(ea) * rnd(30, 60), vy: Math.sin(ea) * rnd(15, 30), vz: rnd(40, 70), g: 320, life: 6, max: 6, col: ccol, kind: 'casing', drag: 0.98, bounce: 2, size: p.weapon === 'shotgun' ? 2 : 1 });
+  if (p.weapon === 'pistol') Audio.pistol(); else if (p.weapon === 'smg' || p.weapon === 'minigun') Audio.smg(); else if (p.weapon === 'shotgun') Audio.shotgun();
+  else if (p.weapon === 'launcher') { Audio.osc('sine', 180, 60, 0.18, 0.35); Audio.noise(0.12, 0.2, 'lowpass', 1200, 200); }
+  else if (p.weapon === 'flamer' && Audio.ok('flame', 90)) Audio.noise(0.12, 0.09, 'bandpass', 900, 500, 0.8);
   if (p.ammo[p.weapon] <= 0) setTimeout(() => { if (G.player === p && p.reloading <= 0 && p.ammo[p.weapon] <= 0) startReload(p); }, 160);
 }
 function melee(p) {
@@ -237,7 +241,7 @@ function enemyMove(e, tx, ty, spd, dt) {
 }
 function updateEnemy(e, dt) {
   const p = G.player, N = World.nearNode(e.x, e.y) || World.node;
-  e.t += dt; if (e.flash > 0) e.flash--; e.stun -= dt;
+  e.t += dt; if (e.flash > 0) e.flash--; e.stun -= dt; updateBurn(e, dt);
   // knockback velocity
   e.x += e.kvx * dt; e.y += e.kvy * dt; const kd = Math.pow(0.0008, dt); e.kvx *= kd; e.kvy *= kd;
   if (!e.entered && dist(e.x, e.y, e.entry.x, e.entry.y) < 10) e.entered = true;
@@ -333,9 +337,12 @@ function updateProj(b, dt) {
   const steps = 3;
   for (let s = 0; s < steps; s++) {
     b.px = b.x; b.py = b.y;
+    if (b.kind === 'flame') flameStep(b, dt / steps);
     b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
     const blk = World.pointBlocked(b.x, b.y);
     if (blk && !(b.owner === 'e' && blk.type === 'node') && !(b.owner === 'p' && blk.friendly)) {
+      if (b.kind === 'shell') { b.x = b.px; b.y = b.py; shellBoom(b); return; }
+      if (b.kind === 'flame') { b.life = 0; return; }
       FX.sparks(b.x, b.y, b.z, 5, b.owner === 'e' ? [C.RD, C.RD2] : [C.OR2, C.WHITE, C.CY2], 80, Math.atan2(-b.vy, -b.vx), 1);
       FX.flash(b.x, b.y, 18, b.owner === 'e' ? 'rd' : 'or', 0.05); Audio.clink();
       b.life = 0; return;
@@ -343,7 +350,9 @@ function updateProj(b, dt) {
     if (b.owner === 'p') {
       for (const e of G.enemies) {
         if (e.dead) continue;
-        if (enemyHit(e, b.x, b.y, b.kind === 'pellet' ? 2 : 1)) {
+        if (enemyHit(e, b.x, b.y, b.kind === 'pellet' || b.kind === 'flame' ? 3 : 1)) {
+          if (b.kind === 'shell') { shellBoom(b); return; }
+          if (b.kind === 'flame') { flameHit(b, e); continue; }
           const sp = Math.hypot(b.vx, b.vy) || 1;
           hurtEnemy(e, b.dmg, b.vx / sp, b.vy / sp, b.kb, b.wpn);
           FX.sparks(b.x, b.y, b.z, b.kind === 'pellet' ? 3 : 5, b.kind === 'pulse' ? [C.CY, C.CY2, C.WHITE] : [C.OR2, C.OR3, C.WHITE], 90, Math.atan2(b.vy, b.vx), 0.6);
@@ -358,6 +367,7 @@ function updateProj(b, dt) {
     }
   }
   b.life -= dt;
+  if (b.kind === 'shell' && b.life <= 0) shellBoom(b);
   if (b.kind === 'spark' && Math.random() < 0.4) FX.part({ x: b.x, y: b.y, z: b.z, vx: rnd(-20, 20), vy: rnd(-20, 20), vz: 0, life: 0.12, max: 0.12, col: pick([C.CY2, C.OR3]), em: true });
 }
 function chainArc(src, dmg, n) {

@@ -63,7 +63,7 @@ const LAYOUTS = {
     },
     puddles: [{ x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 }, { x: 200, y: 420, rx: 26, ry: 9 }, { x: 70, y: 300, rx: 15, ry: 6 }],
     props(W, P, A) {
-      W.addProp('water', 79, 540, null, [158, 24], { shoot: false }); W.addProp('water', 223, 540, null, [54, 24], { shoot: false });
+      W.addProp('water', 15, 540, null, [286, 24], { shoot: false }); W.addProp('water', 223, 540, null, [54, 24], { shoot: false });
       W.addProp('boat', 70, 532, A.boat, null); W.addProp('boat', 226, 530, A.boat, null, { flip: true });
       W.addRoof(152, 172, 80, 34, 30, 'bus');
       W.addRoof(380, 438, 84, 44, 30, 'market'); W.addRoof(476, 438, 84, 44, 30, 'market'); W.addRoof(470, 504, 90, 40, 30, 'market');
@@ -102,18 +102,18 @@ const LAYOUTS = {
   // San Salvador: Bitcoin Beach — sand, surf line, thatch beach shacks
   sv: {
     zone(x, y) {
-      const shore = 548 + Math.sin(x * 0.05) * 5;
+      const shore = WORLD - 44 + Math.sin(x * 0.05) * 5;
       if (y >= shore) return 'surf';
       if (y >= 470 - Math.sin(x * 0.03) * 8) return 'sand';
     },
     floor(z, x, y, n, g) {
-      const shore = 548 + Math.sin(x * 0.05) * 5;
+      const shore = WORLD - 44 + Math.sin(x * 0.05) * 5;
       if (z === 'surf') return y < shore + 3 ? C.PALE : waterPx(x, y, n, g);
       if (z === 'sand') { let t = 0.45 + n * 0.35 + (g - 0.5) * 0.3; if (y > shore - 8) t -= 0.25; return Pnt.rampAt([C.BR1, C.BR2, C.OR1, C.OR2], t, x, y); }
     },
     puddles: [{ x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 }, { x: 200, y: 420, rx: 26, ry: 9 }],
     noFence: true,
-    after(ctx) { text(ctx, 'BITCOIN BEACH', 340, 528, C.BR1, 'c'); text(ctx, 'BITCOIN BEACH', 340, 527, C.OR3, 'c'); },
+    after(ctx) { text(ctx, 'BITCOIN BEACH', 340 + OX, 700, C.BR1, 'c'); text(ctx, 'BITCOIN BEACH', 340 + OX, 699, C.OR3, 'c'); },
     props(W, P, A) {
       W.addProp('car', 120, 256, P.car, [46, 13]);
       W.addRoof(372, 438, 96, 44, 32, 'thatch'); W.addRoof(36, 428, 92, 40, 32, 'thatch');
@@ -133,14 +133,14 @@ const LAYOUTS = {
       if (z === 'curb') return y === 400 || y === 455 ? C.K : C.SL5;
       if (z === 'road2') {
         let ci = Pnt.rampAt([C.K, C.MID, C.SL1, C.SL2, C.SL3], 0.28 + n * 0.28 + (g - 0.5) * 0.18, x, y);
-        if ((y === 428 || y === 430) && (x % 32) < 18) ci = C.OR2;
-        if (((x >= 150 && x < 202) || (x >= 406 && x < 458)) && (x % 10) < 6) ci = Pnt.rampAt([C.SL4, C.SL5, C.SL6], 0.3 + n * 0.6, x, y);
+        if ((y === 428 || y === 430) && md(x, 32) < 18) ci = C.OR2;
+        if (((x >= 150 && x < 202) || (x >= 406 && x < 458)) && md(x, 10) < 6) ci = Pnt.rampAt([C.SL4, C.SL5, C.SL6], 0.3 + n * 0.6, x, y);
         for (const [vx, vy] of US_VENTS) if (inEll(x, y, vx, vy, 6, 3)) ci = ((x + y) & 1) ? C.K : C.SL3;
         return ci;
       }
     },
     puddles: [{ x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 }, { x: 520, y: 500, rx: 22, ry: 8 }, { x: 90, y: 520, rx: 20, ry: 7 }],
-    tick(dt) { for (const v of US_VENTS) if (Math.random() < dt * 3) FX.smoke(v[0] + rnd(-3, 3), v[1], 2, 1, Math.random() < 0.5 ? C.SL4 : C.SL3); },
+    tick(dt) { for (const v of US_VENTS) if (Math.random() < dt * 3) FX.smoke(v[0] + OX + rnd(-3, 3), v[1], 2, 1, Math.random() < 0.5 ? C.SL4 : C.SL3); },
     props(W, P, A) {
       W.addProp('car', 250, 436, A.taxi, [46, 13]); W.addProp('car', 520, 446, A.taxi, [46, 13], { flip: true }); W.addProp('car', 60, 446, P.car, [46, 13]);
       W.addRoof(40, 478, 72, 34, 30, 'bus');
@@ -153,3 +153,22 @@ const LAYOUTS = {
   },
 };
 const US_VENTS = [[96, 424], [340, 440], [520, 416]];
+
+// --- outer districts of the bigger map (local coords: x -128..704, y up to WORLD) ---
+const OUTER_SPOTS = [[-70, 240], [-90, 430], [-60, 560], [640, 270], [660, 470], [620, 600], [70, 640], [250, 720], [380, 650], [560, 720], [-80, 740], [680, 770], [130, 780], [470, 790]];
+const OUTER_LAMPS = [[-100, 300, 1], [650, 340, 0], [150, 620, 0], [430, 700, 1], [620, 690, 1], [-60, 660, 0], [300, 770, 0]];
+const OUTER_ROOF = { th: 'market', jp: 'market', sv: 'thatch', us: 'bus' };
+function placeOuterDecor(W, P, A) {
+  const id = W.stage.id;
+  const deco = {
+    th: [(x, y) => W.addProp('car', x, y, A.tuktuk, [34, 10]), (x, y) => W.addProp('cart', x, y, A.cart[0], [24, 8]), (x, y) => W.addProp('crate', x, y, P.crate, [16, 9])],
+    jp: [(x, y) => W.addProp('tree', x, y, A.sakura, [8, 5]), (x, y) => W.addProp('lantern', x, y, A.lantern, [8, 4], { shoot: false }), (x, y) => W.addProp('vending', x, y, A.vending[x & 1], [14, 6])],
+    sv: [(x, y) => W.addProp('tree', x, y, A.palm[0], [6, 4], { anim: A.palm, animRate: 1.2 }), (x, y) => W.addProp('surf', x, y, A.surf[md(x >> 4, 3)], [6, 3], { shoot: false }), (x, y) => W.addProp('cart', x, y, A.cart[0], [24, 8])],
+    us: [(x, y) => W.addProp('car', x, y, A.taxi, [46, 13], { flip: x > 300 }), (x, y) => W.addProp('hydrant', x, y, A.hydrant, [6, 4], { shoot: false }), (x, y) => W.addProp('cart', x, y, A.cart[1], [24, 8])],
+  }[id] || [];
+  OUTER_SPOTS.forEach(([x, y], i) => { if (id === 'th' && y >= 510 && y < 548 && x < 250) return; const f = deco[i % deco.length]; if (f) f(x, y); });
+  for (const [x, y] of [[-40, 380], [700 - 40, 520], [330, 610]]) W.addProp('barrier', x, y, P.barrierS, [18, 8], { shoot: false });
+  W.addRoof(200, 640, 96, 40, 30, OUTER_ROOF[id] || 'garage');
+  W.addRoof(560, 560, 84, 40, 30, id === 'us' ? 'market' : OUTER_ROOF[id] || 'garage');
+  return OUTER_LAMPS;
+}

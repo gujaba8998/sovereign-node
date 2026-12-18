@@ -6,7 +6,7 @@ const REBUILD_COST = { main: 180, extra: 120 };
 
 function paintSlotPlates(ctx) {
   for (const sl of NODE_SLOTS.slice(1)) {
-    const x0 = sl.x - 30, y0 = sl.y - 24, w = 60, h = 32;
+    const x0 = sl.x + OX - 30, y0 = sl.y - 24, w = 60, h = 32;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const edge = x < 2 || y < 2 || x >= w - 2 || y >= h - 2;
       let ci = edge ? ((((x + y) >> 2) & 1) ? C.BTC : C.K) : Pnt.rampAt([C.MID, C.SL1, C.SL2, C.SL3], 0.45 + fbm((x0 + x) / 9, (y0 + y) / 9, 4) * 0.3 - ((x % 15 === 2 || y % 15 === 2) ? 0.4 : 0), x0 + x, y0 + y);
