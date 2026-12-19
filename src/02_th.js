@@ -34,6 +34,7 @@ TH_DICT = {
   'NOM NOM, SCAM COINS!': 'งั่มๆ เหรียญ scam!', 'I EAT RUG PULLS FOR BREAKFAST': 'มื้อเช้ากินเหรียญชิ่งหนี', 'HACKERS TASTE LIKE CHICKEN': 'แฮกเกอร์รสชาติเหมือนไก่',
   'MORE! I AM STILL HUNGRY!': 'อีก! ยังหิวอยู่!', 'BURP. SEE YOU LATER!': 'เอิ้ก อิ่มแล้ว ไว้เจอกัน!', 'TOO FULL. BYE!': 'อิ่มเกิน บาย!',
   'YUM!': 'อร่อย!', 'CHOMP!': 'งับ!', 'REPAIR NODES': 'ซ่อมโหนด', 'STIM PATCH': 'ยาฟื้นเลือด', 'EMP GRENADE X3': 'ระเบิด EMP x3',
+  '(C) 2026 GUJABA. ALL RIGHTS RESERVED.': '© 2026 Gujaba สงวนลิขสิทธิ์',
   'BLOCK HEIGHT': 'ความสูงบล็อก', 'RELOADING': 'กำลังรีโหลด', 'HOSTILES PURGED': 'ศัตรูที่กำจัด', 'CHAIN HALTED': 'เชนหยุดแล้ว',
   'OPERATOR DOWN': 'คุณล้ม!', 'REBOOTED': 'กลับมาแล้ว', 'LEVEL UP!': 'เลเวลอัป!', 'NEW SKILL': 'สกิลใหม่', 'EVOLUTION!': 'วิวัฒนาการ!',
   'CLICK A CARD OR PRESS 1-3': 'คลิกการ์ด หรือกด 1-3', 'TAP A CARD': 'แตะเลือกการ์ด', 'ALL MAXED': 'อัปเต็มหมดแล้ว', 'STACK SATS.': 'เก็บ sats ต่อไป',

@@ -75,3 +75,6 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
   - **Jakk GD** — web shooter: webbed hostiles move at 45% speed (bosses 75%).
   - **Piranya** — orange piranha mascot: dashes and chomps; scam coins and hackers die in one bite.
 - Helper dialogue moves to the bottom of the screen while a boss bar is up.
+
+## License
+© 2026 Gujaba. All rights reserved. See [LICENSE](LICENSE): play and share the link freely; no copying, re-hosting or derivative versions without permission. The real-person characters (Ajarn Tum, P'Ped, Jakk GD, Piranya) may not be used outside this game.
