@@ -154,7 +154,7 @@ function updateCrew(dt) {
     if (K.id === 'ped' && K.cd <= 0) { // dharma pulse
       K.cd = 2.6; G.dharmaT = 3.2;
       if (p.dead <= 0) p.hp = Math.min(p.maxhp, p.hp + 6 + G.wave * 0.5);
-      for (const N of G.nodes) if (N.state === 'alive') N.hp = Math.min(N.maxHp, N.hp + N.maxHp * 0.025);
+      for (const N of G.nodes) if (N.state === 'alive') N.hp = Math.min(N.maxHp, N.hp + N.maxHp * 0.015);
       FX.ring(K.x, K.y - 6, 70, C.OR3, 0.6); FX.ring(p.x, p.y - 6, 18, C.GR2, 0.4);
       Audio.osc('sine', 392, 392, 0.5, 0.05); Audio.osc('sine', 588, 588, 0.5, 0.035, Audio.sfx, 0.08);
     }
@@ -173,7 +173,7 @@ function updateCrew(dt) {
       Audio.osc('square', 220, 90, 0.08, 0.06);
     }
     if (K.id === 'chit') chitHelp(K, dt);
-    if (K.t > 22) { K.state = 'leave'; crewSay(pick(CREW[K.id].bye)); }
+    if (K.t > 16) { K.state = 'leave'; crewSay(pick(CREW[K.id].bye)); }
   }
   if (K.state === 'leave' && d < 8) G.crew = null;
 }

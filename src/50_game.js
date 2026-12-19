@@ -68,7 +68,7 @@ const G = {
     tumSchedule(w); crewSchedule(w);
     const wx = Weather.roll(w, !!boss), nL = wx === 'storm' && w >= 6 ? Math.floor(w / 6) : 0;
     if (wx === 'storm') this.toast(nL ? stormOf().name + ' - ' + stormOf().liq + ' IS COMING. STORM DAMAGES NODES' : stormOf().name + ' - STORM DAMAGES NODES', stormOf().col, 5); else if (w > 1) this.toast('WEATHER: ' + WEATHER[wx].name, WEATHER[wx].col, 3);
-    const wc = w <= 12 ? w : 12 + (w - 12) * 0.55;
+    const wc = w <= 14 ? w : 14 + (w - 14) * 0.85;
     const nW = Math.round((8 + wc * 5 + wc * wc * 0.4) * bm * clamp(1.15 - MX.scam * 0.25, 0.6, 1)), nD = w >= 2 ? Math.round((1 + Math.floor((w - 1) * 0.8)) * bm * MX.drone) : 0, nE = w >= 3 ? Math.round(Math.floor((w - 1) / 2) * bm * MX.enforcer) : 0;
     const nS = w >= 2 ? Math.round((1 + w * 0.9) * bm * MX.scam) : 0, nH = w >= ST.hackFrom ? Math.round((1 + (w - ST.hackFrom) * 0.4) * bm * MX.hacker) : 0;
     if (boss) {
@@ -142,7 +142,7 @@ const G = {
       if (this.phase === 'inter') { this.interT -= dt; if (this.interT <= 0) this.startWave(); }
       else {
         this.spawnT -= dt; this.surgeT = (this.surgeT || 0) - dt; maybeSurge(this);
-        if (this.queue.length && this.spawnT <= 0) {
+        if (this.queue.length && this.spawnT <= 0 && this.enemies.length < MAX_ALIVE) {
           const gate = pick(World.gates.slice(0, 4).concat(World.gates)), grp = rndi(2, 4 + Math.floor(this.wave / 2)) + (this.surgeT > 0 ? 3 : 0);
           for (let gi = 0; gi < grp && this.queue.length; gi++) {
             const s = this.queue.shift(); if (!s) continue; const g = s.t === 'enforcer' && gate === World.gates[4] ? World.gates[0] : gate;
@@ -590,8 +590,10 @@ function drawLighting(camX, camY) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   g.fillStyle = `rgb(${amb[0]},${amb[1]},${amb[2]})`; g.fillRect(0, 0, VW, VH);
   g.globalCompositeOperation = 'lighter';
+  let nL = 0; // light budget: past 110 lights, drop the small ones (pickups, sparks) first
   const L = (x, y, r, col, int = 1) => {
     const sx = Math.round(x - camX), sy = Math.round(y - camY); if (sx + r < 0 || sy + r < 0 || sx - r > VW || sy - r > VH) return;
+    if (++nL > 110 && r < 24) return; if (nL > 200) return;
     const s = Light.spr(Math.round(r / 2) * 2, col);
     while (int > 0) { g.globalAlpha = Math.min(1, int); g.drawImage(s, sx - s.width / 2, sy - s.height / 2); int -= 1; }
   };
@@ -869,6 +871,7 @@ function setupInput() {
   document.addEventListener('visibilitychange', () => { try { if (Audio.ctx) { if (document.hidden) Audio.ctx.suspend(); else Audio.ctx.resume(); } } catch (e) { } }); document.addEventListener('fullscreenchange', () => setTimeout(resize, 50)); addEventListener('orientationchange', () => setTimeout(resize, 200));
 }
 
+const MAX_ALIVE = 150; // keeps late-wave swarms smooth; extra hostiles queue at the gates
 const STEP = 1 / 60; let acc = 0, lastT = 0; const PERF = { frames: 0, t0: 0, fps: 0, worst: 0 };
 function frame(now) {
   requestAnimationFrame(frame);
@@ -878,7 +881,9 @@ function frame(now) {
   if (Touch.portrait) dt = 0;
   if (G.hitstop > 0) { G.hitstop -= dt; dt = 0; }
   acc += dt;
+  let steps = 0;
   while (acc >= STEP) {
+    if (++steps > 3) { acc = 0; break; } // a slow frame drops time instead of snowballing
     Input.wx = Input.vx + G.cam.x; Input.wy = Input.vy + G.cam.y;
     if (window.__bot) window.__bot();
     G.update(STEP);

@@ -103,3 +103,7 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - Lightning Magnet: rare drop that pulls every coin/XP/part on the map to you.
 - Victory: survive wave 21 (final boss = full-power form) to free the country and earn its star; free all 4 for the true ending; or keep going in endless mode.
 - Balance: late-wave counts and epoch HP scaling soften after wave 12; Liquidator starts at wave 6.
+
+## v20
+- Performance: enemy separation and prop collision use spatial hashing (were O(n^2) / every box), max 150 hostiles alive at once (the rest wait at the gates), slow frames drop time instead of piling up updates, light budget, XP shards merge when the floor is crowded. Late-wave frame time about 2.3x faster in a throttled test.
+- Difficulty: waves 15-21 get more and tougher hostiles, final boss 2.8x HP. Helpers visit every other wave for 16 s, P'Ped repairs less, P'Chit's clink heals 25%, Ajarn Tum's rescue cooldown is 150 s.

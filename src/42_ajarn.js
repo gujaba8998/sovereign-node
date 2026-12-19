@@ -85,7 +85,7 @@ function tumRescueCheck(dt) {
   G.tumCd = Math.max(0, (G.tumCd || 0) - dt);
   if (G.phase !== 'wave' || G.tum || G.tumWave || G.tumCd > 0 || G.tumCall > 0) return;
   const c = tumCrisis(); if (!c) return;
-  G.tumWave = true; G.tumCd = 80; tumArrive(c);
+  G.tumWave = true; G.tumCd = 150; tumArrive(c);
 }
 function tumArrive(c) {
   const p = G.player, nodeIn = c && c !== 'player';

@@ -52,7 +52,7 @@ HELPERS.push({ id: 'chit', name: "P'CHIT", col: C.OR2, role: ['BEER: +20% ATK', 
 
 // --- behaviour (called from updateCrew while P'Chit is helping) ---------------------
 function chitHelp(K, dt) {
-  K.talkT = (K.talkT === undefined ? 6 : K.talkT) - dt; if (K.talkT <= 0 && K.t < 20) { K.talkT = 6.5; crewSay(chitNextLine()); }
+  K.talkT = (K.talkT === undefined ? 6 : K.talkT) - dt; if (K.talkT <= 0 && K.t < 15) { K.talkT = 6.5; crewSay(chitNextLine()); }
   const p = G.player;
   K.cd -= dt;
   if (K.cd <= 0) { // flick a bottle cap
@@ -62,7 +62,7 @@ function chitHelp(K, dt) {
   }
   if (K.t > 8 && !K.gave) { K.gave = true; G.pint = { x: clamp(K.x + (K.flip ? -14 : 14), 20, WORLD - 20), y: K.y + 4, t: 0 }; crewSay('HAVE A PINT, ON THE HOUSE!'); FX.ring(G.pint.x, G.pint.y, 18, C.OR3, 0.4); }
   if (!K.cheered && p.dead <= 0 && dist(K.x, K.y, p.x, p.y) < 26) {
-    K.cheered = true; p.hp = Math.min(p.maxhp, p.hp + p.maxhp * 0.4);
+    K.cheered = true; p.hp = Math.min(p.maxhp, p.hp + p.maxhp * 0.25);
     G.pShield = { hp: 40 + G.wave * 3, max: 40 + G.wave * 3, t: 60 };
     FX.pop(p.x, p.y - 34, 'CHEERS!', C.OR3); FX.ring(p.x, p.y - 8, 26, C.OR3, 0.4); FX.sparks(p.x, p.y - 22, 10, 12, [C.WHITE, C.OR3, C.PALE], 70);
     crewSay(CHIT_CATCH); Audio.osc('triangle', 1760, 1760, 0.15, 0.07); Audio.osc('triangle', 2350, 2350, 0.2, 0.05, Audio.sfx, 0.06);

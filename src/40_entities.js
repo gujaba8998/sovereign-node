@@ -13,7 +13,7 @@ const WEAPON_ORDER = ['pistol', 'smg', 'shotgun', 'rail'];
 // FX helpers
 // ---------------------------------------------------------------------------
 const FX = {
-  part(o) { if (G.parts.length < (IS_TOUCH ? 450 : 900)) G.parts.push(Object.assign({ z: 0, vz: 0, g: 0, drag: 0.9, life: 0.5, max: 0.5, col: C.WHITE, em: false, size: 1 }, o)); },
+  part(o) { if (G.parts.length < (IS_TOUCH ? 400 : 600)) G.parts.push(Object.assign({ z: 0, vz: 0, g: 0, drag: 0.9, life: 0.5, max: 0.5, col: C.WHITE, em: false, size: 1 }, o)); },
   sparks(x, y, z, n, cols, spd = 90, dir = null, spread = Math.PI) {
     for (let i = 0; i < n; i++) {
       const a = dir === null ? rnd(0, Math.PI * 2) : dir + rnd(-spread, spread), s = rnd(0.3, 1) * spd;
@@ -184,7 +184,7 @@ function hurtPlayer(p, dmg, dx = 0, dy = 0) {
 // ENEMIES
 // ---------------------------------------------------------------------------
 function spawnEnemy(type, gate, elite) {
-  const ep = G.epoch, m = (1 + Math.min(ep, 4) * 0.4 + Math.max(0, ep - 4) * 0.22 + (G.wave - 1) * 0.07) * (World.stage ? World.stage.diff : 1);
+  const ep = G.epoch, m = (1 + Math.min(ep, 4) * 0.4 + Math.max(0, ep - 4) * 0.22 + (G.wave - 1) * 0.07) * (G.wave >= 15 ? 1 + (G.wave - 14) * 0.07 : 1) * (World.stage ? World.stage.diff : 1);
   const e = { type, x: gate.sx + rnd(-6, 6), y: gate.sy + rnd(-6, 6), entry: { x: gate.ex + rnd(-8, 8), y: gate.ey + rnd(-6, 6) }, entered: false, kvx: 0, kvy: 0, flash: 0, stun: 0, t: rnd(0, 10), dead: false, elite: !!elite, flip: false, atk: 0 };
   if (type === 'wraith') Object.assign(e, { hp: 11 * m, r: 5, spd: rnd(50, 64) * (elite ? 1.3 : 1), kbRes: 0, latched: false, sats: Math.random() < 0.55 ? 1 : 0 });
   if (type === 'drone') Object.assign(e, { hp: 40 * m, r: 6, spd: 60, kbRes: 0.3, z: 16, state: 'move', st: rnd(1, 2), lock: null, sats: 6, orbit: rnd(0, 6.28) });
@@ -323,11 +323,19 @@ function updateEnemy(e, dt) {
 }
 // soft separation so swarms don't stack
 function separateEnemies() {
-  const E = G.enemies;
-  for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) {
-    const a = E[i], b = E[j]; if (a.dead || b.dead || !!a.fly !== !!b.fly) continue;
+  // spatial hash: only test neighbours in the same / adjacent 16px cells (was O(n^2))
+  const E = G.enemies, CS = 16, grid = new Map();
+  for (let i = 0; i < E.length; i++) { const e = E[i]; if (e.dead) continue; const k = ((e.x / CS) | 0) * 4096 + ((e.y / CS) | 0); let c = grid.get(k); if (!c) grid.set(k, c = []); c.push(i); }
+  for (let i = 0; i < E.length; i++) {
+    const a0 = E[i]; if (a0.dead) continue; const cx = (a0.x / CS) | 0, cy = (a0.y / CS) | 0;
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
+      const c = grid.get((cx + ox) * 4096 + cy + oy); if (!c) continue;
+      for (const j of c) { if (j <= i) continue; const a = a0, b = E[j];
+      if (a.dead || b.dead || !!a.fly !== !!b.fly) continue;
     const dx = b.x - a.x, dy = b.y - a.y, r = a.r + b.r, d2 = dx * dx + dy * dy;
     if (d2 < r * r && d2 > 0.01) { const d = Math.sqrt(d2), o = (r - d) / 2, nx = dx / d, ny = dy / d; const wa = a.boss ? 0 : a.type === 'enforcer' ? 0.2 : 1, wb = b.boss ? 0 : b.type === 'enforcer' ? 0.2 : 1; a.x -= nx * o * wa; a.y -= ny * o * wa; b.x += nx * o * wb; b.y += ny * o * wb; }
+      }
+    }
   }
 }
 
@@ -390,6 +398,8 @@ function chainArc(src, dmg, n) {
 // PICKUPS
 // ---------------------------------------------------------------------------
 function dropPickup(type, x, y, val = 1) {
+  // merge XP into a nearby shard once the floor gets crowded (fewer things to draw and light)
+  if (type === 'xp' && G.picks.length > 50) { for (const k of G.picks) if (k.type === 'xp' && k.life > 5 && Math.abs(k.x - x) < 28 && Math.abs(k.y - y) < 28) { k.val += val; return; } }
   const a = rnd(0, Math.PI * 2), s = rnd(20, 60);
   G.picks.push({ type, x, y, z: 8, vx: Math.cos(a) * s * (type === 'xp' ? 0.4 : 1), vy: Math.sin(a) * s * 0.7 * (type === 'xp' ? 0.4 : 1), vz: rnd(50, 90), val, t: 0, life: type === 'coin' ? 40 : type === 'xp' ? 60 : 30 });
 }

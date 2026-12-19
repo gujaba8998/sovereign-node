@@ -60,7 +60,7 @@ function pickHelperCard(c) {
 // ---- victory
 const isFinalWave = w => w === FINAL_WAVE && !G.endless;
 function finalForm(B) {
-  B.hp *= 2.2; B.maxhp = B.hp; B.final = true;
+  B.hp *= 2.8; B.maxhp = B.hp; B.final = true;
   G.banner('FINAL BOSS', 'FULL POWER. FREE ' + World.stage.name + ' FROM FIAT.', C.RD2, 4);
 }
 function winRun() {

@@ -19,7 +19,7 @@ function loadHelpers() {
   return h.length ? h : ['ped', 'jakk', 'piranya'];
 }
 function saveHelpers() { try { localStorage.setItem(HELPER_KEY, JSON.stringify(G.helpers)); } catch (e) { } }
-function helperFor(w) { if (w === 1 && typeof DEMO_HELPER !== 'undefined' && DEMO_HELPER) return DEMO_HELPER; const h = G.helpers || []; return w >= 2 && h.length ? h[(w - 2) % h.length] : null; }
+function helperFor(w) { if (w === 1 && typeof DEMO_HELPER !== 'undefined' && DEMO_HELPER) return DEMO_HELPER; const h = G.helpers || []; return w >= 3 && w % 2 === 1 && h.length ? h[((w - 3) / 2) % h.length] : null; } // a helper visits every other wave
 
 // --- select screen -----------------------------------------------------------
 function crewSelLayout() {

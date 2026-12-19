@@ -266,8 +266,17 @@ const World = {
   },
 
   // ---- collision helpers (foot-level AABBs)
+  boxGridFor(x0, y0, x1, y1) {
+    if (!this._bg || this._bgN !== this.boxes.length) { // static spatial index of foot boxes, 32px cells
+      this._bg = new Map(); this._bgN = this.boxes.length;
+      for (const b of this.boxes) for (let gx = Math.floor(b.bx / 32); gx <= Math.floor((b.bx + b.bw) / 32); gx++) for (let gy = Math.floor(b.by / 32); gy <= Math.floor((b.by + b.bh) / 32); gy++) { const k = gx * 4096 + gy; let c = this._bg.get(k); if (!c) this._bg.set(k, c = []); c.push(b); }
+    }
+    const out = this._bgOut || (this._bgOut = []); out.length = 0; const seen = this._bgSeen || (this._bgSeen = new Set()); seen.clear();
+    for (let gx = Math.floor(x0 / 32); gx <= Math.floor(x1 / 32); gx++) for (let gy = Math.floor(y0 / 32); gy <= Math.floor(y1 / 32); gy++) { const c = this._bg.get(gx * 4096 + gy); if (c) for (const b of c) if (!seen.has(b)) { seen.add(b); out.push(b); } }
+    return out;
+  },
   collideCircle(e, r) {
-    for (const b of this.boxes) {
+    for (const b of this.boxGridFor(e.x - r, e.y - r, e.x + r, e.y + r)) {
       if (b.off) continue;
       const cx = clamp(e.x, b.bx, b.bx + b.bw), cy = clamp(e.y, b.by, b.by + b.bh);
       const dx = e.x - cx, dy = e.y - cy, d2 = dx * dx + dy * dy;
