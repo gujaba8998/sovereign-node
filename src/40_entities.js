@@ -197,7 +197,7 @@ function spawnEnemy(type, gate, elite) {
 function hurtEnemy(e, dmg, nx, ny, kb, src) {
   if (e.dead) return;
   let crit = false; if (G.player.crit && src !== 'aura' && Math.random() < G.player.crit) { dmg *= 2; crit = true; }
-  dmg *= crewDmgMult();
+  dmg *= crewDmgMult() * ekDmgMult(e);
   e.hp -= dmg; e.flash = 2;
   if (e.type === 'quantum') e.crack = Math.max(0, e.crack - dmg / e.maxhp * 320);
   e.kvx += nx * kb * (1 - e.kbRes); e.kvy += ny * kb * (1 - e.kbRes);
@@ -242,7 +242,7 @@ function enemyMove(e, tx, ty, spd, dt) {
 }
 function updateEnemy(e, dt) {
   const p = G.player, N = World.nearNode(e.x, e.y) || World.node;
-  e.t += dt; if (e.flash > 0) e.flash--; e.stun -= dt; updateBurn(e, dt); applyWeb(e, dt);
+  e.t += dt; if (e.flash > 0) e.flash--; e.stun -= dt; updateBurn(e, dt); applyWeb(e, dt); ekTick(e, dt);
   // knockback velocity
   e.x += e.kvx * dt; e.y += e.kvy * dt; const kd = Math.pow(0.0008, dt); e.kvx *= kd; e.kvy *= kd;
   if (!e.entered && dist(e.x, e.y, e.entry.x, e.entry.y) < 10) e.entered = true;

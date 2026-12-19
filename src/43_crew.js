@@ -125,7 +125,7 @@ function updateCrew(dt) {
   const p = G.player;
   if (G.crewTalk) { G.crewTalk.t -= dt; if (G.crewTalk.t <= 0) G.crewTalk = null; }
   if (G.dharmaT > 0) G.dharmaT -= dt;
-  updateChitFx(dt);
+  updateChitFx(dt); updateEkFx(dt);
   if (G.webs.length) { for (const w of G.webs) updateWeb(w, dt); G.webs = G.webs.filter(w => w.life > 0); }
   if (G.crewCall > 0 && G.phase === 'wave' && !G.tum) {
     G.crewCall -= dt;
@@ -173,6 +173,7 @@ function updateCrew(dt) {
       Audio.osc('square', 220, 90, 0.08, 0.06);
     }
     if (K.id === 'chit') chitHelp(K, dt);
+    if (K.id === 'ek') ekHelp(K, dt);
     if (K.t > 16) { K.state = 'leave'; crewSay(pick(CREW[K.id].bye)); }
   }
   if (K.state === 'leave' && d < 8) G.crew = null;
@@ -201,7 +202,7 @@ function drawCrewWorld(addDraw, shadows, t) {
   addDraw(K.y, g => drawSpr(g, s, K.x, K.y, K.flip), g => drawSprE(g, s, K.x, K.y, K.flip), true);
 }
 function drawCrewFx(ctx, t) {
-  drawChitFx(ctx, t);
+  drawChitFx(ctx, t); drawEkFx(ctx, t);
   for (const w of G.webs) { ctx.fillStyle = PAL[C.PALE]; pxLine(ctx, w.x0, w.y0, w.x, w.y); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(Math.round(w.x) - 1, Math.round(w.y) - 1, 3, 3); w.x0 += (w.x - w.x0) * 0.25; w.y0 += (w.y - w.y0) * 0.25; }
   // webs stuck on hostiles
   ctx.fillStyle = PAL[C.PALE];
