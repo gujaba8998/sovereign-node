@@ -68,3 +68,10 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - Title screen toggle `ภาษา: ไทย / LANG: EN` (or press L). Saved in localStorage; defaults to Thai when the browser language is Thai.
 - Thai text can't fit a 5x7 bitmap font, so `src/01_i18n.js` queues Thai strings and draws them at native display resolution over the scaled pixel frame. Strings live in `src/02_th.js` (exact table + regex patterns). Weapon/skill/boss names stay English.
 - Font: Chakra Petch SemiBold (Cadson Demak), SIL Open Font License 1.1, embedded as base64 woff2.
+
+## v13 — Crew helpers
+- `src/43_crew.js`: three more friendly helpers (nicknames only, with their consent), one per odd wave from wave 3, rotating; Ajarn Tum keeps the even waves so only one friend is on screen.
+  - **P'Ped** — dharma support: every 2.6s heals you, repairs live nodes 2.5%, and blesses +25% damage.
+  - **Jakk GD** — web shooter: webbed hostiles move at 45% speed (bosses 75%).
+  - **Piranya** — orange piranha mascot: dashes and chomps; scam coins and hackers die in one bite.
+- Helper dialogue moves to the bottom of the screen while a boss bar is up.

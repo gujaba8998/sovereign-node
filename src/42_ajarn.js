@@ -157,7 +157,7 @@ function drawTumFx(ctx, t) { // world space, after sprites
 }
 function drawTumHUD(ctx, t) {
   const tk = G.tumTalk; if (!tk) return;
-  const w = 210, x = Math.round(VW / 2 - w / 2), y = 44, a = Math.min(1, tk.t * 3);
+  const w = 210, x = Math.round(VW / 2 - w / 2), y = G.boss && !G.boss.dead ? VH - 80 : 44, a = Math.min(1, tk.t * 3);
   ctx.globalAlpha = a; panel(ctx, x, y, w, 34, C.OR2, C.K, 0.9);
   ctx.drawImage(ATLAS.tum.port[Math.floor(t * 4) % 2], x + 2, y + 2);
   text(ctx, 'AJARN TUM', x + 37, y + 6, C.OR2); text(ctx, tk.msg, x + 37, y + 18, C.WHITE);
