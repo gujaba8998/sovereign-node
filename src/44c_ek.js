@@ -3,9 +3,9 @@
 // MOR EK — dentist helper (nickname only). Fires a dental drill beam at the
 // toughest hostile in range and "extracts" its armour: that hostile takes
 // +35% damage for 8s. Built for late waves and bosses.
-// Lines are placeholders until the user sends his real ones (EK_LINES + 02_th.js).
+// Lines echo his public talk/series titles (Behind FIAT Curtain, Decoding Reality); add more to EK_LINES + 02_th.js.
 // ============================================================================
-const EK_LINES = ['OPEN WIDE!', 'THIS WILL ONLY STING A LITTLE', 'NO SUGAR, NO FIAT', 'FAST FIRST, THEN FIGHT'];
+const EK_LINES = ['OPEN WIDE!', 'FIAT IS ALL AROUND US', 'NATURE IS THE ENEMY OF FIAT', 'SEE THROUGH THE MATRIX'];
 let ekLineI = 0;
 CREW.ek = { name: 'MOR EK', col: C.CY2, lines: EK_LINES, bye: ['SEE YOU AT YOUR NEXT CHECK-UP!', 'FLOSS DAILY, STACK DAILY!'] };
 CREW_ORDER.push('ek');

@@ -77,7 +77,7 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - Helper dialogue moves to the bottom of the screen while a boss bar is up.
 
 ## License
-© 2026 Gujaba. All rights reserved. See [LICENSE](LICENSE): play and share the link freely; no copying, re-hosting or derivative versions without permission. The real-person characters (Ajarn Tum, P'Ped, Jakk GD, Piranya, P'Chit) may not be used outside this game.
+© 2026 Gujaba. All rights reserved. See [LICENSE](LICENSE): play and share the link freely; no copying, re-hosting or derivative versions without permission. The real-person characters (Ajarn Tum, P'Ped, Jakk GD, Piranya, P'Chit, Mor Ek) may not be used outside this game.
 
 ## v15 — Helper select, morning start, shelter/danger plates
 - After picking a country you pick up to 3 helpers (`src/44_helpers.js`, `HELPERS` roster: add an entry to add a helper). They take turns, one per wave from wave 2. Choice is saved.
@@ -107,3 +107,6 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 ## v20
 - Performance: enemy separation and prop collision use spatial hashing (were O(n^2) / every box), max 150 hostiles alive at once (the rest wait at the gates), slow frames drop time instead of piling up updates, light budget, XP shards merge when the floor is crowded. Late-wave frame time about 2.3x faster in a throttled test.
 - Difficulty: waves 15-21 get more and tougher hostiles, final boss 2.8x HP. Helpers visit every other wave for 16 s, P'Ped repairs less, P'Chit's clink heals 25%, Ajarn Tum's rescue cooldown is 150 s.
+
+## v21 — Mor Ek
+- **Mor Ek** (`src/44c_ek.js`): dentist helper in the Helper Beacon pool. Every 1.6 s drills the toughest foe in range (bosses first): "ARMOUR OFF!" = +35% damage taken for 8 s. Cameo link `?helper=ek`. Lines in `EK_LINES`.
