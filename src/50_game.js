@@ -116,7 +116,7 @@ const G = {
     for (const b of this.banners) b.t -= dt; this.banners = this.banners.filter(b => b.t > 0);
     for (const b of this.toasts) b.t -= dt; this.toasts = this.toasts.filter(b => b.t > 0);
     if (this.state === 'title' || this.state === 'vault' || this.state === 'stages' || this.state === 'crew') { updateTitle(); return; }
-    if (this.state === 'over') { this.overT += dt; this.updateWorld(dt, true); if (this.overT > 1.2 && I.clicked && inRect(I.vx, I.vy, TITLE_BTN.vault)) { this.state = 'vault'; return; } if (this.overT > 1.2 && ((I.clicked && inRect(I.vx, I.vy, TITLE_BTN.start)) || I.pressed.Escape)) { this.state = 'stages'; this.stageSel = STAGES.indexOf(World.stage); return; } if (this.overT > 1.2 && (I.clicked || I.pressed.Enter)) this.start(); return; }
+    if (this.state === 'over') { this.overT += dt; this.updateWorld(dt, true); if (this.overT > 1.2 && updateZap()) return; if (this.overT > 1.2 && I.clicked && inRect(I.vx, I.vy, TITLE_BTN.vault)) { this.state = 'vault'; return; } if (this.overT > 1.2 && ((I.clicked && inRect(I.vx, I.vy, TITLE_BTN.start)) || I.pressed.Escape)) { this.state = 'stages'; this.stageSel = STAGES.indexOf(World.stage); return; } if (this.overT > 1.2 && (I.clicked || I.pressed.Enter)) this.start(); return; }
     // terminal modal
     const p = this.player, nearTerm = dist(p.x, p.y, World.terminal.x, World.terminal.y) < 34;
     if (this.cards) { updateLevelUp(dt); return; }
@@ -448,6 +448,8 @@ function render(alpha) {
   else if (G.state === 'stages') drawStages(ctx, t);
   else if (G.state === 'crew') drawCrewSel(ctx, t);
   else { drawHUD(ctx, t, camX, camY); drawTouchUI(ctx, t); if (G.terminal) drawTerminal(ctx, t); if (G.cards) drawLevelUp(ctx, t); if (G.state === 'over') drawGameOver(ctx, t); }
+  if (G.state === 'over' && G.overT > 1.2) drawZapButton(ctx, t);
+  if (G.zap) { if (G.state === 'title' || G.state === 'over') drawZap(ctx, t); else G.zap = null; }
   drawFsButton(ctx, t);
   // crosshair
   if (Touch.on) { /* no cursor on touch */ }
@@ -809,7 +811,7 @@ function drawTitle(ctx, t) {
   ctx.fillStyle = PAL[C.BTC]; ctx.fillRect(VW / 2 - 90, ly + 52, 180, 1);
   const lines = Touch.on ? [] : [['WASD', 'MOVE'], ['MOUSE', 'AIM'], ['LMB', 'FIRE'], ['RMB / SPACE', 'EMP BATON SHOVE'], ['R', 'RELOAD'], ['1-4 / WHEEL', 'WEAPONS'], ['Q', 'EMP GRENADE'], ['E / TAB', 'TERMINAL (BETWEEN WAVES)'], ['M', 'MUSIC ON/OFF']];
   lines.forEach(([k, v], i) => { text(ctx, k, VW / 2 - 6, ly + 62 + i * 10, C.OR2, 'r'); text(ctx, v, VW / 2 + 6, ly + 62 + i * 10, C.PALE); });
-  if (G.state === 'title') text(ctx, '(C) 2026 GUJABA. ALL RIGHTS RESERVED.', 6, 6, C.SL6);
+  if (G.state === 'title') { text(ctx, '(C) 2026 GUJABA. ALL RIGHTS RESERVED.', 6, 6, C.SL6); drawZapButton(ctx, t); }
   if (G.state === 'title') button(ctx, TITLE_BTN.lang, LANG === 'th' ? 'ภาษา: ไทย' : 'LANG: EN', false, C.CY1);
   if (G.state === 'title') { button(ctx, TITLE_BTN.start, 'BOOT NODE', Math.floor(t * 2) % 2 === 0); button(ctx, TITLE_BTN.vault, 'COLD VAULT', false, C.CY1); }
   text(ctx, 'VAULT ' + fmtNum(Meta.d.vault) + ' SATS   BEST WAVE ' + Meta.d.best, VW / 2, 226, C.OR2, 'c');

@@ -39,6 +39,8 @@ TH_DICT = {
   'DEPLOY': 'เริ่มเลย', 'PICK A HELPER': 'เลือกอย่างน้อย 1 คน',
   'LASER EYES': 'LASER EYES', 'DROPS A SPECIAL ITEM': 'ทิ้งไอเทมพิเศษให้', 'DHARMA HEAL + DMG BUFF': 'ธรรมะฮีล + เพิ่มดาเมจ', 'REPAIRS NODES': 'ซ่อมโหนด',
   'WEB SHOTS': 'ยิงใย', 'SLOW HOSTILES': 'ศัตรูเดินช้าลง', 'CHOMPS HOSTILES': 'พุ่งงับศัตรู', 'EATS SCAMS + HACKERS': 'งับ scam/แฮกเกอร์ตายทันที',
+  'ZAP THE CREATOR': 'Zap ให้ผู้สร้าง', 'SCAN WITH A LIGHTNING WALLET': 'สแกนด้วยกระเป๋า Lightning', 'A VOLUNTARY TIP.': 'เป็นทิปตามใจ ไม่บังคับ',
+  'IT UNLOCKS NOTHING IN GAME.': 'ไม่ได้ปลดล็อกอะไรในเกม', 'OPEN WALLET': 'เปิดกระเป๋า', 'COPY ADDRESS': 'คัดลอกที่อยู่', 'COPIED!': 'คัดลอกแล้ว!',
   'BLOCK HEIGHT': 'ความสูงบล็อก', 'RELOADING': 'กำลังรีโหลด', 'HOSTILES PURGED': 'ศัตรูที่กำจัด', 'CHAIN HALTED': 'เชนหยุดแล้ว',
   'OPERATOR DOWN': 'คุณล้ม!', 'REBOOTED': 'กลับมาแล้ว', 'LEVEL UP!': 'เลเวลอัป!', 'NEW SKILL': 'สกิลใหม่', 'EVOLUTION!': 'วิวัฒนาการ!',
   'CLICK A CARD OR PRESS 1-3': 'คลิกการ์ด หรือกด 1-3', 'TAP A CARD': 'แตะเลือกการ์ด', 'ALL MAXED': 'อัปเต็มหมดแล้ว', 'STACK SATS.': 'เก็บ sats ต่อไป',

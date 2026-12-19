@@ -50,6 +50,7 @@ function updateTitle() {
   }
   if (G.state === 'stages') { updateStages(); return; }
   if (G.state === 'crew') { updateCrewSel(); return; }
+  if (G.state === 'title' && updateZap()) return;
   if ((I.clicked && inRect(I.vx, I.vy, TITLE_BTN.lang)) || I.pressed.KeyL) { setLang(LANG === 'th' ? 'en' : 'th'); Audio.init(); Audio.ui(); return; }
   if (I.clicked) {
     if (inRect(I.vx, I.vy, TITLE_BTN.start)) { G.state = 'stages'; Audio.init(); Audio.ui(); }
