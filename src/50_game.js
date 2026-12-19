@@ -687,6 +687,7 @@ function bar(ctx, x, y, w, h, k, col, back = C.RD0, seg = 0) {
   if (seg) { ctx.fillStyle = PAL[C.K]; for (let i = seg; i < w; i += seg) ctx.fillRect(x + i, y, 1, h); }
 }
 function drawHUD(ctx, t, camX, camY) {
+  drawRadar(ctx, t, camX, camY);
   drawTumHUD(ctx, t); drawCrewHUD(ctx, t);
   const p = G.player, N = G.nodeS, F = ATLAS.fx;
   // --- XP bar (full width, survivor-style)

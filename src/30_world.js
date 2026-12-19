@@ -197,14 +197,14 @@ const World = {
     const P = ATLAS.props;
     this.props = []; this.boxes = []; this.lamps = []; this.roofs = [];
     // the Bitcoin Node + racks + terminal
-    this.node = this.addProp('node', 288, 318, P.node, [44, 14], { friendly: true, nodeIdx: 0 });
+    this.node = this.addProp('node', 288, 318, P.node, [38, 10], { friendly: true, nodeIdx: 0 });
     this.nodeProps = [this.node];
-    NODE_SLOTS.slice(1).forEach((sl, i) => this.nodeProps.push(this.addProp('node', sl.x, sl.y, P.node, [44, 14], { friendly: true, nodeIdx: i + 1, off: true })));
+    NODE_SLOTS.slice(1).forEach((sl, i) => this.nodeProps.push(this.addProp('node', sl.x, sl.y, P.node, [38, 10], { friendly: true, nodeIdx: i + 1, off: true })));
     const st = this.stage;
-    this.addProp('rack', 246, 300, P.rack[0], [16, 7], { anim: P.rack, friendly: true });
-    this.addProp('rack', 330, 300, P.rack[1], [16, 7], { anim: P.rack, friendly: true });
-    this.addProp('rack', 246, 346, P.rack[1], [16, 7], { anim: P.rack, friendly: true });
-    this.terminal = this.addProp('terminal', 330, 348, P.terminal, [12, 6], { friendly: true });
+    this.addProp('rack', 246, 300, P.rack[0], [10, 4], { anim: P.rack, friendly: true });
+    this.addProp('rack', 330, 300, P.rack[1], [10, 4], { anim: P.rack, friendly: true });
+    this.addProp('rack', 246, 346, P.rack[1], [10, 4], { anim: P.rack, friendly: true });
+    this.terminal = this.addProp('terminal', 330, 348, P.terminal, [8, 4], { friendly: true });
     // pad barriers / sandbags (gaps at the 4 sides)
     for (const [x, y] of [[238, 268], [338, 268], [238, 386], [338, 386]]) this.addProp('barrier', x, y, P.barrier, [32, 8], { shoot: false });
     for (const [x, y] of [[206, 290], [206, 356], [372, 290], [372, 356]]) this.addProp('sandbags', x, y, P.sandbags, [24, 8], { shoot: false });

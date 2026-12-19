@@ -74,7 +74,7 @@ function updatePlayer(p, dt) {
   const spd = 86 * p.spdMult * (Weather.storming() && stormOf().slow || 1) * (p.weapon === 'minigun' && p.firing ? 0.62 : 1), acc = 14;
   p.vx = lerp(p.vx, mx * spd, Math.min(1, acc * dt)); p.vy = lerp(p.vy, my * spd, Math.min(1, acc * dt));
   p.x += p.vx * dt; p.y += p.vy * dt;
-  World.collideCircle(p, p.r);
+  World.collideCircle(p, 4); World.collideCircle(p, 4);
   const pc = World.PCLAMP; p.x = clamp(p.x, pc.x0, pc.x1); p.y = clamp(p.y, pc.y0, pc.y1);
   p.moving = Math.hypot(p.vx, p.vy) > 18;
   p.animT += dt * (p.moving ? 11 : 3);

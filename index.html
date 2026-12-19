@@ -1505,14 +1505,14 @@ const World = {
     const P = ATLAS.props;
     this.props = []; this.boxes = []; this.lamps = []; this.roofs = [];
     // the Bitcoin Node + racks + terminal
-    this.node = this.addProp('node', 288, 318, P.node, [44, 14], { friendly: true, nodeIdx: 0 });
+    this.node = this.addProp('node', 288, 318, P.node, [38, 10], { friendly: true, nodeIdx: 0 });
     this.nodeProps = [this.node];
-    NODE_SLOTS.slice(1).forEach((sl, i) => this.nodeProps.push(this.addProp('node', sl.x, sl.y, P.node, [44, 14], { friendly: true, nodeIdx: i + 1, off: true })));
+    NODE_SLOTS.slice(1).forEach((sl, i) => this.nodeProps.push(this.addProp('node', sl.x, sl.y, P.node, [38, 10], { friendly: true, nodeIdx: i + 1, off: true })));
     const st = this.stage;
-    this.addProp('rack', 246, 300, P.rack[0], [16, 7], { anim: P.rack, friendly: true });
-    this.addProp('rack', 330, 300, P.rack[1], [16, 7], { anim: P.rack, friendly: true });
-    this.addProp('rack', 246, 346, P.rack[1], [16, 7], { anim: P.rack, friendly: true });
-    this.terminal = this.addProp('terminal', 330, 348, P.terminal, [12, 6], { friendly: true });
+    this.addProp('rack', 246, 300, P.rack[0], [10, 4], { anim: P.rack, friendly: true });
+    this.addProp('rack', 330, 300, P.rack[1], [10, 4], { anim: P.rack, friendly: true });
+    this.addProp('rack', 246, 346, P.rack[1], [10, 4], { anim: P.rack, friendly: true });
+    this.terminal = this.addProp('terminal', 330, 348, P.terminal, [8, 4], { friendly: true });
     // pad barriers / sandbags (gaps at the 4 sides)
     for (const [x, y] of [[238, 268], [338, 268], [238, 386], [338, 386]]) this.addProp('barrier', x, y, P.barrier, [32, 8], { shoot: false });
     for (const [x, y] of [[206, 290], [206, 356], [372, 290], [372, 356]]) this.addProp('sandbags', x, y, P.sandbags, [24, 8], { shoot: false });
@@ -2588,7 +2588,7 @@ function updatePlayer(p, dt) {
   const spd = 86 * p.spdMult * (Weather.storming() && stormOf().slow || 1) * (p.weapon === 'minigun' && p.firing ? 0.62 : 1), acc = 14;
   p.vx = lerp(p.vx, mx * spd, Math.min(1, acc * dt)); p.vy = lerp(p.vy, my * spd, Math.min(1, acc * dt));
   p.x += p.vx * dt; p.y += p.vy * dt;
-  World.collideCircle(p, p.r);
+  World.collideCircle(p, 4); World.collideCircle(p, 4);
   const pc = World.PCLAMP; p.x = clamp(p.x, pc.x0, pc.x1); p.y = clamp(p.y, pc.y0, pc.y1);
   p.moving = Math.hypot(p.vx, p.vy) > 18;
   p.animT += dt * (p.moving ? 11 : 3);
@@ -3862,6 +3862,51 @@ function railShot(p, mx, my) {
   G.beams.push({ x0: mx, y0: my, x1: ex, y1: ey, life: 0.16, max: 0.16, col: 'cy', w: 2 + wBonus(p, 'rail') * 2 });
   if (hit.size >= 2) { G.hitstop = Math.max(G.hitstop, 0.045); FX.pop(p.x, p.y - 34, 'PIERCE x' + hit.size, C.CY2); }
   Audio.boom(0.4); Audio.osc('sawtooth', 3000, 200, 0.25, 0.12); Audio.osc('sine', 90, 40, 0.3, 0.4);
+}
+
+// ---- 45_radar.js
+'use strict';
+// ============================================================================
+// Edge radar: arrows on the screen border point at off-screen hostiles,
+// grouped by direction. Bigger arrow = more hostiles that way. Bosses orange.
+// ============================================================================
+function drawRadar(ctx, t, camX, camY) {
+  if (G.state !== 'play' || !G.enemies.length) return;
+  const cx = VW / 2, cy = VH / 2, N = 24, bins = new Array(N).fill(0), boss = new Array(N).fill(false), near = new Array(N).fill(1e9);
+  for (const e of G.enemies) {
+    if (e.dead) continue;
+    const sx = e.x - camX, sy = e.y - camY;
+    if (sx > -4 && sx < VW + 4 && sy > -4 && sy < VH + 4) continue;
+    const a = Math.atan2(sy - cy, sx - cx), k = ((Math.round(a / (Math.PI * 2) * N) % N) + N) % N;
+    bins[k]++; if (e.boss) boss[k] = true; near[k] = Math.min(near[k], Math.hypot(sx - cx, sy - cy));
+  }
+  const L = 10, R = VW - 10, T = 48, B = VH - 40, pulse = 0.65 + 0.35 * Math.sin(t * 6);
+  for (let k = 0; k < N; k++) {
+    if (!bins[k]) continue;
+    const a = k / N * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
+    const s = Math.min(dx > 0 ? (R - cx) / dx : dx < 0 ? (L - cx) / dx : 1e9, dy > 0 ? (B - cy) / dy : dy < 0 ? (T - cy) / dy : 1e9);
+    const x = Math.round(cx + dx * s), y = Math.round(cy + dy * s);
+    const sz = boss[k] ? 9 : Math.min(8, 4 + Math.floor(Math.log2(bins[k] + 1))), col = boss[k] ? C.BTC : C.RD2;
+    const closeA = near[k] < VW * 0.9 ? 1 : 0.6;
+    ctx.globalAlpha = closeA * (boss[k] ? pulse : 0.55 + 0.45 * pulse);
+    // arrow (tip points outward)
+    const px = -dy, py = dx;
+    ctx.fillStyle = PAL[C.K];
+    tri(ctx, x + dx * (sz + 1), y + dy * (sz + 1), x - dx * sz + px * (sz + 1), y - dy * sz + py * (sz + 1), x - dx * sz - px * (sz + 1), y - dy * sz - py * (sz + 1));
+    ctx.fillStyle = PAL[col];
+    tri(ctx, x + dx * sz, y + dy * sz, x - dx * (sz - 1) + px * sz, y - dy * (sz - 1) + py * sz, x - dx * (sz - 1) - px * sz, y - dy * (sz - 1) - py * sz);
+    if (bins[k] >= 5 && !boss[k]) text(ctx, String(bins[k]), Math.round(x - dx * (sz + 7)), Math.round(y - dy * (sz + 7)) - 3, C.RD2, 'c');
+  }
+  ctx.globalAlpha = 1;
+}
+// pixel-crisp filled triangle (scanline, integer pixels — no anti-aliasing)
+function tri(ctx, x1, y1, x2, y2, x3, y3) {
+  const ys = [y1, y2, y3], y0 = Math.floor(Math.min(...ys)), yM = Math.ceil(Math.max(...ys)), E = [[x1, y1, x2, y2], [x2, y2, x3, y3], [x3, y3, x1, y1]];
+  for (let y = y0; y <= yM; y++) {
+    const yc = y + 0.5; let lo = 1e9, hi = -1e9;
+    for (const [ax, ay, bx, by] of E) { if ((yc >= ay && yc < by) || (yc >= by && yc < ay)) { const x = ax + (yc - ay) / (by - ay) * (bx - ax); lo = Math.min(lo, x); hi = Math.max(hi, x); } }
+    if (hi >= lo) ctx.fillRect(Math.round(lo), y, Math.max(1, Math.round(hi) - Math.round(lo)), 1);
+  }
 }
 
 // ---- 46_enemies2.js
@@ -5616,6 +5661,7 @@ function bar(ctx, x, y, w, h, k, col, back = C.RD0, seg = 0) {
   if (seg) { ctx.fillStyle = PAL[C.K]; for (let i = seg; i < w; i += seg) ctx.fillRect(x + i, y, 1, h); }
 }
 function drawHUD(ctx, t, camX, camY) {
+  drawRadar(ctx, t, camX, camY);
   drawTumHUD(ctx, t); drawCrewHUD(ctx, t);
   const p = G.player, N = G.nodeS, F = ATLAS.fx;
   // --- XP bar (full width, survivor-style)
