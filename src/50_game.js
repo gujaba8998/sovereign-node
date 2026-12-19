@@ -47,12 +47,12 @@ const G = {
   toast(msg, col = C.WHITE, dur = 2.6) { this.toasts.push({ msg, col, t: dur, max: dur }); if (this.toasts.length > 4) this.toasts.shift(); },
   banner(big, small, col, dur = 2.8) { this.banners = [{ big, small, col, t: dur, max: dur }]; },
   start(si) {
-    Audio.init();
+    Audio.init(); if (!G.helpers) G.helpers = loadHelpers();
     const st = STAGES[si === undefined ? STAGES.indexOf(World.stage) : si];
     if (st !== World.stage) World.build(st);
     this.reset(); this.state = 'play';
     this.banner(st.name + ' - ' + st.city, st.tag, C.CY2, 3.6);
-    this.toast(Touch.on ? 'BUILD EXTRA NODES - STAND ON A HAZARD PLATE, TAP BUILD' : 'BUILD EXTRA NODES ON THE HAZARD PLATES  [E]', C.CY, 5);
+    this.toast(Touch.on ? 'BUILD EXTRA NODES - STAND ON A STRIPED PLATE, TAP BUILD' : 'BUILD EXTRA NODES ON THE STRIPED PLATES  [E]', C.CY, 5); this.toast('SHELTER PLATES ARE STORM-PROOF. DANGER PLATES TAKE 2X', C.CY2, 6);
   },
   gameOver() { if (this.state !== 'play') return; this.nodes.forEach(N => { if (N.state === 'alive') { N.state = 'dead'; } }); syncNodeProps(); this.state = 'over'; this.banked = Meta.bank(); this.cards = null; this.overT = 0; this.terminal = false; Audio.setMuffle(false); Audio.boom(2); FX.explode(World.node.x, World.node.y - 10, 2); },
 
@@ -115,7 +115,7 @@ const G = {
     // banners/toasts tick even when paused
     for (const b of this.banners) b.t -= dt; this.banners = this.banners.filter(b => b.t > 0);
     for (const b of this.toasts) b.t -= dt; this.toasts = this.toasts.filter(b => b.t > 0);
-    if (this.state === 'title' || this.state === 'vault' || this.state === 'stages') { updateTitle(); return; }
+    if (this.state === 'title' || this.state === 'vault' || this.state === 'stages' || this.state === 'crew') { updateTitle(); return; }
     if (this.state === 'over') { this.overT += dt; this.updateWorld(dt, true); if (this.overT > 1.2 && I.clicked && inRect(I.vx, I.vy, TITLE_BTN.vault)) { this.state = 'vault'; return; } if (this.overT > 1.2 && ((I.clicked && inRect(I.vx, I.vy, TITLE_BTN.start)) || I.pressed.Escape)) { this.state = 'stages'; this.stageSel = STAGES.indexOf(World.stage); return; } if (this.overT > 1.2 && (I.clicked || I.pressed.Enter)) this.start(); return; }
     // terminal modal
     const p = this.player, nearTerm = dist(p.x, p.y, World.terminal.x, World.terminal.y) < 34;
@@ -292,7 +292,9 @@ function render(alpha) {
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
   // ---- floor + decals
   ctx.drawImage(World.floor, camX, camY, VW, VH, camX, camY, VW, VH);
+  if (DAYLIFT > 0.02) { ctx.globalAlpha = Math.min(1, DAYLIFT); ctx.drawImage(dayFloor(), camX, camY, VW, VH, camX, camY, VW, VH); ctx.globalAlpha = 1; }
   ctx.drawImage(World.decal, camX, camY, VW, VH, camX, camY, VW, VH);
+  if (G.state === 'play' || G.state === 'over') drawSlotZones(ctx, G.t);
   ctx.drawImage(World.facade, 0, 0);
   // ---- gather y-sorted drawables
   const L = RENDER.drawList; L.length = 0;
@@ -381,7 +383,7 @@ function render(alpha) {
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(LIT, 0, 0);
   if (DAYLIFT > 0.02) { // daylight: lift the night-painted palette toward a bright, slightly hazy day
     const ash = Weather.kind === 'storm' && stormOf().style === 'ash', snow = World.stage.id === 'us';
-    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = DAYLIFT * 0.75; ctx.fillStyle = ash ? 'rgb(104,70,48)' : snow ? 'rgb(96,102,114)' : 'rgb(92,86,72)'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = DAYLIFT * 0.35; ctx.fillStyle = ash ? 'rgb(104,70,48)' : snow ? 'rgb(96,102,114)' : 'rgb(92,86,72)'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
   }
   ctx.globalCompositeOperation = 'source-over';
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
@@ -444,11 +446,12 @@ function render(alpha) {
   if (G.state === 'title') drawTitle(ctx, t);
   else if (G.state === 'vault') { drawTitle(ctx, t); drawVault(ctx, t); }
   else if (G.state === 'stages') drawStages(ctx, t);
+  else if (G.state === 'crew') drawCrewSel(ctx, t);
   else { drawHUD(ctx, t, camX, camY); drawTouchUI(ctx, t); if (G.terminal) drawTerminal(ctx, t); if (G.cards) drawLevelUp(ctx, t); if (G.state === 'over') drawGameOver(ctx, t); }
   drawFsButton(ctx, t);
   // crosshair
   if (Touch.on) { /* no cursor on touch */ }
-  else if (G.state !== 'title' && G.state !== 'vault' && G.state !== 'stages') {
+  else if (G.state !== 'title' && G.state !== 'vault' && G.state !== 'stages' && G.state !== 'crew') {
     if (G.terminal || G.cards || G.state === 'over') { drawCursor(ctx); }
     else {
       const ex = p.reloading > 0 ? 2 : Math.round(p.recoil); const cs = ATLAS.fx.cross;
@@ -557,6 +560,15 @@ function drawReflections(camX, camY) {
 }
 
 let DAYLIFT = 0;
+// the floor is painted for night; a gamma-lifted, warmer copy is cross-faded in by day
+function dayFloor() {
+  const W = World; if (W._dayFor === W.floor) return W._day;
+  const [c, x] = mkCanvas(W.floor.width, W.floor.height); x.drawImage(W.floor, 0, 0);
+  const im = x.getImageData(0, 0, c.width, c.height), d = im.data, lut = new Uint8ClampedArray(256);
+  for (let v = 0; v < 256; v++) lut[v] = Math.round(255 * Math.pow(v / 255, 0.6));
+  for (let i = 0; i < d.length; i += 4) { let r = lut[d[i]] * 1.05 + 4, g = lut[d[i + 1]] * 1.01, b = lut[d[i + 2]] * 0.92; const y = (r + g + b) / 3; d[i] = y + (r - y) * 1.35; d[i + 1] = y + (g - y) * 1.35; d[i + 2] = y + (b - y) * 1.35; }
+  x.putImageData(im, 0, 0); W._day = c; W._dayFor = W.floor; return c;
+}
 function drawLighting(camX, camY) {
   const g = LX, t = G.t, p = G.player;
   // ambient: night slate → halving amber/crimson
@@ -876,8 +888,8 @@ function boot() {
   resize(); setupInput(); setupTouch();
   const L = document.getElementById('loading'); if (L) L.remove();
   // title idle animation: drift camera
-  const titleDrift = () => { if (G.state === 'title' || G.state === 'stages') { G.cam.x = World.node.x - VW / 2 + Math.sin(G.t * 0.15) * 90; G.cam.y = World.node.y - VH / 2 - 40 + Math.cos(G.t * 0.11) * 50; G.t += 1 / 60; } };
-  const _u = G.update.bind(G); G.update = dt => { if (G.state === 'title' || G.state === 'vault' || G.state === 'stages') { titleDrift(); for (const b of G.toasts) b.t -= dt; if (Input.pressed.KeyM) Music.toggle(); updateTitle(); return; } _u(dt); };
+  const titleDrift = () => { if (G.state === 'title' || G.state === 'stages' || G.state === 'crew') { G.cam.x = World.node.x - VW / 2 + Math.sin(G.t * 0.15) * 90; G.cam.y = World.node.y - VH / 2 - 40 + Math.cos(G.t * 0.11) * 50; G.t += 1 / 60; } };
+  const _u = G.update.bind(G); G.update = dt => { if (G.state === 'title' || G.state === 'vault' || G.state === 'stages' || G.state === 'crew') { titleDrift(); for (const b of G.toasts) b.t -= dt; if (Input.pressed.KeyM) Music.toggle(); updateTitle(); return; } _u(dt); };
   requestAnimationFrame(t => { lastT = t; PERF.t0 = t; frame(t); });
   if (/autotest/.test(location.search)) setupAutotest();
 }

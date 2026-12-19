@@ -18,8 +18,8 @@ const STORMS = {
 const stormOf = () => STORMS[World.stage.id] || STORMS.th;
 // day / night: tod 0 = midnight, 0.25 dawn, 0.5 noon, 0.75 dusk. One full day = 6 minutes.
 const DayNight = {
-  tod: 0.85, len: 360,
-  reset() { this.tod = 0.85; },
+  tod: 0.27, len: 600, // runs start at 06:30; dusk lands around wave 6, night after
+  reset() { this.tod = 0.27; },
   update(dt) { this.tod = (this.tod + dt / this.len) % 1; },
   sun() { return Math.sin((this.tod - 0.25) * Math.PI * 2); },
   day() { return clamp(this.sun() * 1.8 + 0.3, 0, 1); },
@@ -28,11 +28,11 @@ const DayNight = {
 };
 const Weather = {
   kind: 'drizzle', k: 0.3, target: 0.3, flash: 0, boltT: 8,
-  reset() { this.kind = 'drizzle'; this.k = this.target = 0.3; this.flash = 0; this.boltT = 8; this.nodeT = 9; DayNight.reset(); },
+  reset() { this.kind = 'clear'; this.k = this.target = 0; this.flash = 0; this.boltT = 8; this.nodeT = 9; DayNight.reset(); },
   name() { return this.kind === 'storm' ? stormOf().short : WEATHER[this.kind].name; },
   storming() { return this.kind === 'storm' && this.k > 0.7; },
   roll(w, bossWave) {
-    let kind = 'drizzle';
+    let kind = w <= 1 ? 'clear' : 'drizzle';
     if (w === 4) kind = 'storm'; // first storm is guaranteed so every run meets the Liquidator
     else if (w > 1) {
       const r = Math.random(), ps = bossWave ? 0 : Math.min(0.4, 0.06 + w * 0.03);
@@ -67,7 +67,10 @@ const Weather = {
 
 function stormStrike(S) {
   const live = G.nodes.filter(N => N.state === 'alive'); if (!live.length) return;
-  const N = pick(live), x = N.x + rnd(-14, 14), y = N.y - 6, dmg = 10 + G.wave * 0.8;
+  const tot = live.reduce((a, N) => a + ZONES[N.zone].w, 0);
+  if (tot <= 0) { const N = pick(live); FX.ring(N.x, N.y - 10, 34, C.CY2, 0.4); FX.pop(N.x, N.y - 44, 'SHELTERED', C.CY2); return; }
+  let r = Math.random() * tot, N = live[0]; for (const n of live) { r -= ZONES[n.zone].w; if (r <= 0) { N = n; break; } }
+  const x = N.x + rnd(-14, 14), y = N.y - 6, dmg = (10 + G.wave * 0.8) * ZONES[N.zone].dmg;
   if (S.style === 'rain' && !S.push) { FX.arc(x + rnd(-10, 10), y - 170, x, y - 20); FX.arc(x + rnd(-10, 10), y - 170, x, y - 20); FX.flash(x, y, 90, 'cy', 0.18, 1.5); Weather.flash = 1; Audio.thunder(); Audio.zap(); }
   else if (S.push) { FX.sparks(x, y - 10, 10, 18, [C.BR1, C.BR2, C.SL4, C.GR1], 160); FX.smoke(x, y, 8, 5, C.SL3); Audio.boom(0.5); }
   else if (S.style === 'ash') { FX.explode(x, y - 6, 0.8); FX.sparks(x, y, 10, 20, [C.OR2, C.OR3, C.BTC, C.RD], 140); FX.flash(x, y, 80, 'or', 0.2, 1.3); Audio.boom(0.7); }

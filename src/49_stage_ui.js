@@ -9,13 +9,13 @@ function updateStages() {
   if (I.vx !== G._lvx || I.vy !== G._lvy) { G._lvx = I.vx; G._lvy = I.vy; STAGES.forEach((st, i) => { if (inRect(I.vx, I.vy, stageRect(i))) G.stageSel = i; }); }
   if (I.pressed.ArrowLeft || I.pressed.KeyA) { G.stageSel = (G.stageSel + 3) % 4; Audio.ui(); }
   if (I.pressed.ArrowRight || I.pressed.KeyD) { G.stageSel = (G.stageSel + 1) % 4; Audio.ui(); }
-  for (let i = 0; i < 4; i++) if (I.pressed['Digit' + (i + 1)]) { G.start(i); return; }
+  for (let i = 0; i < 4; i++) if (I.pressed['Digit' + (i + 1)]) { openCrewSel(i); return; }
   if (I.clicked) {
     if (inRect(I.vx, I.vy, STAGE_UI.back)) { G.state = 'title'; Audio.ui(); return; }
     const i = STAGES.findIndex((st, k) => inRect(I.vx, I.vy, stageRect(k)));
-    if (i >= 0) { G.start(i); return; }
+    if (i >= 0) { openCrewSel(i); return; }
   }
-  if (I.pressed.Enter || I.pressed.Space) { G.start(G.stageSel); return; }
+  if (I.pressed.Enter || I.pressed.Space) { openCrewSel(G.stageSel); return; }
   if (I.pressed.Escape) G.state = 'title';
 }
 const SKY_CACHE = [];

@@ -1,7 +1,9 @@
 // ============================================================================
 // Multi-node network — main node + 2 buildable slots; destroyed nodes rebuild
 // ============================================================================
-const NODE_SLOTS = [{ x: 288, y: 318, cost: 0 }, { x: 112, y: 378, cost: 200 }, { x: 288, y: 488, cost: 300 }];
+const NODE_SLOTS = [{ x: 288, y: 318, cost: 0 }, { x: 112, y: 378, cost: 200 }, { x: 288, y: 488, cost: 300 }, { x: -30, y: 440, cost: 250 }, { x: 634, y: 430, cost: 250 }];
+// each run the extra plates are dealt a zone: shelter = storm-proof, danger = storms hit it more and 2.2x harder
+const ZONES = { shelter: { w: 0, dmg: 0, col: C.CY2, edge: C.CY, label: 'SHELTER' }, normal: { w: 1, dmg: 1 }, danger: { w: 3, dmg: 2.2, col: C.RD2, edge: C.RD, label: 'DANGER' } };
 const REBUILD_COST = { main: 180, extra: 120 };
 
 function paintSlotPlates(ctx) {
@@ -35,8 +37,10 @@ function makeNodes() {
   const fw = Meta.l('firewall');
   G.nodes = World.nodeProps.map((pr, i) => {
     const main = i === 0, maxHp = main ? 400 + 50 * fw : 260 + 30 * fw, maxShield = main ? 80 : 50;
-    return { i, pr, x: pr.x, y: pr.y, main, state: main ? 'alive' : 'empty', hp: maxHp, maxHp, shield: maxShield, maxShield, lastHit: 9, shieldFx: 0, hitFx: 0, pulse: 0, buildT: 0, alarm: 0 };
+    return { i, pr, x: pr.x, y: pr.y, main, zone: 'normal', state: main ? 'alive' : 'empty', hp: maxHp, maxHp, shield: maxShield, maxShield, lastHit: 9, shieldFx: 0, hitFx: 0, pulse: 0, buildT: 0, alarm: 0 };
   });
+  const deal = ['shelter', 'danger', 'danger', 'normal'].sort(() => Math.random() - 0.5);
+  G.nodes.slice(1).forEach((N, k) => N.zone = deal[k % deal.length]);
   G.nodeS = G.nodes[0];
   syncNodeProps();
 }
@@ -152,11 +156,28 @@ function drawNodePanel(ctx, t) {
   list.forEach((N, i) => {
     const y = y0 + 4 + i * rh;
     text(ctx, N.main ? 'MAIN' : 'NODE' + (N.i + 1), cx - 86, y, N.state === 'dead' ? C.RD1 : C.OR2);
+    if (N.zone !== 'normal') text(ctx, N.zone === 'shelter' ? '+' : '!', cx - 54, y, ZONES[N.zone].col);
     if (N.state === 'dead') { text(ctx, 'OFFLINE - REBUILD ' + nodeCost(N), cx - 48, y, Math.floor(t * 3) % 2 ? C.RD2 : C.RD, 'l'); return; }
     bar(ctx, cx - 48, y, 134, 3, N.hp / N.maxHp, N.hitFx > 0 ? C.WHITE : N.hackFx > 0 ? C.GR : C.BTC, C.BR1, 0);
     bar(ctx, cx - 48, y + 5, 134, 1, N.shield / N.maxShield, N.shieldFx > 0 ? C.WHITE : C.CY, C.CY0, 0);
   });
   return y0;
+}
+function drawSlotZones(ctx, t) { // world space, on the floor
+  for (const N of G.nodes || []) {
+    const Z = ZONES[N.zone]; if (!Z.label) continue;
+    const x0 = N.x - 31, y0 = N.y - 25, w = 62, h = 34, pulse = Math.floor(t * 3) % 2;
+    ctx.fillStyle = PAL[pulse || N.zone === 'shelter' ? Z.edge : C.RD1];
+    for (let i = 0; i < w; i += 4) { ctx.fillRect(x0 + i, y0, 2, 1); ctx.fillRect(x0 + i, y0 + h - 1, 2, 1); }
+    for (let j = 0; j < h; j += 4) { ctx.fillRect(x0, y0 + j, 1, 2); ctx.fillRect(x0 + w - 1, y0 + j, 1, 2); }
+    if (N.zone === 'danger') { // cracked ground + bolt glyph
+      ctx.fillStyle = PAL[C.RD1]; for (const [a, b, c] of [[6, 20, 7], [44, 6, 9], [50, 24, 6]]) for (let k = 0; k < c; k++) ctx.fillRect(x0 + a + k, y0 + b + ((k * 7) % 3) - 1, 1, 1);
+      ctx.fillStyle = PAL[pulse ? C.RD2 : C.OR2]; for (const [dx, dy] of [[3, 0], [2, 1], [1, 2], [2, 2], [3, 2], [2, 3], [1, 4]]) ctx.fillRect(x0 + 4 + dx, y0 + 4 + dy, 1, 1);
+    } else { // little roof / shield glyph
+      ctx.fillStyle = PAL[C.CY2]; for (const [dx, dy] of [[2, 0], [1, 1], [3, 1], [0, 2], [4, 2], [1, 3], [3, 3], [1, 4], [3, 4], [2, 4]]) ctx.fillRect(x0 + 4 + dx, y0 + 4 + dy, 1, 1);
+    }
+    text(ctx, Z.label, N.x, y0 + h + 2, Z.col, 'c');
+  }
 }
 function drawBuildPrompt(ctx, t, camX, camY) {
   const n = G.buildHint; if (!n || G.terminal || G.cards) return;

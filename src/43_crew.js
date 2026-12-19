@@ -112,8 +112,8 @@ function bakeCrew() {
 // --- behaviour -------------------------------------------------------------------
 function crewSchedule(w) {
   G.crew = null; G.webs = [];
-  G.crewCall = (w >= 3 && w % 2 === 1) ? rnd(8, 14) : 0;
-  G.crewNext = CREW_ORDER[((w - 3) / 2 | 0) % 3];
+  const id = helperFor(w); G.crewNext = id;
+  G.crewCall = id && CREW[id] ? rnd(8, 14) : 0;
 }
 function crewSay(msg) { const K = G.crew; if (!K) return; G.crewTalk = { id: K.id, msg, t: 4 }; }
 function nearestEnemy(x, y, r, pref) {
@@ -128,7 +128,8 @@ function updateCrew(dt) {
   if (G.webs.length) { for (const w of G.webs) updateWeb(w, dt); G.webs = G.webs.filter(w => w.life > 0); }
   if (G.crewCall > 0 && G.phase === 'wave' && !G.tum) {
     G.crewCall -= dt;
-    if (G.crewCall <= 0) {
+    if (G.crewCall <= 0 && !CREW[G.crewNext]) G.crewCall = 0;
+    else if (G.crewCall <= 0) {
       const id = G.crewNext, gate = World.gates.reduce((a, g) => dist(g.ex, g.ey, p.x, p.y) < dist(a.ex, a.ey, p.x, p.y) ? g : a);
       G.crew = { id, x: gate.sx, y: gate.sy, gate, state: 'enter', t: 0, cd: 1, flip: false, moving: true, chompT: 0 };
       G.toast(CREW[id].name + ' HAS ARRIVED TO HELP!', CREW[id].col, 3); Audio.osc('triangle', 520, 1040, 0.14, 0.08);

@@ -78,3 +78,8 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 
 ## License
 © 2026 Gujaba. All rights reserved. See [LICENSE](LICENSE): play and share the link freely; no copying, re-hosting or derivative versions without permission. The real-person characters (Ajarn Tum, P'Ped, Jakk GD, Piranya) may not be used outside this game.
+
+## v15 — Helper select, morning start, shelter/danger plates
+- After picking a country you pick up to 3 helpers (`src/44_helpers.js`, `HELPERS` roster: add an entry to add a helper). They take turns, one per wave from wave 2. Choice is saved.
+- Runs start at 06:30 and darken toward night (10-minute day). The night-painted floor gets a gamma-lifted, warmer copy cross-faded in by day.
+- 4 buildable plates (2 new ones on the outer streets). Each run deals them zones: SHELTER (storm-proof), DANGER (storms hit it 3x as often and 2.2x harder), normal.
