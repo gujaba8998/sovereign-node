@@ -288,6 +288,12 @@ TH_DICT = {
   'WEB IS UP. GOOD LUCK!': 'ขึงใยไว้แล้ว โชคดี!', 'CATCH YOU NEXT BLOCK': 'เจอกันบล็อกหน้า',
   'NOM NOM, SCAM COINS!': 'งั่มๆ เหรียญ scam!', 'I EAT RUG PULLS FOR BREAKFAST': 'มื้อเช้ากินเหรียญชิ่งหนี', 'HACKERS TASTE LIKE CHICKEN': 'แฮกเกอร์รสชาติเหมือนไก่',
   'MORE! I AM STILL HUNGRY!': 'อีก! ยังหิวอยู่!', 'BURP. SEE YOU LATER!': 'เอิ้ก อิ่มแล้ว ไว้เจอกัน!', 'TOO FULL. BYE!': 'อิ่มเกิน บาย!',
+  "P'CHIT": 'พี่ชิต', "P'CHIT HAS ARRIVED TO HELP!": 'พี่ชิตมาช่วยแล้ว!',
+  'INFLATION SUCKS, ***!': 'เงินเฟ้อแม่ง ***!', 'CHEERS! COME CLINK A GLASS!': 'มาๆ ชนแก้วกันหน่อย!', 'FIAT GOES FLAT, BEER STAYS COLD': 'เฟียตหมดซ่า แต่เบียร์ยังเย็น',
+  'CRAFT BEER, HARD MONEY': 'คราฟท์เบียร์ เงินแข็ง', 'NEXT ROUND IS ON ME!': 'รอบหน้าพี่เลี้ยงเอง!', 'HAVE A PINT, ON THE HOUSE!': 'เอาไปแก้วนึง พี่เลี้ยง!',
+  'CHEERS!': 'ชนแก้ว!', 'CLINK!': 'ชนแก้ว!', 'CRAFT PINT': 'คราฟท์เบียร์', '+20% ATTACK FOR 45S': 'พลังโจมตี +20% นาน 45 วินาที',
+  'BEER: +20% ATTACK': 'เบียร์: โจมตี +20%', 'CLINK: HEAL + SHIELD 60S': 'ชนแก้ว: ฟื้นเลือด + โล่ 60 วิ',
+  'SHARE SCORE': 'แชร์คะแนน', 'IMAGE SAVED. LINK COPIED - PASTE IT ANYWHERE': 'บันทึกรูปแล้ว และคัดลอกลิงก์แล้ว วางแชร์ได้เลย',
   'YUM!': 'อร่อย!', 'CHOMP!': 'งับ!', 'REPAIR NODES': 'ซ่อมโหนด', 'STIM PATCH': 'ยาฟื้นเลือด', 'EMP GRENADE X3': 'ระเบิด EMP x3',
   '(C) 2026 GUJABA. ALL RIGHTS RESERVED.': '© 2026 Gujaba สงวนลิขสิทธิ์',
   'CHOOSE 3 HELPERS': 'เลือกผู้ช่วย 3 คน', 'THEY TAKE TURNS ARRIVING, ONE PER WAVE FROM WAVE 2': 'ผลัดกันมาช่วยเวฟละคน เริ่มตั้งแต่เวฟ 2',
@@ -418,6 +424,7 @@ TH_PAT = [
   [/^(.+) - (.+) IS COMING\. STORM DAMAGES NODES$/, (m, a, b) => tr(a) + ' - ' + b + ' กำลังมา พายุทำโหนดเสียหาย'],
   [/^(THAILAND|JAPAN|EL SALVADOR|USA) - (.+)$/, (m, a, b) => tr(a) + ' - ' + tr(b)],
   [/^(.+) DOWN$/, (m, a) => a + ' ถูกโค่นแล้ว!'],
+  [/^FEATURING (.+)$/, (m, a) => 'นำแสดงโดย ' + tr(a)],
   [/^INSTALLED: (.+)$/, (m, a) => 'ติดตั้ง: ' + a],
   [/^TAKE THIS: (.+)$/, (m, a) => 'เอานี่ไป: ' + a],
   [/^EVOLVES (.+)$/, (m, a) => 'ใช้วิวัฒนาการ ' + a],
@@ -1020,7 +1027,7 @@ function bakeFx() {
 }
 
 function bakeAtlas() {
-  bakePlayer(); bakeWeapons(); bakeEnemies(); bakeProps(); bakeFx(); bakeBosses(); bakeStages(); bakeLayouts(); bakeEnemies2(); bakeWeather(); bakeArsenal(); bakeTum(); bakeCrew(); bakeNodeWreck();
+  bakePlayer(); bakeWeapons(); bakeEnemies(); bakeProps(); bakeFx(); bakeBosses(); bakeStages(); bakeLayouts(); bakeEnemies2(); bakeWeather(); bakeArsenal(); bakeTum(); bakeCrew(); bakeChit(); bakeNodeWreck();
 }
 
 // ---- 15_atlas_boss.js
@@ -2670,7 +2677,7 @@ function melee(p) {
 function hurtPlayer(p, dmg, dx = 0, dy = 0) {
   if (p.dead > 0 || p.inv > 0 || G.state !== 'play') return;
   const red = Math.min(0.75, (p.helmet ? 0.2 : 0) + (p.armor ? 0.25 : 0) + p.armorX);
-  dmg = dmg * (1 - red); p.hp -= dmg; p.inv = 0.45; p.flash = 3;
+  dmg = shieldAbsorb(dmg * (1 - red)); p.hp -= dmg; p.inv = 0.45; p.flash = 3;
   p.vx += dx * 160; p.vy += dy * 160;
   Audio.hurt(); FX.shake(0.32, dx * 4, dy * 4); G.hurtFx = 0.3;
   FX.sparks(p.x, p.y, 10, 8, [C.RD, C.RD2, C.WHITE], 90);
@@ -2704,7 +2711,7 @@ function spawnEnemy(type, gate, elite) {
 function hurtEnemy(e, dmg, nx, ny, kb, src) {
   if (e.dead) return;
   let crit = false; if (G.player.crit && src !== 'aura' && Math.random() < G.player.crit) { dmg *= 2; crit = true; }
-  if (G.dharmaT > 0) dmg *= 1.25;
+  dmg *= crewDmgMult();
   e.hp -= dmg; e.flash = 2;
   if (e.type === 'quantum') e.crack = Math.max(0, e.crack - dmg / e.maxhp * 320);
   e.kvx += nx * kb * (1 - e.kbRes); e.kvy += ny * kb * (1 - e.kbRes);
@@ -3111,7 +3118,7 @@ function bakeTum() {
 }
 
 // --- behaviour -----------------------------------------------------------------
-function tumSchedule(w) { G.tum = null; G.tumCall = helperFor(w) === 'tum' ? rnd(6, 12) : 0; }
+function tumSchedule(w) { G.tum = null; G.tumCall = helperFor(w) === 'tum' ? (w === 1 ? 3 : rnd(6, 12)) : 0; }
 function tumSay(msg) { const T = G.tum; if (!T) return; T.line = msg; T.lineT = 3.6; G.tumTalk = { msg, t: 4 }; }
 function updateTum(dt) {
   const p = G.player;
@@ -3324,7 +3331,7 @@ function bakeCrew() {
 function crewSchedule(w) {
   G.crew = null; G.webs = [];
   const id = helperFor(w); G.crewNext = id;
-  G.crewCall = id && CREW[id] ? rnd(8, 14) : 0;
+  G.crewCall = id && CREW[id] ? (w === 1 ? 3 : rnd(8, 14)) : 0;
 }
 function crewSay(msg) { const K = G.crew; if (!K) return; G.crewTalk = { id: K.id, msg, t: 4 }; }
 function nearestEnemy(x, y, r, pref) {
@@ -3336,6 +3343,7 @@ function updateCrew(dt) {
   const p = G.player;
   if (G.crewTalk) { G.crewTalk.t -= dt; if (G.crewTalk.t <= 0) G.crewTalk = null; }
   if (G.dharmaT > 0) G.dharmaT -= dt;
+  updateChitFx(dt);
   if (G.webs.length) { for (const w of G.webs) updateWeb(w, dt); G.webs = G.webs.filter(w => w.life > 0); }
   if (G.crewCall > 0 && G.phase === 'wave' && !G.tum) {
     G.crewCall -= dt;
@@ -3382,6 +3390,7 @@ function updateCrew(dt) {
       FX.pop(target.x, target.y - 20, tasty ? 'YUM!' : 'CHOMP!', C.OR3); FX.sparks(target.x, target.y - 6, 6, 10, [C.WHITE, C.BTC, C.OR3], 90);
       Audio.osc('square', 220, 90, 0.08, 0.06);
     }
+    if (K.id === 'chit') chitHelp(K, dt);
     if (K.t > 22) { K.state = 'leave'; crewSay(pick(CREW[K.id].bye)); }
   }
   if (K.state === 'leave' && d < 8) G.crew = null;
@@ -3403,12 +3412,14 @@ function applyWeb(e, dt) {
   else if (e.spd0) { e.spd = e.spd0; e.spd0 = 0; }
 }
 function drawCrewWorld(addDraw, shadows, t) {
+  drawChitWorld(addDraw, shadows, t);
   const K = G.crew; if (!K) return;
   const A = ATLAS.crew[K.id], s = K.chompT > 0.25 && A.chomp ? A.chomp : K.moving ? A.walk[Math.floor(t * (K.id === 'piranya' ? 12 : 8)) % 4] : A.idle[Math.floor(t * 2) % 2];
   shadows.push([K.x, K.y, 6]);
   addDraw(K.y, g => drawSpr(g, s, K.x, K.y, K.flip), g => drawSprE(g, s, K.x, K.y, K.flip), true);
 }
 function drawCrewFx(ctx, t) {
+  drawChitFx(ctx, t);
   for (const w of G.webs) { ctx.fillStyle = PAL[C.PALE]; pxLine(ctx, w.x0, w.y0, w.x, w.y); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(Math.round(w.x) - 1, Math.round(w.y) - 1, 3, 3); w.x0 += (w.x - w.x0) * 0.25; w.y0 += (w.y - w.y0) * 0.25; }
   // webs stuck on hostiles
   ctx.fillStyle = PAL[C.PALE];
@@ -3421,7 +3432,7 @@ function drawCrewFx(ctx, t) {
     ctx.globalAlpha = 1;
   }
   const K = G.crew;
-  if (K) text(ctx, CREW[K.id].name, K.x, Math.round(K.y) - (K.id === 'piranya' ? 34 : 40), CREW[K.id].col === C.MAG ? C.MAG : CREW[K.id].col === C.PNK ? C.PNK : C.OR2, 'c');
+  if (K) text(ctx, CREW[K.id].name, K.x, Math.round(K.y) - (K.id === 'piranya' ? 34 : 40), CREW[K.id].col, 'c');
   if (G.dharmaT > 0 && G.player.dead <= 0 && Math.floor(t * 4) % 2) { const p = G.player; ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 30, 3, 1); ctx.fillRect(Math.round(p.x), Math.round(p.y) - 31, 1, 3); }
 }
 function drawCrewHUD(ctx, t) {
@@ -3436,7 +3447,8 @@ function crewLights(L) {
   const K = G.crew;
   if (K) { L(K.x, K.y - 12, 34, K.id === 'jakk' ? 'mg' : 'or', 0.45); if (K.id === 'ped') L(K.x, K.y - 8, 60, 'or', 0.25 + 0.15 * Math.sin(G.t * 3)); }
   for (const w of G.webs) L(w.x, w.y, 16, 'wh', 0.5);
-  if (G.dharmaT > 0) L(G.player.x, G.player.y - 10, 26, 'or', 0.35);
+  if (G.dharmaT > 0 || G.beerT > 0) L(G.player.x, G.player.y - 10, 26, 'or', 0.35);
+  if (G.pint) L(G.pint.x, G.pint.y - 6, 26, 'or', 0.7);
 }
 
 // ---- 44_helpers.js
@@ -3456,11 +3468,13 @@ const HELPER_MAX = 3, HELPER_KEY = 'sovereign-node-helpers';
 function loadHelpers() {
   let h = null; try { h = JSON.parse(localStorage.getItem(HELPER_KEY)); } catch (e) { }
   if (!Array.isArray(h)) h = ['tum', 'ped', 'jakk'];
-  h = h.filter(id => HELPERS.some(x => x.id === id)).slice(0, HELPER_MAX);
+  h = h.filter(id => HELPERS.some(x => x.id === id));
+  if (typeof DEMO_HELPER !== 'undefined' && DEMO_HELPER) h = [DEMO_HELPER].concat(h.filter(id => id !== DEMO_HELPER));
+  h = h.slice(0, HELPER_MAX);
   return h.length ? h : ['tum', 'ped', 'jakk'];
 }
 function saveHelpers() { try { localStorage.setItem(HELPER_KEY, JSON.stringify(G.helpers)); } catch (e) { } }
-function helperFor(w) { const h = G.helpers || []; return w >= 2 && h.length ? h[(w - 2) % h.length] : null; }
+function helperFor(w) { if (w === 1 && typeof DEMO_HELPER !== 'undefined' && DEMO_HELPER) return DEMO_HELPER; const h = G.helpers || []; return w >= 2 && h.length ? h[(w - 2) % h.length] : null; }
 
 // --- select screen -----------------------------------------------------------
 function crewSelLayout() {
@@ -3503,6 +3517,103 @@ function drawCrewSel(ctx, t) {
     else text(ctx, Touch.on ? '' : '[' + (i + 1) + ']', r.x + r.w - 6, r.y + r.h - 12, C.SL4, 'r');
   });
   button(ctx, L.go, G.helpers.length ? 'DEPLOY' : 'PICK A HELPER', Math.floor(t * 2) % 2 === 0 && G.helpers.length > 0);
+}
+
+// ---- 44b_chit.js
+'use strict';
+// ============================================================================
+// P'CHIT — craft-beer brewer helper (nickname only). Flicks bottle caps,
+// leaves a pint (+20% damage for 45s, does not stack with P'Ped's blessing)
+// and invites you to clink glasses once per visit: heal 40% + 60s shield.
+// ============================================================================
+// catchphrase kept bleeped until the user picks the final wording
+const CHIT_CATCH = 'INFLATION SUCKS, ***!';
+CREW.chit = { name: "P'CHIT", col: C.OR2, lines: [CHIT_CATCH, 'CHEERS! COME CLINK A GLASS!', 'FIAT GOES FLAT, BEER STAYS COLD', 'CRAFT BEER, HARD MONEY'], bye: ['NEXT ROUND IS ON ME!', CHIT_CATCH] };
+CREW_ORDER.push('chit');
+
+function paintChit(f, walk) {
+  const p = new Pnt(22, 32), cx = 10, foot = 31, ph = f / 4 * Math.PI * 2;
+  const bob = walk ? Math.round(Math.abs(Math.sin(ph))) : (f % 2), POLO = [C.K, C.MID, C.SL1, C.SL1];
+  legs(p, cx, foot, f, walk, [C.MID, C.SL1, C.SL2]);
+  const ty = foot - 17 + bob;
+  p.boxH(cx - 5, ty, 10, 10, POLO, 0.2);
+  p.rect(cx - 3, ty, 2, 2, C.K); p.rect(cx + 1, ty, 2, 2, C.K); p.rect(cx - 3, ty, 6, 1, C.OR2); p.set(cx - 2, ty + 1, C.OR2); p.set(cx + 1, ty + 1, C.OR2); // gold-tipped collar
+  p.rect(cx - 1, ty + 1, 2, 3, C.SK); // open neck
+  // arms: right arm swings, left (viewer's right) holds a pint
+  const sw = walk ? Math.round(Math.sin(ph) * 1.5) : 0;
+  p.rect(cx - 7, ty + 1 + sw, 2, 3, C.K); p.rect(cx - 7, ty + 3 + sw, 2, 1, C.OR2); p.rect(cx - 7, ty + 4 + sw, 2, 3, C.SK);
+  p.rect(cx + 5, ty + 1, 2, 3, C.K); p.rect(cx + 5, ty + 3, 2, 1, C.OR2); p.rect(cx + 5, ty + 4, 3, 2, C.SK); p.rect(cx + 5, ty + 4, 1, 2, C.MID); // watch
+  const gx = cx + 7, gy = ty - 1; // the pint glass
+  p.rect(gx, gy + 1, 3, 6, C.BR2); p.rect(gx, gy + 1, 1, 6, C.OR1); p.rect(gx, gy, 3, 1, C.WHITE); p.set(gx + 1, gy - 1, f % 2 ? C.WHITE : C.PALE);
+  p.glow = true; p.set(gx + 2, gy + 3, C.OR3); p.glow = false;
+  const top = ty - 14;
+  p.ell(cx, top + 8, 5.5, 5, SKIN, 0.6);
+  p.ell(cx, top + 4, 5.5, 3.5, [C.K, C.MID], 0.3); p.rect(cx - 5, top + 3, 10, 3, C.K); p.rect(cx - 6, top + 5, 1, 3, C.K); p.rect(cx + 5, top + 5, 1, 2, C.K); // short crop
+  p.rect(cx - 3, top + 8, 2, 1, C.K); p.rect(cx + 1, top + 8, 2, 1, C.K); // eyes
+  p.glow = true; p.set(cx + 2, top + 7, C.WHITE); p.glow = false; // the lens-flare glint
+  p.rect(cx - 1, top + 11, 3, 1, C.SK0);
+  return p.outline(C.K);
+}
+function paintPint(f) {
+  const p = new Pnt(9, 14);
+  p.rect(2, 3, 5, 10, C.BR2); p.rect(2, 3, 1, 10, C.OR1); p.rect(6, 5, 2, 4, C.PALE); p.rect(7, 6, 1, 2, -1);
+  p.rect(1, 1, 7, 3, C.WHITE); p.set(3, 0, C.WHITE); p.set(5, 0, C.PALE);
+  p.glow = true; p.set(4, 7 + (f % 2), C.OR3); p.set(3, 10, C.OR2); p.glow = false;
+  return p.outline(C.K);
+}
+function bakeChit() {
+  ATLAS.crew.chit = { walk: [0, 1, 2, 3].map(f => mkSpr(paintChit(f, true), 10, 31)), idle: [0, 1].map(f => mkSpr(paintChit(f, false), 10, 31)), port: [0, 1].map(f => { const s = paintChit(f, false), p = new Pnt(30, 30); p.rect(0, 0, 30, 30, C.MID); for (let i = 0; i < 30; i++) for (let j = 0; j < 30; j++) { const d = Math.hypot(i - 15, j - 14); if (d > 12 && d < 13.5) p.set(i, j, C.OR2); } for (let y = 0; y < 15; y++) for (let x = 0; x < 20; x++) { const c = s.get(x, y + 1); if (c < 0) continue; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) p.set(-5 + x * 2 + a, -1 + y * 2 + b, c); } return p.toCanvas(); }) };
+  ATLAS.pint = [0, 1].map(f => mkSpr(paintPint(f), 4, 13));
+}
+HELPERS.push({ id: 'chit', name: "P'CHIT", col: C.OR2, role: ['BEER: +20% ATTACK', 'CLINK: HEAL + SHIELD 60S'], port: () => ATLAS.crew.chit.port, idle: () => ATLAS.crew.chit.idle });
+
+// --- behaviour (called from updateCrew while P'Chit is helping) ---------------------
+function chitHelp(K, dt) {
+  const p = G.player;
+  K.cd -= dt;
+  if (K.cd <= 0) { // flick a bottle cap
+    const e = nearestEnemy(K.x, K.y, 170);
+    if (e) { K.cd = 0.7; K.flip = e.x < K.x; const a = Math.atan2(e.y - 8 - (K.y - 16), e.x - K.x); G.caps.push({ x: K.x, y: K.y - 16, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, life: 0.9, spin: 0 }); Audio.osc('square', 1800, 900, 0.04, 0.03); }
+    else K.cd = 0.3;
+  }
+  if (K.t > 8 && !K.gave) { K.gave = true; G.pint = { x: clamp(K.x + (K.flip ? -14 : 14), 20, WORLD - 20), y: K.y + 4, t: 0 }; crewSay('HAVE A PINT, ON THE HOUSE!'); FX.ring(G.pint.x, G.pint.y, 18, C.OR3, 0.4); }
+  if (!K.cheered && p.dead <= 0 && dist(K.x, K.y, p.x, p.y) < 26) {
+    K.cheered = true; p.hp = Math.min(p.maxhp, p.hp + p.maxhp * 0.4);
+    G.pShield = { hp: 40 + G.wave * 3, max: 40 + G.wave * 3, t: 60 };
+    FX.pop(p.x, p.y - 34, 'CHEERS!', C.OR3); FX.ring(p.x, p.y - 8, 26, C.OR3, 0.4); FX.sparks(p.x, p.y - 22, 10, 12, [C.WHITE, C.OR3, C.PALE], 70);
+    crewSay(CHIT_CATCH); Audio.osc('triangle', 1760, 1760, 0.15, 0.07); Audio.osc('triangle', 2350, 2350, 0.2, 0.05, Audio.sfx, 0.06);
+  }
+}
+function updateChitFx(dt) {
+  const p = G.player;
+  if (G.beerT > 0) G.beerT -= dt;
+  if (G.pShield) { G.pShield.t -= dt; if (G.pShield.t <= 0 || G.pShield.hp <= 0) G.pShield = null; }
+  for (const c of G.caps) {
+    c.life -= dt; c.x += c.vx * dt; c.y += c.vy * dt; c.spin += dt * 20;
+    for (const e of G.enemies) { if (e.dead || !e.entered) continue; if (dist2(e.x, e.y - 8, c.x, c.y) < (e.r + 4) * (e.r + 4)) { hurtEnemy(e, 26 * (1 + G.wave * 0.08), c.vx / 260, c.vy / 260, 90, 'crew'); FX.sparks(c.x, c.y, 4, 8, [C.OR3, C.WHITE], 80); c.life = 0; break; } }
+  }
+  if (G.caps.length) G.caps = G.caps.filter(c => c.life > 0);
+  const g = G.pint;
+  if (g) { g.t += dt; if (g.t > 40) G.pint = null; else if (p.dead <= 0 && dist(p.x, p.y, g.x, g.y) < 16) { G.beerT = 45; G.banner('CRAFT PINT', '+20% ATTACK FOR 45S', C.OR2, 2.4); FX.ring(g.x, g.y, 30, C.OR2, 0.4); Audio.osc('triangle', 660, 990, 0.15, 0.08); G.pint = null; } }
+}
+// damage bonus: the best of P'Ped's blessing and the pint, never both
+function crewDmgMult() { return Math.max(G.dharmaT > 0 ? 1.25 : 1, G.beerT > 0 ? 1.2 : 1); }
+function shieldAbsorb(dmg) { const S = G.pShield; if (!S || dmg <= 0) return dmg; const a = Math.min(S.hp, dmg); S.hp -= a; FX.ring(G.player.x, G.player.y - 10, 14, C.OR3, 0.2); return dmg - a; }
+function drawChitWorld(addDraw, shadows, t) {
+  const g = G.pint; if (!g) return;
+  const s = ATLAS.pint[Math.floor(t * 4) % 2], bob = Math.round(Math.sin(t * 4) * 2);
+  shadows.push([g.x, g.y, 4]); addDraw(g.y, x => drawSpr(x, s, g.x, g.y - 4 - bob), x => drawSprE(x, s, g.x, g.y - 4 - bob), false);
+}
+function drawChitFx(ctx, t) {
+  for (const c of G.caps) { ctx.fillStyle = PAL[Math.floor(c.spin) % 2 ? C.OR3 : C.SL5]; ctx.fillRect(Math.round(c.x) - 1, Math.round(c.y) - 1, 3, 2); }
+  if (G.pint && Math.floor(t * 3) % 2) text(ctx, 'CRAFT PINT', G.pint.x, G.pint.y - 24, C.OR2, 'c');
+  const K = G.crew; if (K && K.id === 'chit' && K.state === 'help' && !K.cheered && Math.floor(t * 2) % 2) text(ctx, 'CLINK!', K.x, Math.round(K.y) - 50, C.OR3, 'c');
+  const p = G.player;
+  if (G.pShield && p.dead <= 0) { // amber ring under the player
+    const k = G.pShield.hp / G.pShield.max; ctx.fillStyle = PAL[C.OR3]; ctx.globalAlpha = 0.35 + 0.4 * k;
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + t; ctx.fillRect(Math.round(p.x + Math.cos(a) * 9), Math.round(p.y - 2 + Math.sin(a) * 4), 1, 1); }
+    ctx.globalAlpha = 1;
+  }
 }
 
 // ---- 45_bosses.js
@@ -4733,6 +4844,61 @@ function drawZap(ctx, t) {
   button(ctx, L.close, 'CLOSE', false, C.SL4);
 }
 
+// ---- 49b_share.js
+'use strict';
+// ============================================================================
+// Share card (game over) + ?helper=<id> cameo links for helpers to promote.
+// ============================================================================
+const GAME_URL = 'https://gujaba8998.github.io/sovereign-node/';
+const DEMO_HELPER = (() => { try { const id = new URLSearchParams(location.search).get('helper'); return HELPERS.some(h => h.id === id) ? id : null; } catch (e) { return null; } })();
+const shareBtn = () => ({ x: VW - 106, y: VH - 60, w: 98, h: 14 });
+function wavesSurvived() { return Math.max(0, G.phase === 'inter' ? G.wave : G.wave - 1); }
+function makeShareCard() {
+  const W = 300, H = 158, [c, x] = mkCanvas(W, H), st = World.stage, wv = wavesSurvived();
+  // backdrop: night sky + stage landmark
+  for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) { x.fillStyle = PAL[bayer(xx, yy) < yy / H * 0.8 ? C.SL1 : C.MID]; x.fillRect(xx, yy, 1, 1); }
+  for (let k = 0; k < 40; k++) { x.fillStyle = PAL[k % 4 ? C.SL5 : C.WHITE]; x.fillRect((k * 53) % W, (k * 29) % 70, 1, 1); }
+  const L = ATLAS.stage[st.landmark]; drawSpr(x, L, 244, Math.min(H - 8, L.h + 20)); drawSprE(x, L, 244, Math.min(H - 8, L.h + 20));
+  x.fillStyle = PAL[C.K]; x.fillRect(0, H - 10, W, 10);
+  x.drawImage(LOGO, 8, 8, Math.min(LOGO.width, 190), Math.round(LOGO.height * Math.min(1, 190 / LOGO.width)));
+  const ly = 12 + Math.round(LOGO.height * Math.min(1, 190 / LOGO.width));
+  const T = (s, xx, yy, col, al = 'l', sc = 1) => { const keep = LANG; LANG = 'en'; text(x, s, xx, yy, col, al, sc); LANG = keep; };
+  T('I SURVIVED', 10, ly + 4, C.PALE);
+  T('WAVE ' + wv, 10, ly + 14, C.OR3, 'l', 2);
+  T(st.name + ' - ' + st.city, 10, ly + 34, C.CY2);
+  T('MY HELPERS', 10, ly + 48, C.SL6);
+  (G.helpers || []).forEach((id, i) => { const H2 = HELPERS.find(h => h.id === id); if (!H2) return; const s = H2.idle()[0], hx = 22 + i * 40; drawSpr(x, s, hx, ly + 92); drawSprE(x, s, hx, ly + 92); });
+  T('CAN YOU BEAT IT?', 10, ly + 98, C.OR2);
+  T('(C) GUJABA', 4, H - 8, C.SL5);
+  T('GUJABA8998.GITHUB.IO/SOVEREIGN-NODE', W - 4, H - 8, C.OR2, 'r');
+  // upscale x4 with hard pixels
+  const [o, ox] = mkCanvas(W * 4, H * 4); ox.imageSmoothingEnabled = false; ox.drawImage(c, 0, 0, W * 4, H * 4);
+  return o;
+}
+function doShare() {
+  const card = makeShareCard(), wv = wavesSurvived();
+  const msg = LANG === 'th' ? `ผมรอดถึงเวฟ ${wv} ใน SOVEREIGN NODE เกมป้องกันโหนด Bitcoin! ใครแน่ลองมา` : `I survived wave ${wv} defending a Bitcoin node in SOVEREIGN NODE! Can you beat it?`;
+  const url = card.toDataURL('image/png'), bin = atob(url.split(',')[1]), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const file = new File([u8], `sovereign-node-wave-${wv}.png`, { type: 'image/png' });
+  const fallback = () => {
+    const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+    try { navigator.clipboard.writeText(msg + ' ' + GAME_URL); } catch (e) { }
+    G.toast('IMAGE SAVED. LINK COPIED - PASTE IT ANYWHERE', C.CY2, 4);
+  };
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], text: msg + ' ' + GAME_URL }).catch(e => { if (e && e.name !== 'AbortError') fallback(); });
+    else fallback();
+  } catch (e) { fallback(); }
+  Audio.ui();
+}
+function updateShare() { const I = Input; if (I.clicked && inRect(I.vx, I.vy, shareBtn())) { doShare(); return true; } return false; }
+function drawShareButton(ctx, t) {
+  const r = shareBtn(), h = inRect(Input.vx, Input.vy, r);
+  panel(ctx, r.x, r.y, r.w, r.h, h ? C.WHITE : C.CY, h ? C.CY0 : C.K, 0.9);
+  text(ctx, 'SHARE SCORE', r.x + r.w / 2, r.y + 4, C.CY2, 'c');
+}
+
 // ---- 50_game.js
 // ============================================================================
 // Game — state, waves, Bitcoin economy, halving, terminal UI, renderer, loop
@@ -4762,7 +4928,7 @@ const SHOP = [
 
 const G = {
   state: 'title', t: 0, cam: { x: 0, y: 0, tx: 0, ty: 0, trauma: 0, kx: 0, ky: 0 }, hitstop: 0,
-  reset() { this.crew = null; this.crewCall = 0; this.crewTalk = null; this.webs = []; this.dharmaT = 0; this.tum = null; this.gift = null; this.lasers = []; this.hodlT = 0; this.tumCall = 0; this.tumTalk = null; Weather.reset();
+  reset() { this.caps = []; this.pint = null; this.beerT = 0; this.pShield = null; this.crew = null; this.crewCall = 0; this.crewTalk = null; this.webs = []; this.dharmaT = 0; this.tum = null; this.gift = null; this.lasers = []; this.hodlT = 0; this.tumCall = 0; this.tumTalk = null; Weather.reset();
     this.enemies = []; this.proj = []; this.parts = []; this.picks = []; this.flashes = []; this.pops = []; this.rings = []; this.arcs = []; this.swings = [];
     this.player = makePlayer(); this.upg = {}; this.turrets = []; this.buddy = null; this.nades = []; this.beams = []; this.timers = []; this.boss = null; this.cards = null; this.pendingLv = 0; this.sats = 40; this.hashParts = 0; this.epoch = 0; this.wave = 0;
     this.hazards = []; this.buildHint = null; makeNodes();
@@ -4852,7 +5018,7 @@ const G = {
     for (const b of this.banners) b.t -= dt; this.banners = this.banners.filter(b => b.t > 0);
     for (const b of this.toasts) b.t -= dt; this.toasts = this.toasts.filter(b => b.t > 0);
     if (this.state === 'title' || this.state === 'vault' || this.state === 'stages' || this.state === 'crew') { updateTitle(); return; }
-    if (this.state === 'over') { this.overT += dt; this.updateWorld(dt, true); if (this.overT > 1.2 && updateZap()) return; if (this.overT > 1.2 && I.clicked && inRect(I.vx, I.vy, TITLE_BTN.vault)) { this.state = 'vault'; return; } if (this.overT > 1.2 && ((I.clicked && inRect(I.vx, I.vy, TITLE_BTN.start)) || I.pressed.Escape)) { this.state = 'stages'; this.stageSel = STAGES.indexOf(World.stage); return; } if (this.overT > 1.2 && (I.clicked || I.pressed.Enter)) this.start(); return; }
+    if (this.state === 'over') { this.overT += dt; this.updateWorld(dt, true); if (this.overT > 1.2 && !G.zap && updateShare()) return; if (this.overT > 1.2 && updateZap()) return; if (this.overT > 1.2 && I.clicked && inRect(I.vx, I.vy, TITLE_BTN.vault)) { this.state = 'vault'; return; } if (this.overT > 1.2 && ((I.clicked && inRect(I.vx, I.vy, TITLE_BTN.start)) || I.pressed.Escape)) { this.state = 'stages'; this.stageSel = STAGES.indexOf(World.stage); return; } if (this.overT > 1.2 && (I.clicked || I.pressed.Enter)) this.start(); return; }
     // terminal modal
     const p = this.player, nearTerm = dist(p.x, p.y, World.terminal.x, World.terminal.y) < 34;
     if (this.cards) { updateLevelUp(dt); return; }
@@ -5184,7 +5350,7 @@ function render(alpha) {
   else if (G.state === 'stages') drawStages(ctx, t);
   else if (G.state === 'crew') drawCrewSel(ctx, t);
   else { drawHUD(ctx, t, camX, camY); drawTouchUI(ctx, t); if (G.terminal) drawTerminal(ctx, t); if (G.cards) drawLevelUp(ctx, t); if (G.state === 'over') drawGameOver(ctx, t); }
-  if (G.state === 'over' && G.overT > 1.2) drawZapButton(ctx, t);
+  if (G.state === 'over' && G.overT > 1.2) { drawZapButton(ctx, t); drawShareButton(ctx, t); }
   if (G.zap) { if (G.state === 'title' || G.state === 'over') drawZap(ctx, t); else G.zap = null; }
   drawFsButton(ctx, t);
   // crosshair
@@ -5544,6 +5710,7 @@ function drawTitle(ctx, t) {
   if (Math.random() < 0.04) { ctx.globalAlpha = 0.6; ctx.drawImage(LOGO, lx + rndi(-3, 3), ly); ctx.globalAlpha = 1; }
   ctx.drawImage(LOGO, lx, ly);
   text(ctx, 'A CYPHERPUNK NODE DEFENSE', VW / 2, ly + 40, C.CY2, 'c');
+  if (DEMO_HELPER) { const H = HELPERS.find(h => h.id === DEMO_HELPER); text(ctx, 'FEATURING ' + H.name, VW / 2, ly - 12, H.col, 'c'); }
   ctx.fillStyle = PAL[C.BTC]; ctx.fillRect(VW / 2 - 90, ly + 52, 180, 1);
   const lines = Touch.on ? [] : [['WASD', 'MOVE'], ['MOUSE', 'AIM'], ['LMB', 'FIRE'], ['RMB / SPACE', 'EMP BATON SHOVE'], ['R', 'RELOAD'], ['1-4 / WHEEL', 'WEAPONS'], ['Q', 'EMP GRENADE'], ['E / TAB', 'TERMINAL (BETWEEN WAVES)'], ['M', 'MUSIC ON/OFF']];
   lines.forEach(([k, v], i) => { text(ctx, k, VW / 2 - 6, ly + 62 + i * 10, C.OR2, 'r'); text(ctx, v, VW / 2 + 6, ly + 62 + i * 10, C.PALE); });

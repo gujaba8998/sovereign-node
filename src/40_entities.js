@@ -163,7 +163,7 @@ function melee(p) {
 function hurtPlayer(p, dmg, dx = 0, dy = 0) {
   if (p.dead > 0 || p.inv > 0 || G.state !== 'play') return;
   const red = Math.min(0.75, (p.helmet ? 0.2 : 0) + (p.armor ? 0.25 : 0) + p.armorX);
-  dmg = dmg * (1 - red); p.hp -= dmg; p.inv = 0.45; p.flash = 3;
+  dmg = shieldAbsorb(dmg * (1 - red)); p.hp -= dmg; p.inv = 0.45; p.flash = 3;
   p.vx += dx * 160; p.vy += dy * 160;
   Audio.hurt(); FX.shake(0.32, dx * 4, dy * 4); G.hurtFx = 0.3;
   FX.sparks(p.x, p.y, 10, 8, [C.RD, C.RD2, C.WHITE], 90);
@@ -197,7 +197,7 @@ function spawnEnemy(type, gate, elite) {
 function hurtEnemy(e, dmg, nx, ny, kb, src) {
   if (e.dead) return;
   let crit = false; if (G.player.crit && src !== 'aura' && Math.random() < G.player.crit) { dmg *= 2; crit = true; }
-  if (G.dharmaT > 0) dmg *= 1.25;
+  dmg *= crewDmgMult();
   e.hp -= dmg; e.flash = 2;
   if (e.type === 'quantum') e.crack = Math.max(0, e.crack - dmg / e.maxhp * 320);
   e.kvx += nx * kb * (1 - e.kbRes); e.kvy += ny * kb * (1 - e.kbRes);

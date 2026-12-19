@@ -113,7 +113,7 @@ function bakeCrew() {
 function crewSchedule(w) {
   G.crew = null; G.webs = [];
   const id = helperFor(w); G.crewNext = id;
-  G.crewCall = id && CREW[id] ? rnd(8, 14) : 0;
+  G.crewCall = id && CREW[id] ? (w === 1 ? 3 : rnd(8, 14)) : 0;
 }
 function crewSay(msg) { const K = G.crew; if (!K) return; G.crewTalk = { id: K.id, msg, t: 4 }; }
 function nearestEnemy(x, y, r, pref) {
@@ -125,6 +125,7 @@ function updateCrew(dt) {
   const p = G.player;
   if (G.crewTalk) { G.crewTalk.t -= dt; if (G.crewTalk.t <= 0) G.crewTalk = null; }
   if (G.dharmaT > 0) G.dharmaT -= dt;
+  updateChitFx(dt);
   if (G.webs.length) { for (const w of G.webs) updateWeb(w, dt); G.webs = G.webs.filter(w => w.life > 0); }
   if (G.crewCall > 0 && G.phase === 'wave' && !G.tum) {
     G.crewCall -= dt;
@@ -171,6 +172,7 @@ function updateCrew(dt) {
       FX.pop(target.x, target.y - 20, tasty ? 'YUM!' : 'CHOMP!', C.OR3); FX.sparks(target.x, target.y - 6, 6, 10, [C.WHITE, C.BTC, C.OR3], 90);
       Audio.osc('square', 220, 90, 0.08, 0.06);
     }
+    if (K.id === 'chit') chitHelp(K, dt);
     if (K.t > 22) { K.state = 'leave'; crewSay(pick(CREW[K.id].bye)); }
   }
   if (K.state === 'leave' && d < 8) G.crew = null;
@@ -192,12 +194,14 @@ function applyWeb(e, dt) {
   else if (e.spd0) { e.spd = e.spd0; e.spd0 = 0; }
 }
 function drawCrewWorld(addDraw, shadows, t) {
+  drawChitWorld(addDraw, shadows, t);
   const K = G.crew; if (!K) return;
   const A = ATLAS.crew[K.id], s = K.chompT > 0.25 && A.chomp ? A.chomp : K.moving ? A.walk[Math.floor(t * (K.id === 'piranya' ? 12 : 8)) % 4] : A.idle[Math.floor(t * 2) % 2];
   shadows.push([K.x, K.y, 6]);
   addDraw(K.y, g => drawSpr(g, s, K.x, K.y, K.flip), g => drawSprE(g, s, K.x, K.y, K.flip), true);
 }
 function drawCrewFx(ctx, t) {
+  drawChitFx(ctx, t);
   for (const w of G.webs) { ctx.fillStyle = PAL[C.PALE]; pxLine(ctx, w.x0, w.y0, w.x, w.y); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(Math.round(w.x) - 1, Math.round(w.y) - 1, 3, 3); w.x0 += (w.x - w.x0) * 0.25; w.y0 += (w.y - w.y0) * 0.25; }
   // webs stuck on hostiles
   ctx.fillStyle = PAL[C.PALE];
@@ -210,7 +214,7 @@ function drawCrewFx(ctx, t) {
     ctx.globalAlpha = 1;
   }
   const K = G.crew;
-  if (K) text(ctx, CREW[K.id].name, K.x, Math.round(K.y) - (K.id === 'piranya' ? 34 : 40), CREW[K.id].col === C.MAG ? C.MAG : CREW[K.id].col === C.PNK ? C.PNK : C.OR2, 'c');
+  if (K) text(ctx, CREW[K.id].name, K.x, Math.round(K.y) - (K.id === 'piranya' ? 34 : 40), CREW[K.id].col, 'c');
   if (G.dharmaT > 0 && G.player.dead <= 0 && Math.floor(t * 4) % 2) { const p = G.player; ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 30, 3, 1); ctx.fillRect(Math.round(p.x), Math.round(p.y) - 31, 1, 3); }
 }
 function drawCrewHUD(ctx, t) {
@@ -225,5 +229,6 @@ function crewLights(L) {
   const K = G.crew;
   if (K) { L(K.x, K.y - 12, 34, K.id === 'jakk' ? 'mg' : 'or', 0.45); if (K.id === 'ped') L(K.x, K.y - 8, 60, 'or', 0.25 + 0.15 * Math.sin(G.t * 3)); }
   for (const w of G.webs) L(w.x, w.y, 16, 'wh', 0.5);
-  if (G.dharmaT > 0) L(G.player.x, G.player.y - 10, 26, 'or', 0.35);
+  if (G.dharmaT > 0 || G.beerT > 0) L(G.player.x, G.player.y - 10, 26, 'or', 0.35);
+  if (G.pint) L(G.pint.x, G.pint.y - 6, 26, 'or', 0.7);
 }

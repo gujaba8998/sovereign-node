@@ -77,7 +77,7 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - Helper dialogue moves to the bottom of the screen while a boss bar is up.
 
 ## License
-© 2026 Gujaba. All rights reserved. See [LICENSE](LICENSE): play and share the link freely; no copying, re-hosting or derivative versions without permission. The real-person characters (Ajarn Tum, P'Ped, Jakk GD, Piranya) may not be used outside this game.
+© 2026 Gujaba. All rights reserved. See [LICENSE](LICENSE): play and share the link freely; no copying, re-hosting or derivative versions without permission. The real-person characters (Ajarn Tum, P'Ped, Jakk GD, Piranya, P'Chit) may not be used outside this game.
 
 ## v15 — Helper select, morning start, shelter/danger plates
 - After picking a country you pick up to 3 helpers (`src/44_helpers.js`, `HELPERS` roster: add an entry to add a helper). They take turns, one per wave from wave 2. Choice is saved.
@@ -86,3 +86,8 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 
 ## v16 — Zap the creator
 - Title screen (top-left) and game-over screen have a voluntary **Zap the creator** Lightning tip button: QR + `lightning:` link + copy address (`src/49_zap.js`). Static LNURL-pay, no backend. It unlocks nothing in the game.
+
+## v17 — P'Chit, share card, cameo links
+- **P'Chit** (`src/44b_chit.js`): craft-beer brewer helper. Flicks bottle caps, leaves a CRAFT PINT (+20% attack 45s; doesn't stack with P'Ped's +25%, best one applies), and once per visit you can clink glasses (stand next to him): heal 40% + amber shield for 60s. Catchphrase is in `CHIT_CATCH` (bleeped for now).
+- **Share score** button on game over: 1200x632 pixel card (wave, country, helper team, © Gujaba, URL). Uses the system share sheet on phones, otherwise downloads the PNG and copies the link.
+- **Cameo links**: `?helper=tum|ped|jakk|piranya|chit` shows "FEATURING …" on the title, puts that helper first in the team and makes them arrive ~3s into wave 1.

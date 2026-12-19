@@ -14,11 +14,13 @@ const HELPER_MAX = 3, HELPER_KEY = 'sovereign-node-helpers';
 function loadHelpers() {
   let h = null; try { h = JSON.parse(localStorage.getItem(HELPER_KEY)); } catch (e) { }
   if (!Array.isArray(h)) h = ['tum', 'ped', 'jakk'];
-  h = h.filter(id => HELPERS.some(x => x.id === id)).slice(0, HELPER_MAX);
+  h = h.filter(id => HELPERS.some(x => x.id === id));
+  if (typeof DEMO_HELPER !== 'undefined' && DEMO_HELPER) h = [DEMO_HELPER].concat(h.filter(id => id !== DEMO_HELPER));
+  h = h.slice(0, HELPER_MAX);
   return h.length ? h : ['tum', 'ped', 'jakk'];
 }
 function saveHelpers() { try { localStorage.setItem(HELPER_KEY, JSON.stringify(G.helpers)); } catch (e) { } }
-function helperFor(w) { const h = G.helpers || []; return w >= 2 && h.length ? h[(w - 2) % h.length] : null; }
+function helperFor(w) { if (w === 1 && typeof DEMO_HELPER !== 'undefined' && DEMO_HELPER) return DEMO_HELPER; const h = G.helpers || []; return w >= 2 && h.length ? h[(w - 2) % h.length] : null; }
 
 // --- select screen -----------------------------------------------------------
 function crewSelLayout() {

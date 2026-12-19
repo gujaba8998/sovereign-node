@@ -73,7 +73,7 @@ function bakeTum() {
 }
 
 // --- behaviour -----------------------------------------------------------------
-function tumSchedule(w) { G.tum = null; G.tumCall = helperFor(w) === 'tum' ? rnd(6, 12) : 0; }
+function tumSchedule(w) { G.tum = null; G.tumCall = helperFor(w) === 'tum' ? (w === 1 ? 3 : rnd(6, 12)) : 0; }
 function tumSay(msg) { const T = G.tum; if (!T) return; T.line = msg; T.lineT = 3.6; G.tumTalk = { msg, t: 4 }; }
 function updateTum(dt) {
   const p = G.player;
