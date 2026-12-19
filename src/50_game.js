@@ -808,7 +808,7 @@ function drawTitle(ctx, t) {
   if (Math.random() < 0.04) { ctx.globalAlpha = 0.6; ctx.drawImage(LOGO, lx + rndi(-3, 3), ly); ctx.globalAlpha = 1; }
   ctx.drawImage(LOGO, lx, ly);
   text(ctx, 'A CYPHERPUNK NODE DEFENSE', VW / 2, ly + 40, C.CY2, 'c');
-  if (DEMO_HELPER) { const H = HELPERS.find(h => h.id === DEMO_HELPER); text(ctx, 'FEATURING ' + H.name, VW / 2, ly - 12, H.col, 'c'); }
+  if (DEMO_HELPER) { const H = HELPERS.find(h => h.id === DEMO_HELPER) || { name: 'AJARN TUM', col: C.OR2 }; text(ctx, 'FEATURING ' + H.name, VW / 2, ly - 12, H.col, 'c'); }
   ctx.fillStyle = PAL[C.BTC]; ctx.fillRect(VW / 2 - 90, ly + 52, 180, 1);
   const lines = Touch.on ? [] : [['WASD', 'MOVE'], ['MOUSE', 'AIM'], ['LMB', 'FIRE'], ['RMB / SPACE', 'EMP BATON SHOVE'], ['R', 'RELOAD'], ['1-4 / WHEEL', 'WEAPONS'], ['Q', 'EMP GRENADE'], ['E / TAB', 'TERMINAL (BETWEEN WAVES)'], ['M', 'MUSIC ON/OFF']];
   lines.forEach(([k, v], i) => { text(ctx, k, VW / 2 - 6, ly + 62 + i * 10, C.OR2, 'r'); text(ctx, v, VW / 2 + 6, ly + 62 + i * 10, C.PALE); });

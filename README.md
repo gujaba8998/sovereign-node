@@ -91,3 +91,7 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - **P'Chit** (`src/44b_chit.js`): craft-beer brewer helper. Flicks bottle caps, leaves a CRAFT PINT (+20% attack 45s; doesn't stack with P'Ped's +25%, best one applies), and once per visit you can clink glasses (stand next to him): heal 40% + amber shield for 60s. Catchphrase is in `CHIT_CATCH` (bleeped for now).
 - **Share score** button on game over: 1200x632 pixel card (wave, country, helper team, © Gujaba, URL). Uses the system share sheet on phones, otherwise downloads the PNG and copies the link.
 - **Cameo links**: `?helper=tum|ped|jakk|piranya|chit` shows "FEATURING …" on the title, puts that helper first in the team and makes them arrive ~3s into wave 1.
+
+## v18
+- Ajarn Tum is no longer picked on the helper screen. He arrives on his own when a node drops below 30% or the player below 25% HP (once per wave, 80 s cooldown): stun burst around the one in danger, then HODL Shield (node) or Orange Pill (player). `?helper=tum` still demos him in wave 1.
+- P'Chit's full catchphrase; his lines live in `CHIT_LINES` (44b_chit.js) and cycle while he helps.

@@ -5,19 +5,18 @@
 // The chosen helpers take turns: one arrives per wave from wave 2.
 // ============================================================================
 const HELPERS = [
-  { id: 'tum', name: 'AJARN TUM', col: C.OR2, role: ['LASER EYES', 'DROPS A SPECIAL ITEM'], port: () => ATLAS.tum.port, idle: () => ATLAS.tum.idle },
-  { id: 'ped', name: "P'PED", col: C.PNK, role: ['DHARMA HEAL + DMG BUFF', 'REPAIRS NODES'], port: () => ATLAS.crew.ped.port, idle: () => ATLAS.crew.ped.idle },
+  { id: 'ped', name: "P'PED", col: C.PNK, role: ['HEAL + DMG BUFF', 'REPAIRS NODES'], port: () => ATLAS.crew.ped.port, idle: () => ATLAS.crew.ped.idle },
   { id: 'jakk', name: 'JAKK GD', col: C.MAG, role: ['WEB SHOTS', 'SLOW HOSTILES'], port: () => ATLAS.crew.jakk.port, idle: () => ATLAS.crew.jakk.idle },
-  { id: 'piranya', name: 'PIRANYA', col: C.BTC, role: ['CHOMPS HOSTILES', 'EATS SCAMS + HACKERS'], port: () => ATLAS.crew.piranya.port, idle: () => ATLAS.crew.piranya.idle },
+  { id: 'piranya', name: 'PIRANYA', col: C.BTC, role: ['CHOMPS HOSTILES', 'EATS SCAMMERS'], port: () => ATLAS.crew.piranya.port, idle: () => ATLAS.crew.piranya.idle },
 ];
 const HELPER_MAX = 3, HELPER_KEY = 'sovereign-node-helpers';
 function loadHelpers() {
   let h = null; try { h = JSON.parse(localStorage.getItem(HELPER_KEY)); } catch (e) { }
-  if (!Array.isArray(h)) h = ['tum', 'ped', 'jakk'];
+  if (!Array.isArray(h)) h = ['ped', 'jakk', 'piranya'];
   h = h.filter(id => HELPERS.some(x => x.id === id));
-  if (typeof DEMO_HELPER !== 'undefined' && DEMO_HELPER) h = [DEMO_HELPER].concat(h.filter(id => id !== DEMO_HELPER));
+  if (typeof DEMO_HELPER !== 'undefined' && DEMO_HELPER && DEMO_HELPER !== 'tum') h = [DEMO_HELPER].concat(h.filter(id => id !== DEMO_HELPER));
   h = h.slice(0, HELPER_MAX);
-  return h.length ? h : ['tum', 'ped', 'jakk'];
+  return h.length ? h : ['ped', 'jakk', 'piranya'];
 }
 function saveHelpers() { try { localStorage.setItem(HELPER_KEY, JSON.stringify(G.helpers)); } catch (e) { } }
 function helperFor(w) { if (w === 1 && typeof DEMO_HELPER !== 'undefined' && DEMO_HELPER) return DEMO_HELPER; const h = G.helpers || []; return w >= 2 && h.length ? h[(w - 2) % h.length] : null; }
@@ -50,7 +49,7 @@ function drawCrewSel(ctx, t) {
   ctx.globalAlpha = 0.7; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.7); ctx.globalAlpha = 1;
   const L = crewSelLayout();
   text(ctx, 'CHOOSE 3 HELPERS', VW / 2, 8, C.OR2, 'c');
-  text(ctx, 'THEY TAKE TURNS ARRIVING, ONE PER WAVE FROM WAVE 2', VW / 2, 22, C.SL6, 'c');
+  text(ctx, 'THEY TAKE TURNS ARRIVING, ONE PER WAVE FROM WAVE 2', VW / 2, 18, C.SL6, 'c'); text(ctx, 'AJARN TUM COMES BY HIMSELF WHEN THINGS GET CRITICAL', VW / 2, 28, C.OR2, 'c');
   button(ctx, L.back, 'BACK', false, C.CY1);
   HELPERS.forEach((H, i) => {
     const r = L.cards[i], k = G.helpers.indexOf(H.id), on = k >= 0, hov = inRect(Input.vx, Input.vy, r);

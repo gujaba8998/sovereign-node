@@ -3,7 +3,7 @@
 // Share card (game over) + ?helper=<id> cameo links for helpers to promote.
 // ============================================================================
 const GAME_URL = 'https://gujaba8998.github.io/sovereign-node/';
-const DEMO_HELPER = (() => { try { const id = new URLSearchParams(location.search).get('helper'); return HELPERS.some(h => h.id === id) ? id : null; } catch (e) { return null; } })();
+const DEMO_HELPER = (() => { try { const id = new URLSearchParams(location.search).get('helper'); return id === 'tum' || HELPERS.some(h => h.id === id) ? id : null; } catch (e) { return null; } })();
 const shareBtn = () => ({ x: VW - 106, y: VH - 60, w: 98, h: 14 });
 function wavesSurvived() { return Math.max(0, G.phase === 'inter' ? G.wave : G.wave - 1); }
 function makeShareCard() {

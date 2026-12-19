@@ -73,19 +73,41 @@ function bakeTum() {
 }
 
 // --- behaviour -----------------------------------------------------------------
-function tumSchedule(w) { G.tum = null; G.tumCall = helperFor(w) === 'tum' ? (w === 1 ? 3 : rnd(6, 12)) : 0; }
+function tumSchedule(w) { G.tum = null; G.tumWave = false; G.tumCall = (w === 1 && typeof DEMO_HELPER !== 'undefined' && DEMO_HELPER === 'tum') ? 3 : 0; if (w === 1) G.tumCd = 0; }
+// Ajarn Tum is not picked: he shows up by himself when a node or the player is close to dying.
+function tumCrisis() {
+  const p = G.player;
+  if (p.dead <= 0 && p.hp < p.maxhp * 0.25) return 'player';
+  for (const n of G.nodes || []) if (n.state === 'alive' && n.hp < n.maxHp * 0.3) return n;
+  return null;
+}
+function tumRescueCheck(dt) {
+  G.tumCd = Math.max(0, (G.tumCd || 0) - dt);
+  if (G.phase !== 'wave' || G.tum || G.tumWave || G.tumCd > 0 || G.tumCall > 0) return;
+  const c = tumCrisis(); if (!c) return;
+  G.tumWave = true; G.tumCd = 80; tumArrive(c);
+}
+function tumArrive(c) {
+  const p = G.player, nodeIn = c && c !== 'player';
+  const ax = nodeIn ? c.x : p.x, ay = nodeIn ? c.y + 34 : p.y;
+  const gate = World.gates.reduce((a, g) => dist(g.ex, g.ey, ax, ay) < dist(a.ex, a.ey, ax, ay) ? g : a);
+  G.tum = { x: ax + 18, y: ay + 6, gate, state: 'help', t: 0, shotT: 0.3, flip: true, moving: false, gave: false, line: null, lineT: 0, rescue: c ? (nodeIn ? 'node' : 'player') : null };
+  // arrival burst: stun and push back hostiles around the one in danger
+  FX.ring(ax, ay, 90, C.OR2, 0.5); FX.ring(ax, ay, 60, C.RD2, 0.4); FX.shake(0.4);
+  for (const e of G.enemies) { const d = dist(e.x, e.y, ax, ay); if (d < 90) { e.stun = Math.max(e.stun, e.boss ? 0.4 : 2); if (!e.boss && d > 1) { e.x += (e.x - ax) / d * 14; e.y += (e.y - ay) / d * 14; } } }
+  G.toast(c ? 'AJARN TUM TO THE RESCUE!' : 'AJARN TUM HAS ARRIVED TO HELP!', C.OR3, 3);
+  Audio.osc('triangle', 660, 990, 0.12, 0.08); Audio.osc('triangle', 990, 1320, 0.12, 0.08, Audio.sfx, 0.12);
+  tumSay(c ? pick(['HOLD ON! I GOT YOU!', 'DONT PANIC SELL!', 'STAY CALM AND HODL!']) : pick(TUM_LINES));
+}
 function tumSay(msg) { const T = G.tum; if (!T) return; T.line = msg; T.lineT = 3.6; G.tumTalk = { msg, t: 4 }; }
 function updateTum(dt) {
   const p = G.player;
   if (G.tumTalk) { G.tumTalk.t -= dt; if (G.tumTalk.t <= 0) G.tumTalk = null; }
   if (G.tumCall > 0 && G.phase === 'wave') {
     G.tumCall -= dt;
-    if (G.tumCall <= 0) {
-      const gate = World.gates.reduce((a, g) => dist(g.ex, g.ey, p.x, p.y) < dist(a.ex, a.ey, p.x, p.y) ? g : a);
-      G.tum = { x: gate.sx, y: gate.sy, gate, state: 'enter', t: 0, shotT: 1, flip: false, moving: true, gave: false, line: null, lineT: 0 };
-      G.toast('AJARN TUM HAS ARRIVED TO HELP!', C.OR3, 3); Audio.osc('triangle', 660, 990, 0.12, 0.08); Audio.osc('triangle', 990, 1320, 0.12, 0.08, Audio.sfx, 0.12);
-    }
+    if (G.tumCall <= 0) { G.tumWave = true; tumArrive(null); }
   }
+  tumRescueCheck(dt);
   const T = G.tum; if (!T) return;
   T.t += dt; T.lineT -= dt;
   let tx, ty, spd = 80;
@@ -103,7 +125,7 @@ function updateTum(dt) {
       if (best) { T.shotT = 0.75; laserEye(T.x + (T.flip ? 1 : -1), T.y - 23, best, 34 * (1 + G.wave * 0.08), 'tum'); T.flip = best.x < T.x; }
       else T.shotT = 0.3;
     }
-    if (T.t > 9 && !T.gave) { T.gave = true; const kind = pick(Object.keys(TUM_GIFTS)); G.gift = { kind, x: clamp(T.x + (T.flip ? -14 : 14), 20, WORLD - 20), y: T.y + 4, t: 0 }; tumSay('TAKE THIS: ' + TUM_GIFTS[kind].name + '!'); FX.ring(G.gift.x, G.gift.y, 18, C.OR3, 0.4); Audio.levelUp ? Audio.levelUp() : Audio.osc('triangle', 880, 1760, 0.2, 0.08); }
+    if (T.t > (T.rescue ? 3 : 9) && !T.gave) { T.gave = true; const kind = T.rescue === 'node' ? 'hodl' : T.rescue === 'player' ? 'pill' : pick(Object.keys(TUM_GIFTS)); G.gift = { kind, x: clamp(T.x + (T.flip ? -14 : 14), 20, WORLD - 20), y: T.y + 4, t: 0 }; tumSay('TAKE THIS: ' + TUM_GIFTS[kind].name + '!'); FX.ring(G.gift.x, G.gift.y, 18, C.OR3, 0.4); Audio.levelUp ? Audio.levelUp() : Audio.osc('triangle', 880, 1760, 0.2, 0.08); }
     if (T.t > 24) { T.state = 'leave'; tumSay(pick(['SEE YOU AT THE NEXT BLOCK!', 'KEEP STACKING!', 'HODL ON, FRIEND!'])); }
   }
   if (T.state === 'leave' && d < 8) G.tum = null;
@@ -157,7 +179,7 @@ function drawTumFx(ctx, t) { // world space, after sprites
 }
 function drawTumHUD(ctx, t) {
   const tk = G.tumTalk; if (!tk) return;
-  const w = 210, x = Math.round(VW / 2 - w / 2), y = G.boss && !G.boss.dead ? VH - 80 : 44, a = Math.min(1, tk.t * 3);
+  const w = 210, x = Math.round(VW / 2 - w / 2), y = G.boss && !G.boss.dead ? VH - 112 : VH - 80, a = Math.min(1, tk.t * 3);
   ctx.globalAlpha = a; panel(ctx, x, y, w, 34, C.OR2, C.K, 0.9);
   ctx.drawImage(ATLAS.tum.port[Math.floor(t * 4) % 2], x + 2, y + 2);
   text(ctx, 'AJARN TUM', x + 37, y + 6, C.OR2); text(ctx, tk.msg, x + 37, y + 18, C.WHITE);

@@ -5,8 +5,13 @@
 // and invites you to clink glasses once per visit: heal 40% + 60s shield.
 // ============================================================================
 // catchphrase kept bleeped until the user picks the final wording
-const CHIT_CATCH = 'INFLATION SUCKS, ***!';
-CREW.chit = { name: "P'CHIT", col: C.OR2, lines: [CHIT_CATCH, 'CHEERS! COME CLINK A GLASS!', 'FIAT GOES FLAT, BEER STAYS COLD', 'CRAFT BEER, HARD MONEY'], bye: ['NEXT ROUND IS ON ME!', CHIT_CATCH] };
+// P'Chit's lines. To add one: add the English line to CHIT_LINES and its Thai
+// version to TH_DICT in 02_th.js. He cycles through them in order while helping.
+const CHIT_CATCH = 'INFLATION FUCKING SUCKS!';
+const CHIT_LINES = [CHIT_CATCH, 'CHEERS! COME CLINK A GLASS!', 'FIAT GOES FLAT, BEER STAYS COLD', 'CRAFT BEER, HARD MONEY'];
+let chitLineI = 0;
+function chitNextLine() { const l = CHIT_LINES[chitLineI % CHIT_LINES.length]; chitLineI++; return l; }
+CREW.chit = { name: "P'CHIT", col: C.OR2, lines: CHIT_LINES, bye: ['NEXT ROUND IS ON ME!', CHIT_CATCH] };
 CREW_ORDER.push('chit');
 
 function paintChit(f, walk) {
@@ -43,10 +48,11 @@ function bakeChit() {
   ATLAS.crew.chit = { walk: [0, 1, 2, 3].map(f => mkSpr(paintChit(f, true), 10, 31)), idle: [0, 1].map(f => mkSpr(paintChit(f, false), 10, 31)), port: [0, 1].map(f => { const s = paintChit(f, false), p = new Pnt(30, 30); p.rect(0, 0, 30, 30, C.MID); for (let i = 0; i < 30; i++) for (let j = 0; j < 30; j++) { const d = Math.hypot(i - 15, j - 14); if (d > 12 && d < 13.5) p.set(i, j, C.OR2); } for (let y = 0; y < 15; y++) for (let x = 0; x < 20; x++) { const c = s.get(x, y + 1); if (c < 0) continue; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) p.set(-5 + x * 2 + a, -1 + y * 2 + b, c); } return p.toCanvas(); }) };
   ATLAS.pint = [0, 1].map(f => mkSpr(paintPint(f), 4, 13));
 }
-HELPERS.push({ id: 'chit', name: "P'CHIT", col: C.OR2, role: ['BEER: +20% ATTACK', 'CLINK: HEAL + SHIELD 60S'], port: () => ATLAS.crew.chit.port, idle: () => ATLAS.crew.chit.idle });
+HELPERS.push({ id: 'chit', name: "P'CHIT", col: C.OR2, role: ['BEER: +20% ATK', 'CLINK: HEAL+SHIELD'], port: () => ATLAS.crew.chit.port, idle: () => ATLAS.crew.chit.idle });
 
 // --- behaviour (called from updateCrew while P'Chit is helping) ---------------------
 function chitHelp(K, dt) {
+  K.talkT = (K.talkT === undefined ? 6 : K.talkT) - dt; if (K.talkT <= 0 && K.t < 20) { K.talkT = 6.5; crewSay(chitNextLine()); }
   const p = G.player;
   K.cd -= dt;
   if (K.cd <= 0) { // flick a bottle cap

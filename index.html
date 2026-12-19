@@ -289,10 +289,10 @@ TH_DICT = {
   'NOM NOM, SCAM COINS!': 'งั่มๆ เหรียญ scam!', 'I EAT RUG PULLS FOR BREAKFAST': 'มื้อเช้ากินเหรียญชิ่งหนี', 'HACKERS TASTE LIKE CHICKEN': 'แฮกเกอร์รสชาติเหมือนไก่',
   'MORE! I AM STILL HUNGRY!': 'อีก! ยังหิวอยู่!', 'BURP. SEE YOU LATER!': 'เอิ้ก อิ่มแล้ว ไว้เจอกัน!', 'TOO FULL. BYE!': 'อิ่มเกิน บาย!',
   "P'CHIT": 'พี่ชิต', "P'CHIT HAS ARRIVED TO HELP!": 'พี่ชิตมาช่วยแล้ว!',
-  'INFLATION SUCKS, ***!': 'เงินเฟ้อแม่ง ***!', 'CHEERS! COME CLINK A GLASS!': 'มาๆ ชนแก้วกันหน่อย!', 'FIAT GOES FLAT, BEER STAYS COLD': 'เฟียตหมดซ่า แต่เบียร์ยังเย็น',
+  'INFLATION FUCKING SUCKS!': 'เงินเฟ้อแม่งเหี้ย!', 'CHEERS! COME CLINK A GLASS!': 'มาๆ ชนแก้วกันหน่อย!', 'FIAT GOES FLAT, BEER STAYS COLD': 'เฟียตหมดซ่า แต่เบียร์ยังเย็น',
   'CRAFT BEER, HARD MONEY': 'คราฟท์เบียร์ เงินแข็ง', 'NEXT ROUND IS ON ME!': 'รอบหน้าพี่เลี้ยงเอง!', 'HAVE A PINT, ON THE HOUSE!': 'เอาไปแก้วนึง พี่เลี้ยง!',
   'CHEERS!': 'ชนแก้ว!', 'CLINK!': 'ชนแก้ว!', 'CRAFT PINT': 'คราฟท์เบียร์', '+20% ATTACK FOR 45S': 'พลังโจมตี +20% นาน 45 วินาที',
-  'BEER: +20% ATTACK': 'เบียร์: โจมตี +20%', 'CLINK: HEAL + SHIELD 60S': 'ชนแก้ว: ฟื้นเลือด + โล่ 60 วิ',
+  'BEER: +20% ATTACK': 'เบียร์: โจมตี +20%', 'BEER: +20% ATK': 'เบียร์: โจมตี +20%', 'CLINK: HEAL+SHIELD': 'ชนแก้ว: ฮีล + โล่', 'HEAL + DMG BUFF': 'ธรรมะฮีล + บัฟดาเมจ', 'EATS SCAMMERS': 'งับเหรียญscam+แฮกเกอร์', 'CLINK: HEAL + SHIELD 60S': 'ชนแก้ว: ฟื้นเลือด + โล่ 60 วิ',
   'SHARE SCORE': 'แชร์คะแนน', 'IMAGE SAVED. LINK COPIED - PASTE IT ANYWHERE': 'บันทึกรูปแล้ว และคัดลอกลิงก์แล้ว วางแชร์ได้เลย',
   'YUM!': 'อร่อย!', 'CHOMP!': 'งับ!', 'REPAIR NODES': 'ซ่อมโหนด', 'STIM PATCH': 'ยาฟื้นเลือด', 'EMP GRENADE X3': 'ระเบิด EMP x3',
   '(C) 2026 GUJABA. ALL RIGHTS RESERVED.': '© 2026 Gujaba สงวนลิขสิทธิ์',
@@ -322,7 +322,7 @@ TH_DICT = {
   'SHELTER PLATES ARE STORM-PROOF. DANGER PLATES TAKE 2X': 'จุดหลบภัย พายุทำอะไรไม่ได้ / จุดอันตราย โดนพายุหนักขึ้น 2 เท่า',
   'SHELTER': 'จุดหลบภัย', 'DANGER': 'จุดอันตราย', 'SHELTERED': 'หลบภัยได้!',
   'MAIN NODE DOWN': 'โหนดหลักพัง!',
-  'AJARN TUM HAS ARRIVED TO HELP!': 'อาจารย์ตั๊มมาช่วยแล้ว!',
+  'AJARN TUM HAS ARRIVED TO HELP!': 'อาจารย์ตั๊มมาช่วยแล้ว!', 'AJARN TUM TO THE RESCUE!': 'อาจารย์ตั๊มมาช่วยแล้ว! ถึงเวลาคับขัน!', 'AJARN TUM COMES BY HIMSELF WHEN THINGS GET CRITICAL': 'อาจารย์ตั๊มจะมาเองตอนสถานการณ์คับขัน', 'HOLD ON! I GOT YOU!': 'อดทนไว้! ผมมาแล้ว!', 'DONT PANIC SELL!': 'อย่าแพนิคขาย!', 'STAY CALM AND HODL!': 'ใจเย็นๆ แล้ว HODL ไว้!',
   'DEEPFAKES DEPLOYED - THE REAL ONE HAS THE HP BAR': 'ร่าง deepfake โผล่มา ตัวจริงคือตัวที่มีแถบเลือด',
   'OPERATOR DOWN - REBOOT IN 4S': 'คุณล้ม! ฟื้นใน 4 วินาที',
   'THE EYE DEPLOYS ITS DRONE SWARM': 'ดวงตาปล่อยฝูงโดรน',
@@ -3118,19 +3118,41 @@ function bakeTum() {
 }
 
 // --- behaviour -----------------------------------------------------------------
-function tumSchedule(w) { G.tum = null; G.tumCall = helperFor(w) === 'tum' ? (w === 1 ? 3 : rnd(6, 12)) : 0; }
+function tumSchedule(w) { G.tum = null; G.tumWave = false; G.tumCall = (w === 1 && typeof DEMO_HELPER !== 'undefined' && DEMO_HELPER === 'tum') ? 3 : 0; if (w === 1) G.tumCd = 0; }
+// Ajarn Tum is not picked: he shows up by himself when a node or the player is close to dying.
+function tumCrisis() {
+  const p = G.player;
+  if (p.dead <= 0 && p.hp < p.maxhp * 0.25) return 'player';
+  for (const n of G.nodes || []) if (n.state === 'alive' && n.hp < n.maxHp * 0.3) return n;
+  return null;
+}
+function tumRescueCheck(dt) {
+  G.tumCd = Math.max(0, (G.tumCd || 0) - dt);
+  if (G.phase !== 'wave' || G.tum || G.tumWave || G.tumCd > 0 || G.tumCall > 0) return;
+  const c = tumCrisis(); if (!c) return;
+  G.tumWave = true; G.tumCd = 80; tumArrive(c);
+}
+function tumArrive(c) {
+  const p = G.player, nodeIn = c && c !== 'player';
+  const ax = nodeIn ? c.x : p.x, ay = nodeIn ? c.y + 34 : p.y;
+  const gate = World.gates.reduce((a, g) => dist(g.ex, g.ey, ax, ay) < dist(a.ex, a.ey, ax, ay) ? g : a);
+  G.tum = { x: ax + 18, y: ay + 6, gate, state: 'help', t: 0, shotT: 0.3, flip: true, moving: false, gave: false, line: null, lineT: 0, rescue: c ? (nodeIn ? 'node' : 'player') : null };
+  // arrival burst: stun and push back hostiles around the one in danger
+  FX.ring(ax, ay, 90, C.OR2, 0.5); FX.ring(ax, ay, 60, C.RD2, 0.4); FX.shake(0.4);
+  for (const e of G.enemies) { const d = dist(e.x, e.y, ax, ay); if (d < 90) { e.stun = Math.max(e.stun, e.boss ? 0.4 : 2); if (!e.boss && d > 1) { e.x += (e.x - ax) / d * 14; e.y += (e.y - ay) / d * 14; } } }
+  G.toast(c ? 'AJARN TUM TO THE RESCUE!' : 'AJARN TUM HAS ARRIVED TO HELP!', C.OR3, 3);
+  Audio.osc('triangle', 660, 990, 0.12, 0.08); Audio.osc('triangle', 990, 1320, 0.12, 0.08, Audio.sfx, 0.12);
+  tumSay(c ? pick(['HOLD ON! I GOT YOU!', 'DONT PANIC SELL!', 'STAY CALM AND HODL!']) : pick(TUM_LINES));
+}
 function tumSay(msg) { const T = G.tum; if (!T) return; T.line = msg; T.lineT = 3.6; G.tumTalk = { msg, t: 4 }; }
 function updateTum(dt) {
   const p = G.player;
   if (G.tumTalk) { G.tumTalk.t -= dt; if (G.tumTalk.t <= 0) G.tumTalk = null; }
   if (G.tumCall > 0 && G.phase === 'wave') {
     G.tumCall -= dt;
-    if (G.tumCall <= 0) {
-      const gate = World.gates.reduce((a, g) => dist(g.ex, g.ey, p.x, p.y) < dist(a.ex, a.ey, p.x, p.y) ? g : a);
-      G.tum = { x: gate.sx, y: gate.sy, gate, state: 'enter', t: 0, shotT: 1, flip: false, moving: true, gave: false, line: null, lineT: 0 };
-      G.toast('AJARN TUM HAS ARRIVED TO HELP!', C.OR3, 3); Audio.osc('triangle', 660, 990, 0.12, 0.08); Audio.osc('triangle', 990, 1320, 0.12, 0.08, Audio.sfx, 0.12);
-    }
+    if (G.tumCall <= 0) { G.tumWave = true; tumArrive(null); }
   }
+  tumRescueCheck(dt);
   const T = G.tum; if (!T) return;
   T.t += dt; T.lineT -= dt;
   let tx, ty, spd = 80;
@@ -3148,7 +3170,7 @@ function updateTum(dt) {
       if (best) { T.shotT = 0.75; laserEye(T.x + (T.flip ? 1 : -1), T.y - 23, best, 34 * (1 + G.wave * 0.08), 'tum'); T.flip = best.x < T.x; }
       else T.shotT = 0.3;
     }
-    if (T.t > 9 && !T.gave) { T.gave = true; const kind = pick(Object.keys(TUM_GIFTS)); G.gift = { kind, x: clamp(T.x + (T.flip ? -14 : 14), 20, WORLD - 20), y: T.y + 4, t: 0 }; tumSay('TAKE THIS: ' + TUM_GIFTS[kind].name + '!'); FX.ring(G.gift.x, G.gift.y, 18, C.OR3, 0.4); Audio.levelUp ? Audio.levelUp() : Audio.osc('triangle', 880, 1760, 0.2, 0.08); }
+    if (T.t > (T.rescue ? 3 : 9) && !T.gave) { T.gave = true; const kind = T.rescue === 'node' ? 'hodl' : T.rescue === 'player' ? 'pill' : pick(Object.keys(TUM_GIFTS)); G.gift = { kind, x: clamp(T.x + (T.flip ? -14 : 14), 20, WORLD - 20), y: T.y + 4, t: 0 }; tumSay('TAKE THIS: ' + TUM_GIFTS[kind].name + '!'); FX.ring(G.gift.x, G.gift.y, 18, C.OR3, 0.4); Audio.levelUp ? Audio.levelUp() : Audio.osc('triangle', 880, 1760, 0.2, 0.08); }
     if (T.t > 24) { T.state = 'leave'; tumSay(pick(['SEE YOU AT THE NEXT BLOCK!', 'KEEP STACKING!', 'HODL ON, FRIEND!'])); }
   }
   if (T.state === 'leave' && d < 8) G.tum = null;
@@ -3202,7 +3224,7 @@ function drawTumFx(ctx, t) { // world space, after sprites
 }
 function drawTumHUD(ctx, t) {
   const tk = G.tumTalk; if (!tk) return;
-  const w = 210, x = Math.round(VW / 2 - w / 2), y = G.boss && !G.boss.dead ? VH - 80 : 44, a = Math.min(1, tk.t * 3);
+  const w = 210, x = Math.round(VW / 2 - w / 2), y = G.boss && !G.boss.dead ? VH - 112 : VH - 80, a = Math.min(1, tk.t * 3);
   ctx.globalAlpha = a; panel(ctx, x, y, w, 34, C.OR2, C.K, 0.9);
   ctx.drawImage(ATLAS.tum.port[Math.floor(t * 4) % 2], x + 2, y + 2);
   text(ctx, 'AJARN TUM', x + 37, y + 6, C.OR2); text(ctx, tk.msg, x + 37, y + 18, C.WHITE);
@@ -3459,19 +3481,18 @@ function crewLights(L) {
 // The chosen helpers take turns: one arrives per wave from wave 2.
 // ============================================================================
 const HELPERS = [
-  { id: 'tum', name: 'AJARN TUM', col: C.OR2, role: ['LASER EYES', 'DROPS A SPECIAL ITEM'], port: () => ATLAS.tum.port, idle: () => ATLAS.tum.idle },
-  { id: 'ped', name: "P'PED", col: C.PNK, role: ['DHARMA HEAL + DMG BUFF', 'REPAIRS NODES'], port: () => ATLAS.crew.ped.port, idle: () => ATLAS.crew.ped.idle },
+  { id: 'ped', name: "P'PED", col: C.PNK, role: ['HEAL + DMG BUFF', 'REPAIRS NODES'], port: () => ATLAS.crew.ped.port, idle: () => ATLAS.crew.ped.idle },
   { id: 'jakk', name: 'JAKK GD', col: C.MAG, role: ['WEB SHOTS', 'SLOW HOSTILES'], port: () => ATLAS.crew.jakk.port, idle: () => ATLAS.crew.jakk.idle },
-  { id: 'piranya', name: 'PIRANYA', col: C.BTC, role: ['CHOMPS HOSTILES', 'EATS SCAMS + HACKERS'], port: () => ATLAS.crew.piranya.port, idle: () => ATLAS.crew.piranya.idle },
+  { id: 'piranya', name: 'PIRANYA', col: C.BTC, role: ['CHOMPS HOSTILES', 'EATS SCAMMERS'], port: () => ATLAS.crew.piranya.port, idle: () => ATLAS.crew.piranya.idle },
 ];
 const HELPER_MAX = 3, HELPER_KEY = 'sovereign-node-helpers';
 function loadHelpers() {
   let h = null; try { h = JSON.parse(localStorage.getItem(HELPER_KEY)); } catch (e) { }
-  if (!Array.isArray(h)) h = ['tum', 'ped', 'jakk'];
+  if (!Array.isArray(h)) h = ['ped', 'jakk', 'piranya'];
   h = h.filter(id => HELPERS.some(x => x.id === id));
-  if (typeof DEMO_HELPER !== 'undefined' && DEMO_HELPER) h = [DEMO_HELPER].concat(h.filter(id => id !== DEMO_HELPER));
+  if (typeof DEMO_HELPER !== 'undefined' && DEMO_HELPER && DEMO_HELPER !== 'tum') h = [DEMO_HELPER].concat(h.filter(id => id !== DEMO_HELPER));
   h = h.slice(0, HELPER_MAX);
-  return h.length ? h : ['tum', 'ped', 'jakk'];
+  return h.length ? h : ['ped', 'jakk', 'piranya'];
 }
 function saveHelpers() { try { localStorage.setItem(HELPER_KEY, JSON.stringify(G.helpers)); } catch (e) { } }
 function helperFor(w) { if (w === 1 && typeof DEMO_HELPER !== 'undefined' && DEMO_HELPER) return DEMO_HELPER; const h = G.helpers || []; return w >= 2 && h.length ? h[(w - 2) % h.length] : null; }
@@ -3504,7 +3525,7 @@ function drawCrewSel(ctx, t) {
   ctx.globalAlpha = 0.7; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.7); ctx.globalAlpha = 1;
   const L = crewSelLayout();
   text(ctx, 'CHOOSE 3 HELPERS', VW / 2, 8, C.OR2, 'c');
-  text(ctx, 'THEY TAKE TURNS ARRIVING, ONE PER WAVE FROM WAVE 2', VW / 2, 22, C.SL6, 'c');
+  text(ctx, 'THEY TAKE TURNS ARRIVING, ONE PER WAVE FROM WAVE 2', VW / 2, 18, C.SL6, 'c'); text(ctx, 'AJARN TUM COMES BY HIMSELF WHEN THINGS GET CRITICAL', VW / 2, 28, C.OR2, 'c');
   button(ctx, L.back, 'BACK', false, C.CY1);
   HELPERS.forEach((H, i) => {
     const r = L.cards[i], k = G.helpers.indexOf(H.id), on = k >= 0, hov = inRect(Input.vx, Input.vy, r);
@@ -3527,8 +3548,13 @@ function drawCrewSel(ctx, t) {
 // and invites you to clink glasses once per visit: heal 40% + 60s shield.
 // ============================================================================
 // catchphrase kept bleeped until the user picks the final wording
-const CHIT_CATCH = 'INFLATION SUCKS, ***!';
-CREW.chit = { name: "P'CHIT", col: C.OR2, lines: [CHIT_CATCH, 'CHEERS! COME CLINK A GLASS!', 'FIAT GOES FLAT, BEER STAYS COLD', 'CRAFT BEER, HARD MONEY'], bye: ['NEXT ROUND IS ON ME!', CHIT_CATCH] };
+// P'Chit's lines. To add one: add the English line to CHIT_LINES and its Thai
+// version to TH_DICT in 02_th.js. He cycles through them in order while helping.
+const CHIT_CATCH = 'INFLATION FUCKING SUCKS!';
+const CHIT_LINES = [CHIT_CATCH, 'CHEERS! COME CLINK A GLASS!', 'FIAT GOES FLAT, BEER STAYS COLD', 'CRAFT BEER, HARD MONEY'];
+let chitLineI = 0;
+function chitNextLine() { const l = CHIT_LINES[chitLineI % CHIT_LINES.length]; chitLineI++; return l; }
+CREW.chit = { name: "P'CHIT", col: C.OR2, lines: CHIT_LINES, bye: ['NEXT ROUND IS ON ME!', CHIT_CATCH] };
 CREW_ORDER.push('chit');
 
 function paintChit(f, walk) {
@@ -3565,10 +3591,11 @@ function bakeChit() {
   ATLAS.crew.chit = { walk: [0, 1, 2, 3].map(f => mkSpr(paintChit(f, true), 10, 31)), idle: [0, 1].map(f => mkSpr(paintChit(f, false), 10, 31)), port: [0, 1].map(f => { const s = paintChit(f, false), p = new Pnt(30, 30); p.rect(0, 0, 30, 30, C.MID); for (let i = 0; i < 30; i++) for (let j = 0; j < 30; j++) { const d = Math.hypot(i - 15, j - 14); if (d > 12 && d < 13.5) p.set(i, j, C.OR2); } for (let y = 0; y < 15; y++) for (let x = 0; x < 20; x++) { const c = s.get(x, y + 1); if (c < 0) continue; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) p.set(-5 + x * 2 + a, -1 + y * 2 + b, c); } return p.toCanvas(); }) };
   ATLAS.pint = [0, 1].map(f => mkSpr(paintPint(f), 4, 13));
 }
-HELPERS.push({ id: 'chit', name: "P'CHIT", col: C.OR2, role: ['BEER: +20% ATTACK', 'CLINK: HEAL + SHIELD 60S'], port: () => ATLAS.crew.chit.port, idle: () => ATLAS.crew.chit.idle });
+HELPERS.push({ id: 'chit', name: "P'CHIT", col: C.OR2, role: ['BEER: +20% ATK', 'CLINK: HEAL+SHIELD'], port: () => ATLAS.crew.chit.port, idle: () => ATLAS.crew.chit.idle });
 
 // --- behaviour (called from updateCrew while P'Chit is helping) ---------------------
 function chitHelp(K, dt) {
+  K.talkT = (K.talkT === undefined ? 6 : K.talkT) - dt; if (K.talkT <= 0 && K.t < 20) { K.talkT = 6.5; crewSay(chitNextLine()); }
   const p = G.player;
   K.cd -= dt;
   if (K.cd <= 0) { // flick a bottle cap
@@ -4850,7 +4877,7 @@ function drawZap(ctx, t) {
 // Share card (game over) + ?helper=<id> cameo links for helpers to promote.
 // ============================================================================
 const GAME_URL = 'https://gujaba8998.github.io/sovereign-node/';
-const DEMO_HELPER = (() => { try { const id = new URLSearchParams(location.search).get('helper'); return HELPERS.some(h => h.id === id) ? id : null; } catch (e) { return null; } })();
+const DEMO_HELPER = (() => { try { const id = new URLSearchParams(location.search).get('helper'); return id === 'tum' || HELPERS.some(h => h.id === id) ? id : null; } catch (e) { return null; } })();
 const shareBtn = () => ({ x: VW - 106, y: VH - 60, w: 98, h: 14 });
 function wavesSurvived() { return Math.max(0, G.phase === 'inter' ? G.wave : G.wave - 1); }
 function makeShareCard() {
@@ -5710,7 +5737,7 @@ function drawTitle(ctx, t) {
   if (Math.random() < 0.04) { ctx.globalAlpha = 0.6; ctx.drawImage(LOGO, lx + rndi(-3, 3), ly); ctx.globalAlpha = 1; }
   ctx.drawImage(LOGO, lx, ly);
   text(ctx, 'A CYPHERPUNK NODE DEFENSE', VW / 2, ly + 40, C.CY2, 'c');
-  if (DEMO_HELPER) { const H = HELPERS.find(h => h.id === DEMO_HELPER); text(ctx, 'FEATURING ' + H.name, VW / 2, ly - 12, H.col, 'c'); }
+  if (DEMO_HELPER) { const H = HELPERS.find(h => h.id === DEMO_HELPER) || { name: 'AJARN TUM', col: C.OR2 }; text(ctx, 'FEATURING ' + H.name, VW / 2, ly - 12, H.col, 'c'); }
   ctx.fillStyle = PAL[C.BTC]; ctx.fillRect(VW / 2 - 90, ly + 52, 180, 1);
   const lines = Touch.on ? [] : [['WASD', 'MOVE'], ['MOUSE', 'AIM'], ['LMB', 'FIRE'], ['RMB / SPACE', 'EMP BATON SHOVE'], ['R', 'RELOAD'], ['1-4 / WHEEL', 'WEAPONS'], ['Q', 'EMP GRENADE'], ['E / TAB', 'TERMINAL (BETWEEN WAVES)'], ['M', 'MUSIC ON/OFF']];
   lines.forEach(([k, v], i) => { text(ctx, k, VW / 2 - 6, ly + 62 + i * 10, C.OR2, 'r'); text(ctx, v, VW / 2 + 6, ly + 62 + i * 10, C.PALE); });
