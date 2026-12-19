@@ -184,7 +184,7 @@ function hurtPlayer(p, dmg, dx = 0, dy = 0) {
 // ENEMIES
 // ---------------------------------------------------------------------------
 function spawnEnemy(type, gate, elite) {
-  const ep = G.epoch, m = (1 + ep * 0.4 + (G.wave - 1) * 0.07) * (World.stage ? World.stage.diff : 1);
+  const ep = G.epoch, m = (1 + Math.min(ep, 4) * 0.4 + Math.max(0, ep - 4) * 0.22 + (G.wave - 1) * 0.07) * (World.stage ? World.stage.diff : 1);
   const e = { type, x: gate.sx + rnd(-6, 6), y: gate.sy + rnd(-6, 6), entry: { x: gate.ex + rnd(-8, 8), y: gate.ey + rnd(-6, 6) }, entered: false, kvx: 0, kvy: 0, flash: 0, stun: 0, t: rnd(0, 10), dead: false, elite: !!elite, flip: false, atk: 0 };
   if (type === 'wraith') Object.assign(e, { hp: 11 * m, r: 5, spd: rnd(50, 64) * (elite ? 1.3 : 1), kbRes: 0, latched: false, sats: Math.random() < 0.55 ? 1 : 0 });
   if (type === 'drone') Object.assign(e, { hp: 40 * m, r: 6, spd: 60, kbRes: 0.3, z: 16, state: 'move', st: rnd(1, 2), lock: null, sats: 6, orbit: rnd(0, 6.28) });
@@ -206,7 +206,7 @@ function hurtEnemy(e, dmg, nx, ny, kb, src) {
   if (e.hp <= 0) killEnemy(e, src, nx, ny);
 }
 function killEnemy(e, src, nx = 0, ny = 0) {
-  e.dead = true; G.stats.kills++;
+  e.dead = true; G.stats.kills++; maybeMagnet(e);
   if (e.boss) { killBoss(e); if (G.boss === e) G.boss = null; return; }
   const pan = clamp((e.x - G.cam.x - VW / 2) / VW * 2, -1, 1);
   if (e.type === 'wraith') {
@@ -399,13 +399,14 @@ function updatePick(k, dt) {
   k.vz -= 300 * dt; k.z += k.vz * dt; if (k.z < 0) { k.z = 0; k.vz = -k.vz * 0.45; if (Math.abs(k.vz) < 15) k.vz = 0; k.vx *= 0.7; k.vy *= 0.7; if (k.type === 'coin' && Math.abs(k.vz) > 10) Audio.clink(); }
   k.x += k.vx * dt; k.y += k.vy * dt; k.vx *= Math.pow(0.2, dt); k.vy *= Math.pow(0.2, dt); k.x = clamp(k.x, 6, WORLD - 6); k.y = clamp(k.y, 70, WORLD - 6);
   if (p.dead > 0) return;
-  const d = dist(k.x, k.y, p.x, p.y - 4), mag = 34 + (G.upg.magnet || 0) * 20 + p.magBonus + (k.type === 'xp' ? 14 : 0) + (p.evo && p.evo.orbs ? 40 : 0);
-  if (d < mag && k.t > 0.35) { const f = (1 - d / mag) * 600 + 80; k.x += (p.x - k.x) / d * f * dt; k.y += (p.y - 4 - k.y) / d * f * dt; }
+  const d = dist(k.x, k.y, p.x, p.y - 4), mag = (magnetOn() && (k.type === 'coin' || k.type === 'xp' || k.type === 'part' || k.type === 'med')) ? 1e5 : 34 + (G.upg.magnet || 0) * 20 + p.magBonus + (k.type === 'xp' ? 14 : 0) + (p.evo && p.evo.orbs ? 40 : 0);
+  if (d < mag && k.t > 0.35) { const f = mag > 1e4 ? 520 : (1 - d / mag) * 600 + 80; k.x += (p.x - k.x) / d * f * dt; k.y += (p.y - 4 - k.y) / d * f * dt; }
   if (d < 7 && k.t > 0.35) {
     k.life = 0;
     if (k.type === 'coin') { const gv = Math.round(k.val * (1 + 0.1 * Meta.l('greed'))); G.sats += gv; G.stats.earned += gv; G.coinCombo = Math.min(G.coinCombo + 1, 16); G.coinComboT = 0.6; Audio.coin(G.coinCombo); FX.pop(k.x, k.y - 12, '+' + gv, C.OR2); G.satsFx = 0.2; }
     if (k.type === 'xp') { gainXP(k.val); Audio.osc('sine', 1800 + Math.min(G.coinCombo, 12) * 60, 2400, 0.04, 0.035); }
     if (k.type === 'part') { G.hashParts++; Audio.part(); FX.pop(k.x, k.y - 14, 'ASIC +5% HASH', C.CY2); FX.ring(k.x, k.y, 14, C.CY, 0.3); }
+    if (k.type === 'beacon' || k.type === 'magnet') progPick(k);
     if (k.type === 'med') { p.hp = Math.min(p.maxhp, p.hp + 30); Audio.part(); FX.pop(k.x, k.y - 14, '+30 HP', C.RD2); }
   }
 }

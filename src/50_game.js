@@ -47,14 +47,15 @@ const G = {
   toast(msg, col = C.WHITE, dur = 2.6) { this.toasts.push({ msg, col, t: dur, max: dur }); if (this.toasts.length > 4) this.toasts.shift(); },
   banner(big, small, col, dur = 2.8) { this.banners = [{ big, small, col, t: dur, max: dur }]; },
   start(si) {
-    Audio.init(); if (!G.helpers) G.helpers = loadHelpers();
+    Audio.init(); G.helpers = (DEMO_HELPER && DEMO_HELPER !== 'tum') ? [DEMO_HELPER] : []; G.endless = false; G.won = false; G.magnetT = 0; G.cardMode = null;
     const st = STAGES[si === undefined ? STAGES.indexOf(World.stage) : si];
     if (st !== World.stage) World.build(st);
     this.reset(); this.state = 'play';
     this.banner(st.name + ' - ' + st.city, st.tag, C.CY2, 3.6);
+    this.toast('GOAL: SURVIVE 21 WAVES TO FREE ' + st.name, C.OR3, 6);
     this.toast(Touch.on ? 'BUILD EXTRA NODES - STAND ON A STRIPED PLATE, TAP BUILD' : 'BUILD EXTRA NODES ON THE STRIPED PLATES  [E]', C.CY, 5); this.toast('SHELTER PLATES ARE STORM-PROOF. DANGER PLATES TAKE 2X', C.CY2, 6);
   },
-  gameOver() { if (this.state !== 'play') return; this.nodes.forEach(N => { if (N.state === 'alive') { N.state = 'dead'; } }); syncNodeProps(); this.state = 'over'; this.banked = Meta.bank(); this.cards = null; this.overT = 0; this.terminal = false; Audio.setMuffle(false); Audio.boom(2); FX.explode(World.node.x, World.node.y - 10, 2); },
+  gameOver() { if (this.state !== 'play') return; if (!this.won) { this.nodes.forEach(N => { if (N.state === 'alive') { N.state = 'dead'; } }); syncNodeProps(); } this.state = 'over'; this.banked = Meta.bank(); this.cards = null; this.overT = 0; this.terminal = false; Audio.setMuffle(false); Audio.boom(2); FX.explode(World.node.x, World.node.y - 10, 2); },
 
   startWave() {
     this.terminal = false; Audio.setMuffle(false);
@@ -65,9 +66,10 @@ const G = {
     const w = this.wave, q = [], eliteP = Math.min(0.7, this.epoch * 0.28);
     const boss = stageBossAt(ST, w), bm = boss ? 0.45 : 1;
     tumSchedule(w); crewSchedule(w);
-    const wx = Weather.roll(w, !!boss), nL = wx === 'storm' ? 1 + Math.floor(w / 6) : 0;
-    if (wx === 'storm') this.toast(stormOf().name + ' - ' + stormOf().liq + ' IS COMING. STORM DAMAGES NODES', stormOf().col, 5); else if (w > 1) this.toast('WEATHER: ' + WEATHER[wx].name, WEATHER[wx].col, 3);
-    const nW = Math.round((8 + w * 5 + w * w * 0.4) * bm * clamp(1.15 - MX.scam * 0.25, 0.6, 1)), nD = w >= 2 ? Math.round((1 + Math.floor((w - 1) * 0.8)) * bm * MX.drone) : 0, nE = w >= 3 ? Math.round(Math.floor((w - 1) / 2) * bm * MX.enforcer) : 0;
+    const wx = Weather.roll(w, !!boss), nL = wx === 'storm' && w >= 6 ? Math.floor(w / 6) : 0;
+    if (wx === 'storm') this.toast(nL ? stormOf().name + ' - ' + stormOf().liq + ' IS COMING. STORM DAMAGES NODES' : stormOf().name + ' - STORM DAMAGES NODES', stormOf().col, 5); else if (w > 1) this.toast('WEATHER: ' + WEATHER[wx].name, WEATHER[wx].col, 3);
+    const wc = w <= 12 ? w : 12 + (w - 12) * 0.55;
+    const nW = Math.round((8 + wc * 5 + wc * wc * 0.4) * bm * clamp(1.15 - MX.scam * 0.25, 0.6, 1)), nD = w >= 2 ? Math.round((1 + Math.floor((w - 1) * 0.8)) * bm * MX.drone) : 0, nE = w >= 3 ? Math.round(Math.floor((w - 1) / 2) * bm * MX.enforcer) : 0;
     const nS = w >= 2 ? Math.round((1 + w * 0.9) * bm * MX.scam) : 0, nH = w >= ST.hackFrom ? Math.round((1 + (w - ST.hackFrom) * 0.4) * bm * MX.hacker) : 0;
     if (boss) {
       const halv = this.banners[0] && this.banners[0].big === 'HALVING';
@@ -92,6 +94,8 @@ const G = {
   },
   endWave() {
     this.phase = 'inter'; this.interT = 32;
+    if (isFinalWave(this.wave)) { winRun(); return; }
+    if (BEACON_WAVES.includes(this.wave)) dropBeacon();
     const bonus = 20 + this.wave * 5; this.sats += bonus; this.stats.earned += bonus;
     this.banner('WAVE ' + this.wave + ' CLEARED', '+' + bonus + ' SATS BOUNTY. ' + (Touch.on ? 'TAP SHOP TO UPGRADE' : 'TERMINAL ONLINE — [E] OR [TAB]'), C.GR2, 3.2);
     Audio.block();
@@ -116,6 +120,7 @@ const G = {
     for (const b of this.banners) b.t -= dt; this.banners = this.banners.filter(b => b.t > 0);
     for (const b of this.toasts) b.t -= dt; this.toasts = this.toasts.filter(b => b.t > 0);
     if (this.state === 'title' || this.state === 'vault' || this.state === 'stages' || this.state === 'crew') { updateTitle(); return; }
+    if (this.state === 'win') { updateWin(dt); return; }
     if (this.state === 'over') { this.overT += dt; this.updateWorld(dt, true); if (this.overT > 1.2 && !G.zap && updateShare()) return; if (this.overT > 1.2 && updateZap()) return; if (this.overT > 1.2 && I.clicked && inRect(I.vx, I.vy, TITLE_BTN.vault)) { this.state = 'vault'; return; } if (this.overT > 1.2 && ((I.clicked && inRect(I.vx, I.vy, TITLE_BTN.start)) || I.pressed.Escape)) { this.state = 'stages'; this.stageSel = STAGES.indexOf(World.stage); return; } if (this.overT > 1.2 && (I.clicked || I.pressed.Enter)) this.start(); return; }
     // terminal modal
     const p = this.player, nearTerm = dist(p.x, p.y, World.terminal.x, World.terminal.y) < 34;
@@ -145,7 +150,7 @@ const G = {
           }
           this.spawnT = this.spawnGap * rnd(0.6, 1.4) * (this.surgeT > 0 ? 0.35 : 1);
         }
-        if (this.bossPending) { this.bossT -= dt; if (this.bossT <= 0) { const g = this.bossPending !== 'printer' ? World.gates[4] : pick(World.gates.slice(0, 4)); spawnEnemy(this.bossPending, g, false); this.bossPending = null; } }
+        if (this.bossPending) { this.bossT -= dt; if (this.bossT <= 0) { const g = this.bossPending !== 'printer' ? World.gates[4] : pick(World.gates.slice(0, 4)); const B = spawnEnemy(this.bossPending, g, false); if (B && isFinalWave(this.wave)) finalForm(B); this.bossPending = null; } }
         if (!this.queue.length && !this.enemies.length && !this.bossPending && !this.timers.length) this.endWave();
       }
       // mining
@@ -158,7 +163,7 @@ const G = {
     if (!frozen) updateHazards(dt);
     if (!frozen && World.layout && World.layout.tick) World.layout.tick(dt);
     if (!frozen) Weather.update(dt);
-    if (!frozen && this.state === 'play') { updateTum(dt); updateGifts(dt); updateCrew(dt); }
+    if (!frozen && this.state === 'play') { updateTum(dt); updateGifts(dt); updateCrew(dt); progUpdate(dt); }
     separateEnemies(); this.latchedN = this.enemies.filter(e => e.latched).length;
     this.enemies = this.enemies.filter(e => !e.dead);
     for (const b of this.proj) updateProj(b, dt); this.proj = this.proj.filter(b => b.life > 0);
@@ -338,7 +343,7 @@ function render(alpha) {
   for (const k of G.picks) {
     if (!inView(k.x, k.y)) continue;
     const blink = k.life < 5 && Math.floor(t * 8) % 2 === 0; if (blink) continue;
-    const s = k.type === 'coin' ? ATLAS.fx.coin[Math.floor(k.t * 10 + Math.abs(k.x)) % 4] : k.type === 'xp' ? ATLAS.fx.xp[Math.floor(k.t * 3 + Math.abs(k.x)) % 7 === 0 ? 1 : 0] : k.type === 'part' ? ATLAS.fx.part : ATLAS.fx.med;
+    const s = k.type === 'coin' ? ATLAS.fx.coin[Math.floor(k.t * 10 + Math.abs(k.x)) % 4] : k.type === 'xp' ? ATLAS.fx.xp[Math.floor(k.t * 3 + Math.abs(k.x)) % 7 === 0 ? 1 : 0] : k.type === 'part' ? ATLAS.fx.part : k.type === 'beacon' || k.type === 'magnet' ? progSprite(k, t) : ATLAS.fx.med;
     const bob = k.z > 0 ? Math.round(k.z) : Math.round(Math.sin(k.t * 4 + k.x) * 1 + 1);
     shadows.push([k.x, k.y, 4]);
     addDraw(k.y, g => drawSpr(g, s, k.x, k.y - bob), g => drawSprE(g, s, k.x, k.y - bob), false);
@@ -447,14 +452,14 @@ function render(alpha) {
   else if (G.state === 'vault') { drawTitle(ctx, t); drawVault(ctx, t); }
   else if (G.state === 'stages') drawStages(ctx, t);
   else if (G.state === 'crew') drawCrewSel(ctx, t);
-  else { drawHUD(ctx, t, camX, camY); drawTouchUI(ctx, t); if (G.terminal) drawTerminal(ctx, t); if (G.cards) drawLevelUp(ctx, t); if (G.state === 'over') drawGameOver(ctx, t); }
+  else { drawHUD(ctx, t, camX, camY); drawTouchUI(ctx, t); if (G.terminal) drawTerminal(ctx, t); if (G.cards) drawLevelUp(ctx, t); if (G.state === 'over') drawGameOver(ctx, t); if (G.state === 'win') drawWin(ctx, t); }
   if (G.state === 'over' && G.overT > 1.2) { drawZapButton(ctx, t); drawShareButton(ctx, t); }
   if (G.zap) { if (G.state === 'title' || G.state === 'over') drawZap(ctx, t); else G.zap = null; }
   drawFsButton(ctx, t);
   // crosshair
   if (Touch.on) { /* no cursor on touch */ }
   else if (G.state !== 'title' && G.state !== 'vault' && G.state !== 'stages' && G.state !== 'crew') {
-    if (G.terminal || G.cards || G.state === 'over') { drawCursor(ctx); }
+    if (G.terminal || G.cards || G.state === 'over' || G.state === 'win') { drawCursor(ctx); }
     else {
       const ex = p.reloading > 0 ? 2 : Math.round(p.recoil); const cs = ATLAS.fx.cross;
       const cx = Math.round(Input.vx), cy = Math.round(Input.vy);
@@ -621,7 +626,7 @@ function drawLighting(camX, camY) {
     else { L(e.x, e.y - 24, 24, 'rd', 0.5); if (e.state === 'wind') L(e.x, e.y, 60, 'rd', 1 - e.st); }
   }
   skillLights(L);
-  for (const k of G.picks) L(k.x, k.y - 3, k.type === 'coin' || k.type === 'xp' ? 12 : 18, k.type === 'coin' ? 'or' : k.type === 'part' || k.type === 'xp' ? 'cy' : 'rd', 0.6);
+  for (const k of G.picks) L(k.x, k.y - 3, k.type === 'coin' || k.type === 'xp' ? 12 : k.type === 'beacon' ? 30 : 18, k.type === 'coin' || k.type === 'beacon' ? 'or' : k.type === 'magnet' ? 'cy' : k.type === 'part' || k.type === 'xp' ? 'cy' : 'rd', 0.6);
   for (const q of G.parts) if (q.em && q.kind === 'smoke') L(q.x, q.y - q.z, 12, 'or', 0.4 * q.life / q.max);
   for (const a of G.arcs) { const m = a.pts[a.pts.length >> 1]; L(m[0], m[1], 30, 'cy', 0.8); }
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
@@ -823,8 +828,8 @@ function drawTitle(ctx, t) {
 function drawGameOver(ctx, t) {
   const k = Math.min(1, G.overT * 1.5);
   ctx.globalAlpha = 0.7 * k; ctx.fillStyle = PAL[C.RD0]; ctx.fillRect(0, 0, VW, VH); txDim(0.7 * k); ctx.globalAlpha = k;
-  text(ctx, 'CHAIN HALTED', VW / 2, 66, C.RD2, 'c', 3);
-  text(ctx, 'EVERY NODE IN ' + World.stage.name + ' HAS FALLEN', VW / 2, 96, C.PALE, 'c');
+  if (G.won) { text(ctx, 'SOVEREIGN!', VW / 2, 66, C.OR3, 'c', 3); text(ctx, World.stage.name + ' IS NOW FINANCIALLY FREE', VW / 2, 96, C.PALE, 'c'); }
+  else { text(ctx, G.endless ? 'ENDLESS RUN OVER' : 'CHAIN HALTED', VW / 2, 66, C.RD2, 'c', 3); text(ctx, G.endless ? 'FREED ' + World.stage.name + ', THEN HELD ON UNTIL WAVE ' + G.wave : 'EVERY NODE IN ' + World.stage.name + ' HAS FALLEN', VW / 2, 96, C.PALE, 'c'); }
   const s = G.stats, rows = [['WAVES SURVIVED', Math.max(0, G.phase === 'inter' ? G.wave : G.wave - 1)], ['BLOCK HEIGHT', fmtNum(G.height)], ['BLOCKS MINED', s.blocks], ['HALVINGS', G.epoch], ['HOSTILES PURGED', s.kills], ['SATS EARNED', fmtNum(s.earned)]];
   rows.forEach(([a, b], i) => { text(ctx, a, VW / 2 - 6, 116 + i * 11, C.SL6, 'r'); text(ctx, b, VW / 2 + 6, 116 + i * 11, C.OR2); });
   if (G.banked !== null) text(ctx, '+' + fmtNum(G.banked) + ' SATS BANKED TO COLD VAULT', VW / 2, 186, C.OR3, 'c');

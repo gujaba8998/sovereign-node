@@ -27,7 +27,7 @@ function crewSelLayout() {
   const rows = Math.ceil(n / cols), x0 = Math.round((VW - (cols * w + (cols - 1) * gap)) / 2), y0 = 40;
   return { cards: HELPERS.map((H, i) => ({ x: x0 + (i % cols) * (w + gap), y: y0 + Math.floor(i / cols) * (h + gap), w, h })), back: { x: 8, y: 5, w: 52, h: 14 }, go: { x: Math.round(VW / 2 - 60), y: Math.min(VH - 24, y0 + rows * (h + gap) + 8), w: 120, h: 18 } };
 }
-function openCrewSel(si) { G.pendingStage = si; G.helpers = loadHelpers(); G.state = 'crew'; Audio.ui(); }
+function openCrewSel(si) { G.start(si); Audio.ui(); } // helpers are now picked mid-run from Helper Beacons
 function toggleHelper(id) {
   const h = G.helpers, k = h.indexOf(id);
   if (k >= 0) h.splice(k, 1); else { if (h.length >= HELPER_MAX) h.shift(); h.push(id); }

@@ -67,7 +67,7 @@ TH_DICT = {
   'SHELTER PLATES ARE STORM-PROOF. DANGER PLATES TAKE 2X': 'จุดหลบภัย พายุทำอะไรไม่ได้ / จุดอันตราย โดนพายุหนักขึ้น 2 เท่า',
   'SHELTER': 'จุดหลบภัย', 'DANGER': 'จุดอันตราย', 'SHELTERED': 'หลบภัยได้!',
   'MAIN NODE DOWN': 'โหนดหลักพัง!',
-  'AJARN TUM HAS ARRIVED TO HELP!': 'อาจารย์ตั๊มมาช่วยแล้ว!', 'AJARN TUM TO THE RESCUE!': 'อาจารย์ตั๊มมาช่วยแล้ว! ถึงเวลาคับขัน!', 'AJARN TUM COMES BY HIMSELF WHEN THINGS GET CRITICAL': 'อาจารย์ตั๊มจะมาเองตอนสถานการณ์คับขัน', 'HOLD ON! I GOT YOU!': 'อดทนไว้! ผมมาแล้ว!', 'DONT PANIC SELL!': 'อย่าแพนิคขาย!', 'STAY CALM AND HODL!': 'ใจเย็นๆ แล้ว HODL ไว้!',
+  'AJARN TUM HAS ARRIVED TO HELP!': 'อาจารย์ตั๊มมาช่วยแล้ว!', 'HELPER BEACON': 'สัญญาณเรียกผู้ช่วย', 'NEW HELPER': 'ผู้ช่วยใหม่', 'HELPER BEACON DROPPED - GRAB IT TO CALL A HELPER': 'สัญญาณเรียกผู้ช่วยตกแล้ว เก็บเพื่อเลือกผู้ช่วย', 'LIGHTNING MAGNET! EVERYTHING COMES TO YOU': 'แม่เหล็กสายฟ้า! ดูดของทั้งแผนที่', 'FINAL BOSS': 'บอสสุดท้าย', 'SOVEREIGN!': 'อิสระแล้ว!', 'KEEP GOING': 'เล่นต่อ (ไม่รู้จบ)', 'END + BANK': 'จบ + เก็บรางวัล', 'ENDLESS MODE - HOW FAR CAN YOU GO?': 'โหมดไม่รู้จบ ไปได้ไกลแค่ไหน?', 'ENDLESS RUN OVER': 'จบโหมดไม่รู้จบ', 'FREE ALL 4 TO SEE THE TRUE ENDING': 'ปลดปล่อยครบ 4 ประเทศเพื่อดูตอนจบจริง', 'ALL 4 COUNTRIES FREED. THE TRUE ENDING:': 'ปลดปล่อยครบ 4 ประเทศแล้ว ตอนจบจริง:', 'FIAT FELL. THE NODES KEEP RUNNING, BLOCK BY BLOCK.': 'เงินเฟียตล่มสลาย โหนดยังรันต่อไปทีละบล็อก', 'NO KING, NO BANK, NO PRINTER. JUST 21 MILLION.': 'ไม่มีกษัตริย์ ไม่มีธนาคาร ไม่มีเครื่องพิมพ์เงิน มีแค่ 21 ล้าน', 'THANK YOU, NODE OPERATOR.': 'ขอบคุณ ผู้ดูแลโหนด', 'AJARN TUM TO THE RESCUE!': 'อาจารย์ตั๊มมาช่วยแล้ว! ถึงเวลาคับขัน!', 'AJARN TUM COMES BY HIMSELF WHEN THINGS GET CRITICAL': 'อาจารย์ตั๊มจะมาเองตอนสถานการณ์คับขัน', 'HOLD ON! I GOT YOU!': 'อดทนไว้! ผมมาแล้ว!', 'DONT PANIC SELL!': 'อย่าแพนิคขาย!', 'STAY CALM AND HODL!': 'ใจเย็นๆ แล้ว HODL ไว้!',
   'DEEPFAKES DEPLOYED - THE REAL ONE HAS THE HP BAR': 'ร่าง deepfake โผล่มา ตัวจริงคือตัวที่มีแถบเลือด',
   'OPERATOR DOWN - REBOOT IN 4S': 'คุณล้ม! ฟื้นใน 4 วินาที',
   'THE EYE DEPLOYS ITS DRONE SWARM': 'ดวงตาปล่อยฝูงโดรน',
@@ -137,6 +137,13 @@ TH_DICT = {
 };
 const _n = '([\\d,.]+)';
 TH_PAT = [
+  [/^GOAL: SURVIVE 21 WAVES TO FREE (.+)$/, (m, a) => 'เป้าหมาย: รอดครบ 21 เวฟเพื่อปลดปล่อย' + tr(a)],
+  [/^(.+) IS NOW FINANCIALLY FREE$/, (m, a) => tr(a) + ' เป็นอิสระทางการเงินแล้ว'],
+  [/^CHOOSE WHO JOINS YOUR CREW \((\d+)\/(\d+)\)$/, 'เลือกผู้ช่วยเข้าทีม ($1/$2)'],
+  [/^(.+) JOINED YOUR CREW$/, (m, a) => tr(a) + ' เข้าร่วมทีมแล้ว!'],
+  [/^(\d+) \/ 4 COUNTRIES FREED$/, 'ปลดปล่อยแล้ว $1 / 4 ประเทศ'],
+  [/^FULL POWER\. FREE (.+) FROM FIAT\.$/, (m, a) => 'ร่างเต็มพลัง ปลดปล่อย' + tr(a) + 'จากเงินเฟียต'],
+  [/^FREED (.+), THEN HELD ON UNTIL WAVE (\d+)$/, (m, a, b) => 'ปลดปล่อย' + tr(a) + 'แล้ว และยื้อต่อถึงเวฟ ' + b],
   [new RegExp(`^WAVE ${_n}$`), 'เวฟ $1'],
   [new RegExp(`^WAVE ${_n} CLEARED$`), 'ผ่านเวฟ $1!'],
   [new RegExp(`^DEPLOY WAVE ${_n}$`), 'เริ่มเวฟ $1'],
@@ -166,6 +173,7 @@ TH_PAT = [
   [new RegExp(`^-${_n} CRYPTOJACKED$`), 'โดนขโมย -$1'],
   [new RegExp(`^EVERY NODE IN (.+) HAS FALLEN$`), (m, a) => 'โหนดทุกตัวใน' + tr(a) + 'พังหมดแล้ว'],
   [/^WEATHER: (.+)$/, (m, a) => 'อากาศ: ' + tr(a)],
+  [/^(.+) - STORM DAMAGES NODES$/, (m, a) => tr(a) + ' - พายุทำโหนดเสียหาย'],
   [/^(.+) - (.+) IS COMING\. STORM DAMAGES NODES$/, (m, a, b) => tr(a) + ' - ' + b + ' กำลังมา พายุทำโหนดเสียหาย'],
   [/^(THAILAND|JAPAN|EL SALVADOR|USA) - (.+)$/, (m, a, b) => tr(a) + ' - ' + tr(b)],
   [/^(.+) DOWN$/, (m, a) => a + ' ถูกโค่นแล้ว!'],

@@ -32,8 +32,10 @@ const STAGES = [
     signs: [['WALL ST', C.CY, C.CY1], ['PIZZA', C.OR2, C.OR1], ['~ ETF', C.BTC, C.OR1], ['DELI 24H', C.RD2, C.RD1], ['BROADWAY', C.MAG, C.PU1]],
   },
 ];
+const FINAL_WAVE = 21;
 const BOSS_LABEL = { cbdc: 'CBDC LEVIATHAN', ai: 'A.G.I. OVERMIND', quantum: 'Q-BREAKER' };
 function stageBossAt(st, w) {
+  if (w === FINAL_WAVE && !G.endless) return st.bigs[2 % st.bigs.length];
   if (w % 10 === 0) return st.bigs[(w / 10 - 1) % st.bigs.length];
   if (w % 5 === 0) return 'printer';
   return null;

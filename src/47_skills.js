@@ -57,6 +57,7 @@ function openLevelUp() {
 function cardInfo(c) {
   const p = G.player;
   if (c.kind === 'skill') { const S = SKILLS[c.id], l = p.skills[c.id] || 0; return { name: S.name, col: S.col, tag: l ? 'LV ' + l + ' > ' + (l + 1) : 'NEW SKILL', desc: l === MAXL - 1 ? ['MAX LEVEL. EVOLVES', 'WITH PASSIVE:', PASSIVES[EVOS[c.id].pas].name] : S.desc }; }
+  if (c.kind === 'helper') { const H = HELPERS.find(h => h.id === c.id); return { name: H.name, col: H.col, tag: 'NEW HELPER', desc: H.role }; }
   if (c.kind === 'evo') { const E = EVOS[c.id]; return { name: E.name, col: C.OR3, tag: 'EVOLUTION!', desc: E.desc }; }
   if (c.kind === 'wpn') { const l = p.wl[c.id], b = l === 2 ? WPN_BONUS[c.id][0] : l === 4 ? WPN_BONUS[c.id][1] : null; return { name: WEAPONS[c.id].name, col: C.WHITE, tag: 'WEAPON LV ' + l + ' > ' + (l + 1), desc: ['+18% DAMAGE', '+8% FIRE RATE'].concat(b ? [b] : []) }; }
   if (c.kind === 'pas') { const P = PASSIVES[c.id], l = p.pas[c.id] || 0; const ev = Object.keys(EVOS).find(k => EVOS[k].pas === c.id && p.skills[k]); return { name: P.name, col: P.col, tag: 'PASSIVE ' + (l ? 'LV ' + l + ' > ' + (l + 1) : 'NEW'), desc: ev && !p.evo[ev] ? P.desc.concat(['EVOLVES ' + SKILLS[ev].name.split(' ')[0]]) : P.desc }; }
@@ -64,6 +65,7 @@ function cardInfo(c) {
 }
 function pickCard(i) {
   if (!G.cards) return; const c = G.cards[i], p = G.player; if (!c) return;
+  if (c.kind === 'helper') { pickHelperCard(c); return; }
   if (c.kind === 'skill') p.skills[c.id] = (p.skills[c.id] || 0) + 1;
   else if (c.kind === 'evo') { p.evo[c.id] = true; G.banner(EVOS[c.id].name, 'SKILL EVOLVED', C.OR3, 2.4); FX.shake(0.4); Audio.block(); }
   else if (c.kind === 'wpn') p.wl[c.id]++;
@@ -166,8 +168,9 @@ function skillLights(L) {
 function drawLevelUp(ctx, t) {
   ctx.globalAlpha = 0.6; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.6); ctx.globalAlpha = 1;
   const k = Math.min(1, G.cardT * 4);
-  text(ctx, 'LEVEL UP!', VW / 2, 40 - Math.round((1 - k) * 10), Math.floor(t * 6) % 2 ? C.OR3 : C.BTC, 'c', 3);
-  text(ctx, 'OPERATOR LV ' + G.player.lvl + (G.pendingLv > 1 ? '   +' + (G.pendingLv - 1) + ' MORE' : ''), VW / 2, 68, C.PALE, 'c');
+  const hm = G.cardMode === 'helper';
+  text(ctx, hm ? 'HELPER BEACON' : 'LEVEL UP!', VW / 2, 40 - Math.round((1 - k) * 10), Math.floor(t * 6) % 2 ? C.OR3 : C.BTC, 'c', 3);
+  text(ctx, hm ? 'CHOOSE WHO JOINS YOUR CREW (' + (G.helpers.length + 1) + '/' + HELPER_MAX + ')' : 'OPERATOR LV ' + G.player.lvl + (G.pendingLv > 1 ? '   +' + (G.pendingLv - 1) + ' MORE' : ''), VW / 2, 68, C.PALE, 'c');
   cardRects().forEach((r, i) => {
     const c = G.cards[i]; if (!c) return;
     const info = cardInfo(c), hov = G.cardHover === i, y = r.y - (hov ? 3 : 0) + Math.round((1 - k) * 20 * (i + 1));
@@ -176,7 +179,8 @@ function drawLevelUp(ctx, t) {
     // icon
     const ix = r.x + r.w / 2, iy = y + 30;
     ctx.fillStyle = PAL[C.MID]; ctx.fillRect(ix - 15, iy - 13, 30, 24); ctx.fillStyle = PAL[info.col]; ctx.fillRect(ix - 15, iy - 13, 30, 1); ctx.fillRect(ix - 15, iy + 10, 30, 1);
-    if (c.kind === 'wpn') drawSpr(ctx, ATLAS.weapons[c.id].frames[0], ix - 6, iy);
+    if (c.kind === 'helper') { const pc = HELPERS.find(h => h.id === c.id).port()[Math.floor(t * 2) % 2]; ctx.drawImage(pc, Math.round(ix - pc.width / 2), Math.round(iy - pc.height / 2) - 1); }
+    else if (c.kind === 'wpn') drawSpr(ctx, ATLAS.weapons[c.id].frames[0], ix - 6, iy);
     else if (c.kind === 'evo') { ctx.fillStyle = PAL[C.OR3]; for (let j = 0; j < 8; j++) { const a = j / 8 * 6.28 + t * 2; ctx.fillRect(Math.round(ix + Math.cos(a) * 11), Math.round(iy + Math.sin(a) * 8), 2, 2); } text(ctx, 'EVO', ix, iy - 3, C.OR3, 'c'); }
     else if (c.id === 'orbs') { for (let j = 0; j < 3; j++) drawSpr(ctx, ATLAS.fx.coin[Math.floor(t * 10 + j) % 4], ix - 9 + j * 9, iy + 4 - (j % 2) * 5); }
     else if (c.id === 'aura') { ctx.fillStyle = PAL[C.OR2]; pxRing(ctx, ix, iy, 11, 0.62, 2); ctx.fillStyle = PAL[C.BTC]; pxRing(ctx, ix, iy, 6 + (t * 6) % 5, 0.62); }
@@ -189,6 +193,7 @@ function drawLevelUp(ctx, t) {
     ctx.fillStyle = PAL[C.SL2]; ctx.fillRect(r.x + 8, y + 68, r.w - 16, 1);
     info.desc.forEach((l, j) => text(ctx, l, ix, y + 73 + j * 10, C.PALE, 'c'));
     // level pips
+    if (c.kind === 'helper') return;
     const lv = c.kind === 'evo' ? MAXL : c.kind === 'skill' ? (G.player.skills[c.id] || 0) : c.kind === 'wpn' ? G.player.wl[c.id] : c.kind === 'pas' ? (G.player.pas[c.id] || 0) : 0;
     for (let j = 0; j < MAXL; j++) { ctx.fillStyle = PAL[j < lv ? info.col : j === lv ? (Math.floor(t * 4) % 2 ? C.WHITE : C.SL3) : C.SL2]; ctx.fillRect(ix - 14 + j * 6, y + r.h - 7, 4, 3); }
   });

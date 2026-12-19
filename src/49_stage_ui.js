@@ -51,6 +51,7 @@ function drawStages(ctx, t) {
     ctx.fillStyle = PAL[on ? C.OR2 : C.SL3]; ctx.fillRect(wx, wy + wh, ww, 1);
     // flag + names
     ctx.drawImage(ATLAS.stage.flag[st.flag], r.x + 4, r.y + 104);
+    if ((Meta.d.stars || {})[st.id]) drawStar(ctx, r.x + r.w - 10, r.y + 6, true, t);
     const split = st.name.length > 8 && !TH_RE.test(tr(st.name));
     text(ctx, split ? st.name.split(' ')[0] : st.name, r.x + 33, r.y + 105, on ? C.WHITE : C.PALE);
     if (split) text(ctx, st.name.split(' ').slice(1).join(' '), r.x + 33, r.y + 114, on ? C.WHITE : C.PALE);

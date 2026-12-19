@@ -95,3 +95,11 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 ## v18
 - Ajarn Tum is no longer picked on the helper screen. He arrives on his own when a node drops below 30% or the player below 25% HP (once per wave, 80 s cooldown): stun burst around the one in danger, then HODL Shield (node) or Orange Pill (player). `?helper=tum` still demos him in wave 1.
 - P'Chit's full catchphrase; his lines live in `CHIT_LINES` (44b_chit.js) and cycle while he helps.
+
+## v19
+- Smoother movement around the main node (smaller foot boxes for node/racks/terminal, double collision pass).
+- Edge radar: arrows on the screen border point at off-screen hostiles (bigger = more, orange = boss).
+- Helpers are picked mid-run: a Helper Beacon drops after clearing waves 2, 5 and 9; grab it and choose 1 of 3 (max 3). Pre-run select removed; `?helper=` links still work.
+- Lightning Magnet: rare drop that pulls every coin/XP/part on the map to you.
+- Victory: survive wave 21 (final boss = full-power form) to free the country and earn its star; free all 4 for the true ending; or keep going in endless mode.
+- Balance: late-wave counts and epoch HP scaling soften after wave 12; Liquidator starts at wave 6.
