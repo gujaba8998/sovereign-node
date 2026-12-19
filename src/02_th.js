@@ -34,7 +34,7 @@ TH_DICT = {
   'NOM NOM, SCAM COINS!': 'งั่มๆ เหรียญ scam!', 'I EAT RUG PULLS FOR BREAKFAST': 'มื้อเช้ากินเหรียญชิ่งหนี', 'HACKERS TASTE LIKE CHICKEN': 'แฮกเกอร์รสชาติเหมือนไก่',
   'MORE! I AM STILL HUNGRY!': 'อีก! ยังหิวอยู่!', 'BURP. SEE YOU LATER!': 'เอิ้ก อิ่มแล้ว ไว้เจอกัน!', 'TOO FULL. BYE!': 'อิ่มเกิน บาย!',
   "P'CHIT": 'พี่ชิต', "P'CHIT HAS ARRIVED TO HELP!": 'พี่ชิตมาช่วยแล้ว!',
-  'INFLATION FUCKING SUCKS!': 'เงินเฟ้อแม่งเหี้ย!', 'CHEERS! COME CLINK A GLASS!': 'มาๆ ชนแก้วกันหน่อย!', 'FIAT GOES FLAT, BEER STAYS COLD': 'เฟียตหมดซ่า แต่เบียร์ยังเย็น',
+  'INFLATION FUCKING SUCKS!': 'เงินเฟ้อแม่งเหี้ย!', '21M COINS, UNLIMITED BEER': '21 ล้านเหรียญ เบียร์ไม่จำกัด', 'BEER PRICES RISE, SATS NEVER INFLATE': 'เบียร์ขึ้นราคา แต่ sats ไม่เคยเฟ้อ', 'THE BAHT MELTS FASTER THAN BEER FOAM': 'เงินบาทละลายเร็วกว่าฟองเบียร์', 'CHEERS! COME CLINK A GLASS!': 'มาๆ ชนแก้วกันหน่อย!', 'FIAT GOES FLAT, BEER STAYS COLD': 'เฟียตหมดซ่า แต่เบียร์ยังเย็น',
   'CRAFT BEER, HARD MONEY': 'คราฟท์เบียร์ เงินแข็ง', 'NEXT ROUND IS ON ME!': 'รอบหน้าพี่เลี้ยงเอง!', 'HAVE A PINT, ON THE HOUSE!': 'เอาไปแก้วนึง พี่เลี้ยง!',
   'CHEERS!': 'ชนแก้ว!', 'CLINK!': 'ชนแก้ว!', 'CRAFT PINT': 'คราฟท์เบียร์', '+20% ATTACK FOR 45S': 'พลังโจมตี +20% นาน 45 วินาที',
   'BEER: +20% ATTACK': 'เบียร์: โจมตี +20%', 'BEER: +20% ATK': 'เบียร์: โจมตี +20%', 'CLINK: HEAL+SHIELD': 'ชนแก้ว: ฮีล + โล่', 'HEAL + DMG BUFF': 'ธรรมะฮีล + บัฟดาเมจ', 'EATS SCAMMERS': 'งับเหรียญscam+แฮกเกอร์', 'CLINK: HEAL + SHIELD 60S': 'ชนแก้ว: ฟื้นเลือด + โล่ 60 วิ',

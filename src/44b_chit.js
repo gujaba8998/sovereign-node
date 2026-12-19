@@ -8,7 +8,7 @@
 // P'Chit's lines. To add one: add the English line to CHIT_LINES and its Thai
 // version to TH_DICT in 02_th.js. He cycles through them in order while helping.
 const CHIT_CATCH = 'INFLATION FUCKING SUCKS!';
-const CHIT_LINES = [CHIT_CATCH, 'CHEERS! COME CLINK A GLASS!', 'FIAT GOES FLAT, BEER STAYS COLD', 'CRAFT BEER, HARD MONEY'];
+const CHIT_LINES = [CHIT_CATCH, '21M COINS, UNLIMITED BEER', 'CHEERS! COME CLINK A GLASS!', 'BEER PRICES RISE, SATS NEVER INFLATE', 'THE BAHT MELTS FASTER THAN BEER FOAM'];
 let chitLineI = 0;
 function chitNextLine() { const l = CHIT_LINES[chitLineI % CHIT_LINES.length]; chitLineI++; return l; }
 CREW.chit = { name: "P'CHIT", col: C.OR2, lines: CHIT_LINES, bye: ['NEXT ROUND IS ON ME!', CHIT_CATCH] };
