@@ -1,0 +1,11 @@
+const { chromium } = require('playwright');
+(async () => { const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' }); const pg = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+  await pg.goto('file:///home/user/sovereign-node/dist/index.html'); await pg.evaluate(async () => { await document.fonts.load("600 40px 'Chakra Petch'", 'SOVEREIGN เกม'); });
+  const png = await pg.evaluate(async () => { const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = "600 104px 'Chakra Petch'"; g.fillStyle = '#5a2a00'; g.fillText('SOVEREIGN', 546, 286); g.fillText('NODE', 546, 396); g.fillStyle = '#F7931A'; g.fillText('SOVEREIGN', 540, 280); g.fillText('NODE', 540, 390);
+    g.font = "600 46px 'Chakra Petch'"; g.fillStyle = '#fff'; g.fillText('เกมป้องกันโหนด Bitcoin', 540, 500);
+    g.font = "600 44px 'Chakra Petch'"; g.fillStyle = '#5FE6FF'; g.fillText('เล่นฟรี ลิงก์ในโปรไฟล์', 540, 1500);
+    g.font = "600 36px 'Chakra Petch'"; g.fillStyle = '#ddd'; g.fillText('gujaba8998.github.io/sovereign-node', 540, 1570);
+    g.font = "600 28px 'Chakra Petch'"; g.fillStyle = '#9aa3b8'; g.fillText('© 2026 Gujaba', 540, 1640);
+    return c.toDataURL('image/png'); });
+  require('fs').writeFileSync('vhdr.png', Buffer.from(png.split(',')[1], 'base64')); await b.close(); })();
