@@ -132,3 +132,6 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - Ground markers show the reach of slams and the Leviathan's laser follows its damage path. Elite drones warn of all three shot directions. Enemy fire stays in front of the player at every quality setting.
 - New sheets for enemy shots, radar arrows and fabric use CPU-backed canvases. Damage, attack timing, hitboxes, movement and save keys are unchanged.
 - Run `node qa/threats.js` after building. For a touch stress test, run `node qa/render-bench.js dist/index.html auto minigun quantum`. The final argument can be `printer`, `cbdc`, `ai` or `quantum`. This injects a boss into waves 1 and 18 for measurement only.
+
+## v24.1 — Depth fix
+- Walking behind a statue, building or node hides the operator again and shows a cyan x-ray silhouette instead of drawing it on top.

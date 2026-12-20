@@ -60,6 +60,7 @@ Notes that are easy to get wrong:
 | v22 | 28227e8 | Visual Remaster. Eight facings, rotor drone, dynamic lighting, clearer telegraphs, cached mobile controls, Auto / High / Medium / Low in the title and terminal. |
 | v23 | aa136b8 | Combat Effects. Seven distinct weapon effects, improved skill visuals and segmented ammo gauges. One CPU-backed atlas and a bounded impact pool. See `qa/combat.js` for mobile auto-aim coverage. |
 | v24 | Nemesis Rising | Updated all hostile sprites and boss phases, added regional storm armour, longer moving orange mantle, cached hostile shots and radar, ground markers and attack effects. Run `qa/threats.js` for controlled attack scenarios. |
+| v24.1 | Depth fix | The operator is drawn after lighting for readability, so props and nodes in front now cut it out and show a cyan x-ray silhouette (v21 behaviour restored). `qa/visual.js` exits fullscreen before the rotation check and asserts occlusion. |
 
 Systems that were removed on purpose (don't bring back without asking): pre-run helper select screen (replaced by Helper
 Beacons; `openCrewSel` now just starts the run), Tum on a fixed even-wave schedule, bleeped P'Chit catchphrase.
