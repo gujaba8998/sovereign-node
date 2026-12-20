@@ -61,7 +61,10 @@ There is no bundler, no npm dependencies, no modules: every file shares one glob
 | `49f_threats.js` | V24 enemy projectile atlas, attack warnings, boss effects and decoy rendering |
 | `49g_districts.js` | V25 baked district art, daylight shadows, lamp halos, water and storm details |
 | `49h_outfit.js` | Operator wardrobe, preview, atlas dyes and independent cosmetic save |
-| `50_game.js` | `G` game state machine, main loop, HUD, shop, `setupAutotest()` |
+| `49i_deck.js` | V26 shared controls, type, cached title skyline and help |
+| `49j_store.js` | Shop and vault layout, selection, purchase and receipt |
+| `49k_hud.js` | Operator, wave, boss, wallet, weather and node instruments |
+| `50_game.js` | `G` game state machine, main loop, render passes, shop inventory, `setupAutotest()` |
 
 ## Adding a helper character (most common task)
 
@@ -85,6 +88,7 @@ NODE_PATH=$(npm root -g) node qa/visual.js             # keyboard, touch, rotati
 NODE_PATH=$(npm root -g) node qa/combat.js             # all seven weapons, touch auto-aim, effects and hit budgets
 NODE_PATH=$(npm root -g) node qa/threats.js           # enemy attacks, boss phases, radar and mantle
 NODE_PATH=$(npm root -g) node qa/districts.js         # wardrobe controls and saves, four districts, daylight and weather
+NODE_PATH=$(npm root -g) node qa/menus.js             # HUD, store, vault, purchases, touch cancellation and results
 NODE_PATH=$(npm root -g) node qa/render-bench.js       # synthetic touch workload, median and p95 in ms
 ```
 Needs Playwright with a Chromium (`npm i -g playwright && npx playwright install chromium`, or set `CHROME=/path/to/chrome`). `?autotest` exposes `window.__sn` (`G`, `World`, `PERF`, `ATLAS`, `Input`) and `window.__autobot(true)` (aim-bot with god-mode). The script fails on any page error.

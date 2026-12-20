@@ -137,32 +137,6 @@ function nodeLights(L, t) {
   }
 }
 // HUD: node integrity panel (bottom centre). Returns the panel's top y.
-function drawNodePanel(ctx, t) {
-  const F = ATLAS.fx, cx = VW / 2, list = G.nodes.filter(n => n.state !== 'empty');
-  if (list.length === 1) {
-    const N = list[0], low = N.hp / N.maxHp < 0.3;
-    panel(ctx, cx - 92, VH - 26, 184, 22, low && Math.floor(t * 4) % 2 ? C.RD : C.OR1);
-    ctx.drawImage(F.icoNode, cx - 86, VH - 22);
-    text(ctx, 'NODE', cx - 76, VH - 22, C.OR2);
-    bar(ctx, cx - 48, VH - 21, 134, 4, N.hp / N.maxHp, N.hitFx > 0 ? C.WHITE : N.hackFx > 0 ? C.GR : C.BTC, C.BR1, 0);
-    ctx.drawImage(F.icoShield, cx - 86, VH - 14);
-    bar(ctx, cx - 48, VH - 12, 134, 3, N.shield / N.maxShield, N.shieldFx > 0 ? C.WHITE : C.CY, C.CY0, 0);
-    text(ctx, Math.ceil(N.hp), cx - 76, VH - 13, C.PALE);
-    return VH - 26;
-  }
-  const rh = 10, h = 6 + list.length * rh, y0 = VH - 4 - h;
-  const anyLow = list.some(n => n.state === 'alive' && n.hp / n.maxHp < 0.3);
-  panel(ctx, cx - 92, y0, 184, h, anyLow && Math.floor(t * 4) % 2 ? C.RD : C.OR1);
-  list.forEach((N, i) => {
-    const y = y0 + 4 + i * rh;
-    text(ctx, N.main ? 'MAIN' : 'NODE' + (N.i + 1), cx - 86, y, N.state === 'dead' ? C.RD1 : C.OR2);
-    if (N.zone !== 'normal') text(ctx, N.zone === 'shelter' ? '+' : '!', cx - 54, y, ZONES[N.zone].col);
-    if (N.state === 'dead') { text(ctx, 'OFFLINE - REBUILD ' + nodeCost(N), cx - 48, y, Math.floor(t * 3) % 2 ? C.RD2 : C.RD, 'l'); return; }
-    bar(ctx, cx - 48, y, 134, 3, N.hp / N.maxHp, N.hitFx > 0 ? C.WHITE : N.hackFx > 0 ? C.GR : C.BTC, C.BR1, 0);
-    bar(ctx, cx - 48, y + 5, 134, 1, N.shield / N.maxShield, N.shieldFx > 0 ? C.WHITE : C.CY, C.CY0, 0);
-  });
-  return y0;
-}
 function drawSlotZones(ctx, t) { // world space, on the floor
   for (const N of G.nodes || []) {
     const Z = ZONES[N.zone]; if (!Z.label) continue;

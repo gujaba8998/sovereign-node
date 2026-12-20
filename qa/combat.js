@@ -28,7 +28,7 @@ const fs = require('fs');
       g.imageSmoothingEnabled = false;
       g.fillStyle = '#090e1b'; g.fillRect(0,0,sheet.width,sheet.height);
       g.fillStyle = '#acc0e6'; g.font = 'bold 16px monospace';
-      g.fillText('SOVEREIGN NODE   /   V25',18,30);
+      g.fillText('SOVEREIGN NODE   /   V26',18,30);
       g.fillText('FIRE',300,30); g.fillText('CONTACT',708,30);
       const flight = {pistol:9,smg:13,shotgun:6,rail:2,launcher:18,flamer:12,minigun:10};
       const shots = [];

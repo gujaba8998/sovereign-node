@@ -329,35 +329,6 @@ const Visual = {
     }
     g.drawImage(sprite, Math.round(x) - r, Math.round(y) - r);
   },
-  titleArt(g, t) {
-    const x = VW / 2, y = 185, tick = Math.floor(t * 4) % 4;
-    g.save();
-    g.globalAlpha = 0.8; g.fillStyle = PAL[C.K];
-    g.fillRect(x - 102, y - 73, 204, 80);
-    g.globalAlpha = 1;
-    g.fillStyle = PAL[C.CY1]; pxRing(g, x, y - 6, 80, 0.16, 3);
-    g.fillStyle = PAL[C.OR1]; pxRing(g, x, y - 6, 44, 0.2);
-    for (const side of [-1, 1]) {
-      const dx = side * Math.floor((t * 28) % 75);
-      g.fillStyle = PAL[C.CY]; g.fillRect(x + dx, y - 6, 3, 1);
-    }
-    drawSpr(g, ATLAS.props.node, x, y - 8);
-    drawSprE(g, ATLAS.props.node, x, y - 8);
-    g.save(); g.globalCompositeOperation = 'lighter';
-    this.glow(g, x, y - 38, '#ff7624', 42, 0.42 + 0.12 * Math.sin(t * 4));
-    this.glow(g, x - 48, y - 22, '#08caff', 35, 0.35);
-    g.restore();
-    const hero = ATLAS.player[0][3].idle[tick];
-    g.save(); g.translate(x - 48, y); g.scale(2, 2);
-    drawSpr(g, hero, 0, 0); drawSprE(g, hero, 0, 0);
-    drawMantle(g, 0, 0, tick, t*10, false, false);
-    drawSpr(g, ATLAS.weapons.pistol.frames[0], 3, -11);
-    g.restore();
-    const drone = ATLAS.buddy[Math.floor(t * 24) % 4];
-    g.save(); g.translate(x + 54, y - 33 + Math.round(Math.sin(t * 3) * 3)); g.scale(2, 2);
-    drawSpr(g, drone, 0, 0); drawSprE(g, drone, 0, 0); g.restore();
-    g.restore();
-  },
   tips(g) {
     if (!G.toasts.length) return;
     const index = clamp(Math.floor((6 - G.interT) / 2), 0, G.toasts.length - 1);

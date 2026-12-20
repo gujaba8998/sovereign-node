@@ -230,7 +230,7 @@ function textTH(ctx, s, x, y, col, align, sc, sh) {
   const w = thW(s, sc);
   const ox = align === 'c' ? x - w / 2 : align === 'r' ? x - w : x;
   const m = ctx.getTransform ? ctx.getTransform() : { e: 0, f: 0 };
-  const item = { s, x: ox + m.e, y: y + m.f, col: PAL[col] || col, sh: sh >= 0 ? (PAL[sh] || sh) : null, sc, a: ctx.globalAlpha };
+  const item = { s, w, x: ox + m.e, y: y + m.f, col: PAL[col] || col, sh: sh >= 0 ? (PAL[sh] || sh) : null, sc, a: ctx.globalAlpha };
   if (ctx === SX) TXQ.push(item);
   else { // draw straight into an offscreen canvas (rare)
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.font = `600 ${thSize(sc)}px ${TH_FONT}`; ctx.textBaseline = 'middle';
@@ -247,6 +247,15 @@ function flushTX(g, offx, offy, scale) {
   g.save(); g.textBaseline = 'middle'; g.imageSmoothingEnabled = true;
   let font = '';
   for (const q of TXQ) {
+    // Menu and instrument labels share the native-resolution pass in both languages.
+    if (q.ui) {
+      const f = '600 '+Math.round(q.size*scale)+'px '+TH_FONT;
+      if (f!==font) { g.font=f; font=f; }
+      g.textAlign=q.align; g.globalAlpha=q.a; g.fillStyle=q.col;
+      g.fillText(q.s,offx+q.x*scale,offy+q.y*scale,q.limit*scale);
+      g.textAlign='left';
+      continue;
+    }
     const f = `600 ${Math.round(thSize(q.sc) * scale)}px ${TH_FONT}`; if (f !== font) { g.font = f; font = f; }
     const px = offx + q.x * scale, py = offy + (q.y + 3.5 * q.sc) * scale;
     g.globalAlpha = Math.max(0, Math.min(1, q.a));
@@ -264,7 +273,18 @@ TH_DICT = {
   // title / menus
   'FX: AUTO': 'ภาพ: อัตโนมัติ', 'FX: HIGH': 'ภาพ: สูง',
   'FX: MEDIUM': 'ภาพ: กลาง', 'FX: LOW': 'ภาพ: ประหยัด',
-  'V25 LIVING DISTRICTS': 'V25 เมืองมีชีวิต',
+  'SHIELD': 'โล่', 'MAIN': 'หลัก', 'NODE': 'โหนด',
+  'V26 COMMAND DECK': 'V26 ศูนย์บัญชาการ',
+  'CONTROLS': 'วิธีเล่น', 'BEST WAVE': 'เวฟสูงสุด', 'VAULT SATS': 'sats ในคลัง',
+  'DRAG THE LEFT STICK': 'ลากจอยด้านซ้าย', 'AUTO AIM AND FIRE': 'เล็งและยิงอัตโนมัติ',
+  'SWITCH WEAPONS': 'สลับปืนที่มี', 'STUN NEARBY ENEMIES': 'ทำให้ศัตรูใกล้เคียงชะงัก',
+  'STAND ON A NODE PLATE': 'ยืนบนแท่นแล้วแตะเพื่อสร้างโหนด', 'START NEXT WAVE': 'เริ่มเวฟถัดไป',
+  'GUN': 'ปืน', 'GO': 'เริ่ม', 'SHOP': 'ร้านค้า', 'BUILD': 'สร้าง', 'BATON': 'กระบอง',
+  'ARSENAL': 'อาวุธ', 'GEAR': 'อุปกรณ์', 'UPGRADES': 'อัปเกรด', 'WAVE PAUSED': 'หยุดเวลาอยู่',
+  'PERMANENT UPGRADE': 'อัปเกรดถาวร', 'READY TO BUY': 'ซื้อได้', 'FULL HEALTH': 'เลือดเต็ม',
+  'NODES AT FULL HP': 'โหนดสมบูรณ์แล้ว', 'APPLIES TO EVERY RUN': 'มีผลทุกครั้งที่เริ่มเกม',
+  'ARROWS TO SELECT   SPACE TO BUY': 'ลูกศรเลือก   Space ซื้อ',
+  'A/D TABS   ARROWS SELECT   SPACE BUY   ENTER DEPLOY': 'A/D เปลี่ยนหมวด   ลูกศรเลือก   Space ซื้อ   Enter เริ่มเวฟ',
   'CUSTOMIZE': 'แต่งตัว', '[C] CUSTOMIZE': '[C] แต่งตัว', 'OPERATOR': 'ตัวละครหลัก',
   'HEADWEAR': 'เครื่องสวมศีรษะ', 'SUIT': 'ชุด', 'CAPE': 'ผ้าคลุม', 'EYES': 'สีดวงตา',
   'HOOD': 'ฮู้ด', 'LYNX': 'หูแมว', 'RELAY': 'หูฟัง', 'RONIN': 'หมวกสาน', 'HALO': 'รัศมี',
@@ -319,7 +339,7 @@ TH_DICT = {
   'BLOCK HEIGHT': 'ความสูงบล็อก', 'RELOADING': 'กำลังรีโหลด', 'HOSTILES PURGED': 'ศัตรูที่กำจัด', 'CHAIN HALTED': 'เชนหยุดแล้ว',
   'OPERATOR DOWN': 'คุณล้ม!', 'REBOOTED': 'กลับมาแล้ว', 'LEVEL UP!': 'เลเวลอัป!', 'NEW SKILL': 'สกิลใหม่', 'EVOLUTION!': 'วิวัฒนาการ!',
   'CLICK A CARD OR PRESS 1-3': 'คลิกการ์ด หรือกด 1-3', 'TAP A CARD': 'แตะเลือกการ์ด', 'ALL MAXED': 'อัปเต็มหมดแล้ว', 'STACK SATS.': 'เก็บ sats ต่อไป',
-  'SOVEREIGN TERMINAL': 'เทอร์มินัล (ร้านค้า)', 'TAP AN ITEM TO BUY': 'แตะไอเทมเพื่อซื้อ', 'TAP SHOP TO UPGRADE': 'แตะ SHOP เพื่ออัปเกรด',
+  'SOVEREIGN TERMINAL': 'เทอร์มินัล (ร้านค้า)', 'TAP AN ITEM TO BUY': 'แตะไอเทมเพื่อซื้อ', 'TAP SHOP TO UPGRADE': 'แตะร้านค้าเพื่ออัปเกรด',
   'INSUFFICIENT SATS': 'sats ไม่พอ', 'EQUIPPED': 'ใส่แล้ว', 'INSTALLED': 'ติดตั้งแล้ว', 'ACTIVE': 'ทำงานอยู่', 'OWNED': 'มีแล้ว', 'MAX': 'เต็ม',
   'BLOCKS MINED': 'บล็อกที่ขุดได้', 'SATS EARNED': 'sats ที่หาได้', 'WAVES SURVIVED': 'เวฟที่รอด', 'HALVINGS': 'จำนวน Halving',
   'EXFILTRATED': 'หนีไปแล้ว', 'RUG PULL!': 'ชิ่งหนี!', 'RUGGED': 'โดนชิ่ง', 'DISCONNECTED': 'ตัดการเชื่อมต่อ', 'LIQUIDATED': 'ถูกชำระบัญชี', 'MARGIN CALL': 'มาร์จิ้นคอล',
@@ -331,7 +351,7 @@ TH_DICT = {
   'HACKERS CRYPTOJACK YOUR NODE - KILL THEM TO GET THE SATS BACK': 'แฮกเกอร์ขโมยแฮชโหนด ฆ่าเพื่อเอา sats คืน',
   'NEXT WAVE TRIGGERS THE HALVING': 'เวฟหน้าจะเกิด Halving!',
   'MORE NODES = MORE HASHRATE. HOSTILES SPLIT UP.': 'โหนดมากขึ้น = แฮชเรตมากขึ้น ศัตรูต้องแยกกันบุก',
-  'BUILD EXTRA NODES - STAND ON A STRIPED PLATE, TAP BUILD': 'สร้างโหนดเพิ่ม: ยืนบนแผ่นลายเหลืองดำ แล้วแตะ BUILD',
+  'BUILD EXTRA NODES - STAND ON A STRIPED PLATE, TAP BUILD': 'สร้างโหนดเพิ่ม: ยืนบนแผ่นลายเหลืองดำ แล้วแตะสร้าง',
   'BUILD EXTRA NODES ON THE STRIPED PLATES  [E]': 'สร้างโหนดเพิ่มได้บนแผ่นลายเหลืองดำ [E]',
   'SHELTER PLATES ARE STORM-PROOF. DANGER PLATES TAKE 2X': 'จุดหลบภัย พายุทำอะไรไม่ได้ / จุดอันตราย โดนพายุหนักขึ้น 2 เท่า',
   'SHELTER': 'จุดหลบภัย', 'DANGER': 'จุดอันตราย', 'SHELTERED': 'หลบภัยได้!',
@@ -406,6 +426,22 @@ TH_DICT = {
 };
 const _n = '([\\d,.]+)';
 TH_PAT = [
+  [/^MAG (\d+)   RELOAD ([\d.]+)S$/, 'แม็ก $1 นัด   รีโหลด $2 วิ'],
+  [/^LV (\d+) > (\d+)$/, 'เลเวล $1 > $2'],
+  [/^BUILD NODE (\d+) SATS$/, 'สร้างโหนด $1 sats'],
+  [/^REBUILD (\d+) SATS$/, 'สร้างใหม่ $1 sats'],
+  [/^HALVING W(\d+)$/, 'Halving เวฟ $1'],
+  [/^KEY CRACK (\d+)%$/, 'เจาะคีย์ $1%'],
+  [/^NODE(\d+)$/, 'โหนด $1'],
+  [/^(.+)  PHASE (\d+)$/, '$1  เฟส $2'],
+  [/^BLOCK ([\d,]+)$/, 'บล็อก $1'],
+  [/^LV (\d+)$/, 'เลเวล $1'],
+  [/^([\d.]+)\/BLK$/, '$1/บล็อก'],
+  [/^BUY  ([\d,]+) SATS$/, 'ซื้อ  $1 sats'],
+  [/^NEED ([\d,]+) MORE SATS$/, 'ขาดอีก $1 sats'],
+  [/^BOUGHT -([\d,]+) SATS$/, 'ซื้อแล้ว  -$1 sats'],
+  [/^LEVEL (\d+) \/ (\d+)$/, 'ระดับ $1 / $2'],
+  [/^OWNED \[(\d+)\]$/, 'มีแล้ว [$1]'],
   [/^GOAL: SURVIVE 21 WAVES TO FREE (.+)$/, (m, a) => 'เป้าหมาย: รอดครบ 21 เวฟเพื่อปลดปล่อย' + tr(a)],
   [/^(.+) IS NOW FINANCIALLY FREE$/, (m, a) => tr(a) + ' เป็นอิสระทางการเงินแล้ว'],
   [/^CHOOSE WHO JOINS YOUR CREW \((\d+)\/(\d+)\)$/, 'เลือกผู้ช่วยเข้าทีม ($1/$2)'],
@@ -417,10 +453,10 @@ TH_PAT = [
   [new RegExp(`^WAVE ${_n} CLEARED$`), 'ผ่านเวฟ $1!'],
   [new RegExp(`^DEPLOY WAVE ${_n}$`), 'เริ่มเวฟ $1'],
   [new RegExp(`^HOSTILES ${_n}$`), 'ศัตรู $1'],
-  [new RegExp(`^NEXT ${_n}S$`), 'บล็อกถัดไป $1 วิ'],
+  [new RegExp(`^NEXT ${_n}S$`), 'อีก $1 วิ'],
   [new RegExp(`^${_n} HOSTILES BREACHING ALL GATES$`), 'ศัตรู $1 ตัวทะลักเข้าทุกประตู!'],
   [new RegExp(`^\\+${_n} SATS BOUNTY\\. TERMINAL ONLINE - \\[E\\] OR \\[TAB\\]$`), 'ได้ $1 sats ร้านค้าเปิดแล้ว กด [E] หรือ [TAB]'],
-  [new RegExp(`^\\+${_n} SATS BOUNTY\\. TAP SHOP TO UPGRADE$`), 'ได้ $1 sats แตะ SHOP เพื่ออัปเกรด'],
+  [new RegExp(`^\\+${_n} SATS BOUNTY\\. TAP SHOP TO UPGRADE$`), 'ได้ $1 sats แตะร้านค้าเพื่ออัปเกรด'],
   [new RegExp(`^\\+${_n} SATS BANKED TO COLD VAULT$`), 'ฝาก $1 sats เข้าคลังถาวรแล้ว'],
   [new RegExp(`^BLOCK ${_n} MINED  \\+${_n} SATS$`), 'ขุดบล็อก $1 ได้ +$2 sats'],
   [new RegExp(`^BLOCK SUBSIDY ${_n} > ${_n} SATS\\. ELITE HOSTILES\\.$`), 'รางวัลบล็อก $1 > $2 sats ศัตรูระดับ elite มาแล้ว'],
@@ -2545,32 +2581,6 @@ function nodeLights(L, t) {
   }
 }
 // HUD: node integrity panel (bottom centre). Returns the panel's top y.
-function drawNodePanel(ctx, t) {
-  const F = ATLAS.fx, cx = VW / 2, list = G.nodes.filter(n => n.state !== 'empty');
-  if (list.length === 1) {
-    const N = list[0], low = N.hp / N.maxHp < 0.3;
-    panel(ctx, cx - 92, VH - 26, 184, 22, low && Math.floor(t * 4) % 2 ? C.RD : C.OR1);
-    ctx.drawImage(F.icoNode, cx - 86, VH - 22);
-    text(ctx, 'NODE', cx - 76, VH - 22, C.OR2);
-    bar(ctx, cx - 48, VH - 21, 134, 4, N.hp / N.maxHp, N.hitFx > 0 ? C.WHITE : N.hackFx > 0 ? C.GR : C.BTC, C.BR1, 0);
-    ctx.drawImage(F.icoShield, cx - 86, VH - 14);
-    bar(ctx, cx - 48, VH - 12, 134, 3, N.shield / N.maxShield, N.shieldFx > 0 ? C.WHITE : C.CY, C.CY0, 0);
-    text(ctx, Math.ceil(N.hp), cx - 76, VH - 13, C.PALE);
-    return VH - 26;
-  }
-  const rh = 10, h = 6 + list.length * rh, y0 = VH - 4 - h;
-  const anyLow = list.some(n => n.state === 'alive' && n.hp / n.maxHp < 0.3);
-  panel(ctx, cx - 92, y0, 184, h, anyLow && Math.floor(t * 4) % 2 ? C.RD : C.OR1);
-  list.forEach((N, i) => {
-    const y = y0 + 4 + i * rh;
-    text(ctx, N.main ? 'MAIN' : 'NODE' + (N.i + 1), cx - 86, y, N.state === 'dead' ? C.RD1 : C.OR2);
-    if (N.zone !== 'normal') text(ctx, N.zone === 'shelter' ? '+' : '!', cx - 54, y, ZONES[N.zone].col);
-    if (N.state === 'dead') { text(ctx, 'OFFLINE - REBUILD ' + nodeCost(N), cx - 48, y, Math.floor(t * 3) % 2 ? C.RD2 : C.RD, 'l'); return; }
-    bar(ctx, cx - 48, y, 134, 3, N.hp / N.maxHp, N.hitFx > 0 ? C.WHITE : N.hackFx > 0 ? C.GR : C.BTC, C.BR1, 0);
-    bar(ctx, cx - 48, y + 5, 134, 1, N.shield / N.maxShield, N.shieldFx > 0 ? C.WHITE : C.CY, C.CY0, 0);
-  });
-  return y0;
-}
 function drawSlotZones(ctx, t) { // world space, on the floor
   for (const N of G.nodes || []) {
     const Z = ZONES[N.zone]; if (!Z.label) continue;
@@ -4878,7 +4888,7 @@ function pickCard(i) {
   G.pendingLv--; G.cards = null; Audio.setMuffle(false);
   if (G.pendingLv > 0) openLevelUp();
 }
-function cardRects() { const w = 128, h = 112, gap = 12, x0 = Math.round(VW / 2 - (w * 3 + gap * 2) / 2), y = 84; return [0, 1, 2].map(i => ({ x: x0 + i * (w + gap), y, w, h })); }
+function cardRects() { const w = Math.min(162, Math.floor((VW-48)/3)), h = 125, gap = 12, x0 = Math.round(VW / 2 - (w * 3 + gap * 2) / 2), y = 84; return [0, 1, 2].map(i => ({ x: x0 + i * (w + gap), y, w, h })); }
 function updateLevelUp(dt) {
   G.cardT += dt; const I = Input, R = cardRects();
   G.cardHover = -1; R.forEach((r, i) => { if (i < G.cards.length && inRect(I.vx, I.vy, r)) G.cardHover = i; });
@@ -4985,7 +4995,7 @@ function skillLights(L) {
 }
 // ---- level-up modal
 function drawLevelUp(ctx, t) {
-  ctx.globalAlpha = 0.6; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.6); ctx.globalAlpha = 1;
+  Deck.dim(ctx);
   const k = Math.min(1, G.cardT * 4);
   const hm = G.cardMode === 'helper';
   text(ctx, hm ? 'HELPER BEACON' : 'LEVEL UP!', VW / 2, 40 - Math.round((1 - k) * 10), Math.floor(t * 6) % 2 ? C.OR3 : C.BTC, 'c', 3);
@@ -4993,7 +5003,7 @@ function drawLevelUp(ctx, t) {
   cardRects().forEach((r, i) => {
     const c = G.cards[i]; if (!c) return;
     const info = cardInfo(c), hov = G.cardHover === i, y = r.y - (hov ? 3 : 0) + Math.round((1 - k) * 20 * (i + 1));
-    panel(ctx, r.x, y, r.w, r.h, hov || (c.kind === 'evo' && Math.floor(t * 6) % 2) ? C.OR3 : c.kind === 'skill' || c.kind === 'evo' ? C.BTC : c.kind === 'wpn' ? C.CY : C.SL5, hov ? C.MID : C.K, 0.96);
+    Deck.plate(ctx,{...r,y},hov?Deck.raised:Deck.inset,hov?Deck.orange:PAL[info.col]);
     if (!Touch.on) text(ctx, '[' + (i + 1) + ']', r.x + 5, y + 5, C.SL5);
     // icon
     const ix = r.x + r.w / 2, iy = y + 30;
@@ -5007,16 +5017,16 @@ function drawLevelUp(ctx, t) {
     else if (c.id === 'nova') { ctx.fillStyle = PAL[C.CY]; pxRing(ctx, ix, iy, 12, 0.62); ctx.fillStyle = PAL[C.CY2]; pxRing(ctx, ix, iy, 7, 0.62); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(ix, iy, 1, 1); }
     else if (c.kind === 'pas') { const ico = { hp: ATLAS.fx.icoHeart, spd: ATLAS.fx.icoShield, mag: ATLAS.fx.icoCoin, arm: ATLAS.fx.icoShield, rate: ATLAS.fx.icoNode, crit: ATLAS.fx.icoCoin }[c.id]; ctx.drawImage(ico, ix - 4, iy - 4); }
     else ctx.drawImage(ATLAS.fx.icoCoin, ix - 4, iy - 4);
-    text(ctx, info.name, ix, y + 48, info.col, 'c');
-    text(ctx, info.tag, ix, y + 58, c.kind === 'skill' && info.tag === 'NEW SKILL' ? C.GR2 : C.SL6, 'c');
-    ctx.fillStyle = PAL[C.SL2]; ctx.fillRect(r.x + 8, y + 68, r.w - 16, 1);
-    info.desc.forEach((l, j) => text(ctx, l, ix, y + 73 + j * 10, C.PALE, 'c'));
+    Deck.type(ctx,info.name,ix,y+52,11,PAL[info.col],'center',r.w-10);
+    Deck.type(ctx,info.tag,ix,y+66,9.5,Deck.cyan,'center',r.w-10);
+    Deck.rect(ctx,r.x+8,y+74,r.w-16,1,Deck.edge);
+    info.desc.forEach((l,j)=>Deck.type(ctx,l,ix,y+82+j*13,9.5,Deck.ink,'center',r.w-9));
     // level pips
     if (c.kind === 'helper') return;
     const lv = c.kind === 'evo' ? MAXL : c.kind === 'skill' ? (G.player.skills[c.id] || 0) : c.kind === 'wpn' ? G.player.wl[c.id] : c.kind === 'pas' ? (G.player.pas[c.id] || 0) : 0;
     for (let j = 0; j < MAXL; j++) { ctx.fillStyle = PAL[j < lv ? info.col : j === lv ? (Math.floor(t * 4) % 2 ? C.WHITE : C.SL3) : C.SL2]; ctx.fillRect(ix - 14 + j * 6, y + r.h - 7, 4, 3); }
   });
-  text(ctx, Touch.on ? 'TAP A CARD' : 'CLICK A CARD OR PRESS 1-3', VW / 2, 206, C.SL6, 'c');
+  text(ctx, Touch.on ? 'TAP A CARD' : 'CLICK A CARD OR PRESS 1-3', VW / 2, 221, C.PALE, 'c');
 }
 
 // ---- 48_meta_mobile.js
@@ -5053,27 +5063,35 @@ const Meta = {
 Meta.load();
 
 // ---- title / vault UI
-const TITLE_BTN = { outfit: { x: VW - 98, y: 51, w: 90, h: 22 }, start: { x: VW / 2 - 104, y: 200, w: 100, h: 18 }, vault: { x: VW / 2 + 4, y: 200, w: 100, h: 18 }, lang: { x: VW - 116, y: 6, w: 82, h: 18 }, fx: { x: VW - 116, y: 28, w: 82, h: 18 } };
-function vaultLayout() { const w = 330, rh = 13, h = 44 + META_UPG.length * rh + 30, x = Math.round((VW - w) / 2), y = Math.round((VH - h) / 2); return { x, y, w, h, rh, y0: y + 34, back: { x: x + w / 2 - 40, y: y + h - 22, w: 80, h: 16 } }; }
+const menuWidth=Math.round(VW*0.36), menuX=VW-menuWidth-18;
+const TITLE_BTN = {
+  start:{x:menuX,y:96,w:menuWidth,h:41}, outfit:{x:menuX,y:144,w:menuWidth,h:34},
+  vault:{x:menuX,y:185,w:menuWidth,h:34},
+  lang:{x:VW-213,y:6,w:77,h:26}, fx:{x:VW-131,y:6,w:94,h:26},
+  help:{x:VW-307,y:6,w:89,h:26}, back:{x:VW/2-62,y:216,w:124,h:29}
+};
+const OVER_BTN={start:{x:VW/2-104,y:192,w:100,h:30},vault:{x:VW/2+4,y:192,w:100,h:30}};
 function updateTitle() {
   const I = Input;
-  if (G.state === 'vault') {
-    const L = vaultLayout(); G.hover = -1;
-    META_UPG.forEach((u, i) => { const y = L.y0 + i * L.rh; if (inRect(I.vx, I.vy, { x: L.x + 6, y: y - 3, w: L.w - 12, h: L.rh })) G.hover = i; });
-    if (I.clicked) {
-      if (G.hover >= 0) {
-        const u = META_UPG[G.hover], l = Meta.l(u.id), c = metaCost(l);
-        if (l < META_MAX && Meta.d.vault >= c) { Meta.d.vault -= c; Meta.d.lv[u.id] = l + 1; Meta.save(); Audio.buy(); } else Audio.deny();
-      }
-      if (inRect(I.vx, I.vy, L.back)) { G.state = 'title'; Audio.ui(); }
-    }
-    if (I.pressed.Escape) G.state = 'title';
-    return;
-  }
+  if (G.state === 'vault') { Store.update(true); return; }
   if (G.state === 'stages') { updateStages(); return; }
   if (G.state === 'crew') { updateCrewSel(); return; }
   if (Outfit.draft) { Outfit.update(I); return; }
+  if (Deck.help) {
+    if (I.pressed.Escape || I.pressed.Enter || I.pressed.KeyH || (I.clicked && Deck.hit(TITLE_BTN.back))) { Deck.help=false; Audio.ui(); }
+    return;
+  }
   if (G.state === 'title' && updateZap()) return;
+  if (I.pressed.KeyH || (I.clicked && Deck.hit(TITLE_BTN.help))) { Deck.help=true; Audio.init(); Audio.ui(); return; }
+  if (I.pressed.ArrowUp || I.pressed.ArrowDown || I.pressed.Tab) {
+    Deck.focus=md(Deck.focus+(I.pressed.ArrowUp?-1:1),3); Audio.ui(); return;
+  }
+  if (I.pressed.Enter || I.pressed.Space) {
+    const focus=Touch.on?0:Deck.focus;
+    Deck.focus=0;
+    if(focus===1) { Outfit.open(); Audio.ui(); return; }
+    if(focus===2) { G.state='vault'; Audio.ui(); return; }
+  }
   if (I.pressed.KeyC || (I.clicked && inRect(I.vx, I.vy, TITLE_BTN.outfit))) {
     Audio.init(); Audio.ui(); Outfit.open(); return;
   }
@@ -5093,47 +5111,29 @@ function button(ctx, r, label, hot, col = C.BTC) {
   panel(ctx, r.x, r.y, r.w, r.h, h || hot ? C.OR3 : col, h ? C.OR1 : C.BR1, 1);
   text(ctx, label, r.x + r.w / 2, r.y + Math.round(r.h / 2) - 3, C.WHITE, 'c');
 }
-function drawVault(ctx, t) {
-  ctx.globalAlpha = 0.6; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.6); ctx.globalAlpha = 1;
-  const L = vaultLayout();
-  panel(ctx, L.x, L.y, L.w, L.h, C.BTC, C.K, 0.95);
-  text(ctx, 'COLD VAULT - PERMANENT UPGRADES', L.x + 8, L.y + 7, C.OR2);
-  ctx.drawImage(ATLAS.fx.icoCoin, L.x + 8, L.y + 19); text(ctx, fmtNum(Meta.d.vault) + ' VAULT SATS', L.x + 19, L.y + 20, C.OR3);
-  text(ctx, 'BEST WAVE ' + Meta.d.best + '  RUNS ' + Meta.d.runs, L.x + L.w - 8, L.y + 20, C.SL6, 'r');
-  META_UPG.forEach((u, i) => {
-    const y = L.y0 + i * L.rh, l = Meta.l(u.id), c = metaCost(l), max = l >= META_MAX, ok = !max && Meta.d.vault >= c;
-    if (G.hover === i) { ctx.fillStyle = PAL[C.BR1]; ctx.fillRect(L.x + 6, y - 3, L.w - 12, L.rh - 1); }
-    text(ctx, u.name, L.x + 10, y, ok ? C.WHITE : C.SL6);
-    text(ctx, u.desc, L.x + 104, y, C.SL6);
-    for (let j = 0; j < META_MAX; j++) { ctx.fillStyle = PAL[j < l ? C.BTC : C.SL2]; ctx.fillRect(L.x + 230 + j * 5, y + 2, 4, 3); }
-    text(ctx, max ? 'MAX' : fmtNum(c), L.x + L.w - 10, y, max ? C.GR : ok ? C.OR2 : C.RD1, 'r');
-  });
-  button(ctx, L.back, 'BACK', false, C.CY1);
-}
-
 // ---------------------------------------------------------------------------
 // TOUCH: left virtual joystick, auto-aim + auto-fire, action buttons
 // ---------------------------------------------------------------------------
 const Touch = { on: IS_TOUCH, fsTried: false, joy: null, btnDown: {}, portrait: false };
 function touchButtons() {
   const B = [
-    { id: 'melee', x: VW - 42, y: VH - 48, r: 25, label: 'EMP', sub: 'BATON' },
-    { id: 'nade', x: VW - 96, y: VH - 26, r: 17, label: 'Q', sub: '' },
-    { id: 'swap', x: VW - 96, y: VH - 76, r: 17, label: 'GUN', sub: '' },
+    { id: 'melee', x: VW-42, y: VH-49, r:27, label:'EMP', sub:'BATON' },
+    { id: 'nade', x: VW-105, y: VH-28, r:20, label:'Q', sub:'' },
+    { id: 'swap', x: VW-105, y: VH-81, r:20, label:'GUN', sub:'' },
   ];
   if (G.state === 'play' && G.phase === 'inter' && !G.terminal && !G.cards) {
-    B.push({ id: 'term', x: VW - 42, y: VH - 112, r: 17, label: 'SHOP', sub: '' });
-    B.push({ id: 'deploy', x: VW - 96, y: VH - 124, r: 17, label: 'GO', sub: '' });
+    B.push({ id: 'term', x: VW-42, y: VH-114, r:22, label: 'SHOP', sub: '' });
+    B.push({ id: 'deploy', x: VW-105, y: VH-135, r:20, label: 'GO', sub: '' });
   }
-  if (G.state === 'play' && G.buildHint && !G.terminal && !G.cards) B.push({ id: 'build', x: VW - 148, y: VH - 48, r: 18, label: 'BUILD', sub: '' });
-  B.push({ id: 'music', x: VW - 16, y: 76, r: 9, label: Music.on ? 'M' : 'X', sub: '' });
+  if (G.state === 'play' && G.buildHint && !G.terminal && !G.cards) B.push({ id: 'build', x: VW-160, y: VH-94, r:19, label: 'BUILD', sub: '' });
+  B.push({ id: 'music', x: VW - 17, y: 72, r: 12, label: Music.on ? 'M' : 'X', sub: '' });
   return B;
 }
 const FS_BTN = { x: 0, y: 0, r: 10 };
 const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
 const fsAvail = () => { const d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen) && document.fullscreenEnabled !== false; };
 const standalone = () => { try { return matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches; } catch (e) { return false; } };
-function fsButton() { if (!Touch.on || fsEl() || standalone() || !fsAvail()) return false; FS_BTN.x = VW - 16; FS_BTN.y = G.state === 'play' ? 96 : 16; return true; }
+function fsButton() { if (Deck.help || Outfit.draft || G.zap || G.terminal || G.cards || (G.state!=='play' && G.state!=='title') || !Touch.on || fsEl() || standalone() || !fsAvail()) return false; FS_BTN.x = VW - 16; FS_BTN.y = G.state === 'play' ? 106 : 19; return true; }
 function goFullscreen() {
   const d = document.documentElement;
   try {
@@ -5162,6 +5162,13 @@ function setupTouch() {
       const [x, y] = touchToVirtual(tc);
       if (fsButton() && Math.hypot(x - FS_BTN.x, y - FS_BTN.y) < FS_BTN.r + 6) { Touch.fsTap = true; continue; }
       Input.vx = clamp(x, 0, VW - 1); Input.vy = clamp(y, 0, VH - 1);
+      // In both stores commit only on a clean release. A drag, cancellation or
+      // a second finger must not move a pending selection onto the buy button.
+      if (G.terminal || G.state==='vault') {
+        if (Touch.pending) Touch.pending.cancel=true;
+        else Touch.pending={id:tc.identifier,x,y,cancel:false};
+        continue;
+      }
       if (modal()) { Input.clicked = true; continue; }
       const b = touchButtons().find(b => Math.hypot(x - b.x, y - b.y) < b.r + 6);
       if (b) {
@@ -5182,11 +5189,29 @@ function setupTouch() {
     ev.preventDefault();
     for (const tc of ev.changedTouches) {
       const [x, y] = touchToVirtual(tc);
+      if (Touch.pending && Touch.pending.id===tc.identifier && Math.hypot(x-Touch.pending.x,y-Touch.pending.y)>8) Touch.pending.cancel=true;
       if (Touch.joy && tc.identifier === Touch.joy.id) { Touch.joy.x = x; Touch.joy.y = y; const dx = x - Touch.joy.ox, dy = y - Touch.joy.oy, d = Math.hypot(dx, dy); if (d > 40) { Touch.joy.ox = x - dx / d * 40; Touch.joy.oy = y - dy / d * 40; } }
       else if (modal()) { Input.vx = clamp(x, 0, VW - 1); Input.vy = clamp(y, 0, VH - 1); }
     }
   }, opts);
-  const end = ev => { if (Touch.fsTap || (!Touch.fsTried && !standalone())) { Touch.fsTried = true; Touch.fsTap = false; if (!fsEl()) goFullscreen(); } for (const tc of ev.changedTouches) { if (Touch.joy && tc.identifier === Touch.joy.id) Touch.joy = null; delete Touch.btnDown[tc.identifier]; } };
+  const end = ev => {
+    if (Touch.fsTap || (!Touch.fsTried && !standalone())) {
+      Touch.fsTried=true; Touch.fsTap=false;
+      if (!fsEl() && ev.type==='touchend') goFullscreen();
+    }
+    for (const tc of ev.changedTouches) {
+      const q=Touch.pending;
+      if (q && tc.identifier===q.id) {
+        const [x,y]=touchToVirtual(tc);
+        if (ev.type==='touchend' && !q.cancel && (G.terminal || G.state==='vault') && Math.hypot(x-q.x,y-q.y)<=8) {
+          Input.vx=q.x; Input.vy=q.y; Input.clicked=true;
+        }
+        Touch.pending=null;
+      }
+      if (Touch.joy && tc.identifier===Touch.joy.id) Touch.joy=null;
+      delete Touch.btnDown[tc.identifier];
+    }
+  };
   addEventListener('touchend', end, opts); addEventListener('touchcancel', end, opts);
   addEventListener('mousemove', () => { if (Touch.on && !('ontouchstart' in window)) Touch.on = false; });
 }
@@ -5217,8 +5242,18 @@ function drawTouchUI(ctx, t) {
     Visual.control(ctx, b.x, b.y, b.r, down ? C.WHITE : col);
     if (b.id === 'melee' && p.meleeCd > 0) { ctx.fillStyle = PAL[C.SL3]; pxRing(ctx, b.x, b.y, b.r * clamp(p.meleeCd / 0.5, 0, 1), 1); }
     ctx.globalAlpha = 1;
-    text(ctx, b.id === 'nade' ? 'Q' + (p.emp || 0) : b.label, b.x, b.y - (b.sub ? 7 : 3), C.WHITE, 'c');
-    if (b.sub) text(ctx, b.sub, b.x, b.y + 2, C.PALE, 'c');
+    const name=b.label;
+    if (b.id==='nade') {
+      Store.icon(ctx,{id:'emp'},b.x-6,b.y,15,15);
+      Deck.type(ctx,String(p.emp||0),b.x+7,b.y+1,11,p.emp?Deck.ink:Deck.soft,'center',12);
+    } else if(b.id==='swap') {
+      Store.icon(ctx,{id:p.weapon},b.x,b.y-5,19,11);
+      Deck.type(ctx,name,b.x,b.y+7,9,Deck.ink,'center',31);
+    } else {
+      const ink=b.id==='term'?Deck.good:b.id==='deploy'?Deck.orange:Deck.ink;
+      Deck.type(ctx,name,b.x,b.y-(b.sub?5:0),b.id==='term'?11:10,ink,'center',b.r*2-5);
+      if (b.sub) Deck.type(ctx,b.sub,b.x,b.y+7,9.5,Deck.cyan,'center',b.r*2-6);
+    }
   }
 }
 function drawRotate(dx, w, h) {
@@ -5233,7 +5268,7 @@ function drawRotate(dx, w, h) {
 // ============================================================================
 // Country select screen + per-stage weather
 // ============================================================================
-const STAGE_UI = { x0: Math.round((VW - 458) / 2), y: 24, w: 110, h: 170, gap: 6, back: { x: 8, y: 5, w: 52, h: 14 } };
+const STAGE_UI = { x0: 9, y:39, w:Math.floor((VW-36)/4), h:177, gap:6, back:{x:9,y:6,w:72,h:26} };
 const stageRect = i => ({ x: STAGE_UI.x0 + i * (STAGE_UI.w + STAGE_UI.gap), y: STAGE_UI.y, w: STAGE_UI.w, h: STAGE_UI.h });
 function updateStages() {
   const I = Input;
@@ -5260,48 +5295,50 @@ function stageSky(i, w, h) {
   return (SKY_CACHE[i] = p.toCanvas());
 }
 function drawStages(ctx, t) {
-  ctx.globalAlpha = 0.7; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.7); ctx.globalAlpha = 1;
-  text(ctx, 'CHOOSE YOUR JURISDICTION', VW / 2, 8, C.OR2, 'c');
-  button(ctx, STAGE_UI.back, 'BACK', false, C.CY1);
+  const D=Deck;
+  D.dim(ctx);
+  D.type(ctx,'CHOOSE YOUR JURISDICTION',VW/2,19,14,D.ink,'center',VW-192);
+  D.action(ctx,STAGE_UI.back,'BACK');
   const sel = G.stageSel === undefined ? 0 : G.stageSel, sb = Meta.d.sbest || {};
   STAGES.forEach((st, i) => {
     const r = stageRect(i), on = i === sel;
-    panel(ctx, r.x, r.y, r.w, r.h, on ? C.OR3 : C.SL3, on ? C.BR1 : C.K, 0.95);
+    D.plate(ctx,r,on?D.raised:D.inset,on?D.orange:D.edge);
     // landmark window
     const wx = r.x + 4, wy = r.y + 4, ww = r.w - 8, wh = 96;
     ctx.drawImage(stageSky(i, ww, wh), wx, wy);
     for (let k = 0; k < 12; k++) { ctx.fillStyle = PAL[(k + Math.floor(t * 2)) % 5 ? C.SL5 : C.WHITE]; ctx.fillRect(wx + (k * 37 + i * 11) % ww, wy + (k * 23) % 40, 1, 1); }
-    const L = ATLAS.stage[st.landmark], fy = wy + Math.max(wh - 2, Math.min(L.h + 4, wh + 60));
+    const L=ATLAS.stage[st.landmark], scale=Math.min(1,(wh-7)/L.h);
+    const lw=Math.round(L.w*scale), lh=Math.round(L.h*scale);
+    const lx=wx+Math.round((ww-lw)/2), ly=wy+wh-lh-2;
     ctx.save(); ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip();
     ctx.fillStyle = PAL[C.SL1]; ctx.fillRect(wx, wy + wh - 4, ww, 4);
-    drawSpr(ctx, L, wx + ww / 2, fy); drawSprE(ctx, L, wx + ww / 2, fy);
+    ctx.save(); ctx.globalCompositeOperation='lighter';
+    Visual.glow(ctx,wx+ww/2,wy+70,District.themes[st.id].light,59,0.53);
+    ctx.restore();
+    ctx.drawImage(L.c,lx,ly,lw,lh);
+    if(L.e)ctx.drawImage(L.e,lx,ly,lw,lh);
     if (st.weather === 'sakura') for (let k = 0; k < 14; k++) { ctx.fillStyle = PAL[k % 3 ? C.PNK : C.WHITE]; ctx.fillRect(wx + ((k * 29 + t * 14) % ww), wy + ((k * 17 + t * 22) % wh), 2, 1); }
     if (st.weather === 'snow') for (let k = 0; k < 24; k++) { ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(wx + ((k * 31 + Math.sin(t + k) * 3) % ww + ww) % ww, wy + ((k * 13 + t * 18) % wh), 1, 1); }
     if (st.weather === 'embers') for (let k = 0; k < 14; k++) { ctx.fillStyle = PAL[k % 2 ? C.OR2 : C.BTC]; ctx.fillRect(wx + (k * 23) % ww, wy + wh - ((k * 19 + t * 16) % wh), 1, 1); }
     if (st.weather === 'rain') for (let k = 0; k < 20; k++) { ctx.fillStyle = PAL[C.SL5]; const x = wx + (k * 27) % ww, y = wy + ((k * 31 + t * 160) % wh); ctx.fillRect(x, y, 1, 3); }
     ctx.restore();
     ctx.fillStyle = PAL[on ? C.OR2 : C.SL3]; ctx.fillRect(wx, wy + wh, ww, 1);
-    // flag + names
-    ctx.drawImage(ATLAS.stage.flag[st.flag], r.x + 4, r.y + 104);
-    if ((Meta.d.stars || {})[st.id]) drawStar(ctx, r.x + r.w - 10, r.y + 6, true, t);
-    const split = st.name.length > 8 && !TH_RE.test(tr(st.name));
-    text(ctx, split ? st.name.split(' ')[0] : st.name, r.x + 33, r.y + 105, on ? C.WHITE : C.PALE);
-    if (split) text(ctx, st.name.split(' ').slice(1).join(' '), r.x + 33, r.y + 114, on ? C.WHITE : C.PALE);
-    text(ctx, st.city, r.x + 6, r.y + 126, C.SL6);
-    text(ctx, 'RISK ' + '*'.repeat(i + 1), r.x + 6, r.y + 138, [C.GR, C.OR2, C.BTC, C.RD2][i]);
-    text(ctx, 'BEST W' + (sb[st.id] || 0), r.x + 6, r.y + 150, C.CY2);
-    if (on && Math.floor(t * 2) % 2 === 0) text(ctx, Touch.on ? 'TAP TO DEPLOY' : 'ENTER / CLICK', r.x + r.w / 2, r.y + 160, C.OR3, 'c');
+    const cx=r.x+r.w/2, y=r.y, pad=r.x+7, end=r.x+r.w-7;
+    ctx.drawImage(ATLAS.stage.flag[st.flag],pad,y+8);
+    if ((Meta.d.stars || {})[st.id]) drawStar(ctx,end-4,y+13,true,t);
+    D.type(ctx,st.name,cx,y+112,12,on?D.orange:D.ink,'center',r.w-10);
+    D.type(ctx,st.city,cx,y+126,9.5,D.soft,'center',r.w-12);
+    D.type(ctx,st.perk,cx,y+142,9.5,D.cyan,'center',r.w-10);
+    const col=[D.good,D.orange,'#ff9954',D.warn][i];
+    for(let j=0;j<4;j++) D.rect(ctx,pad+j*6,y+166-j*2,4,4+j*2,j<=i?col:D.edge);
+    D.type(ctx,'BEST W'+(sb[st.id]||0),end,y+163,9.5,D.soft,'right',r.w-42);
+    if(on) D.rect(ctx,r.x+4,y+r.h-3,r.w-8,2,D.orange);
   });
-  // info bar for the highlighted country
-  const st = STAGES[sel];
-  panel(ctx, 8, 200, VW - 16, 62, C.OR1, C.K, 0.92);
-  text(ctx, st.name + ' - ' + st.city, 16, 206, C.OR3);
-  text(ctx, st.tag, 16, 218, C.PALE);
-  text(ctx, 'PERK ' + st.perk, 16, 230, C.GR2);
-  text(ctx, 'WAVE 10 BOSS ' + BOSS_LABEL[st.bigs[0]] + '   WAVE 5 MONEY PRINTER', 16, 242, C.MAG);
-  text(ctx, 'NEW HOSTILES  SCAM COINS (RUG PULL)  HACKERS (CRYPTOJACK)', 16, 252, C.SL6);
+  const st=STAGES[sel];
+  D.type(ctx,st.tag,10,231,10,D.ink,'left',VW-151);
+  D.type(ctx,'WAVE 10 BOSS '+BOSS_LABEL[st.bigs[0]]+'   WAVE 5 MONEY PRINTER',10,249,9.5,D.soft,'left',VW-151);
+  D.type(ctx,Touch.on?'TAP TO DEPLOY':'ENTER / CLICK',VW-11,240,11,D.orange,'right',124);
 }
-
 // ---- weather particles (screen space). Returns true when rain should be skipped.
 const WX = { kind: null, p: [] };
 function drawWeather(ctx, camX, camY, t, kind) {
@@ -5355,7 +5392,7 @@ const ZAP = {
   lnurl: 'LNURL1DP68GURN8GHJ7AMPD3KX2AR0VEEKZAR0WD5XJTNRDAKJ7TNHV4KXCTTTDEHHWM30D3H82UNVWQHKZUM8V9EXGVZ6FJM',
   addr: 'asgard@walletofsatoshi.com',
   qrN: 37, qr: '1111111011010110010111000100001111111100000100100010101110101000000100000110111010010110100000011011001010111011011101011000001011011110100101011101101110101111011001010010000100101110110000010101110001100001000011010000011111111010101010101010101010101111111000000001001011010011100100010000000010001011100011001000110000110111110011001000000010000001101000110000011001011011111111101100010111100110011000100010101111111111101110000100001001000011111011110110001001001000100011111011011001010101110110100010100111001110000011110010001100000000001101000001101010000010000111110111011000010111101000100101101000111100010101001001000110001001101001001101100001110110101001111011010110111001001000100010010110111000100111000000001100100000011010100111010000111000111010000100000101001100100110111110101111111011011101011010101001110100110010101110000111000001001010100101000000001101111111110001111000101000100001110010010001001111011001111110001110110110101110011000101110010011010110010111000111010110010100011100011111110010000100011000110101100001100011110001011011111001100000000100010101011000100101000101001111111010010001110011101100101011000100000100000100011100101100110001110010111010101010100011011000001111100111011101000111010100010011110101001110101110100011010011010111001011111101010000010010000000111010000111110101111111111011001101111000100111001100101',
-  btnTitle: { x: 6, y: 18, w: 108, h: 14 },
+  btnTitle: { x: 9, y: 6, w: 114, h: 26 },
 };
 const zapBtn = () => G.state === 'over' ? { x: VW - 116, y: VH - 42, w: 108, h: 14 } : ZAP.btnTitle;
 let ZAP_QR = null;
@@ -5388,6 +5425,14 @@ function updateZap() {
 }
 function drawZapButton(ctx, t) {
   const r = zapBtn(), h = inRect(Input.vx, Input.vy, r);
+  if(G.state==='title') {
+    Deck.plate(ctx,r,Deck.base,h?Deck.orange:Deck.edge);
+    Deck.type(ctx,'ZAP THE CREATOR',r.x+17,r.y+13,9.5,Deck.orange,'left',91);
+    ctx.fillStyle=Deck.orange;
+    for(let j=0;j<6;j++) ctx.fillRect(r.x+10-Math.floor(j/2),r.y+7+j,3,1);
+    for(let j=0;j<6;j++) ctx.fillRect(r.x+11-Math.floor(j/2),r.y+12+j,2,1);
+    return;
+  }
   panel(ctx, r.x, r.y, r.w, r.h, h ? C.OR3 : C.BTC, h ? C.OR1 : C.K, 0.9);
   // tiny lightning bolt
   ctx.fillStyle = PAL[Math.floor(t * 3) % 2 ? C.OR3 : C.BTC];
@@ -5397,7 +5442,7 @@ function drawZapButton(ctx, t) {
 function drawZap(ctx, t) {
   if (G.zap) G.zap.copied = Math.max(0, G.zap.copied - 1 / 60);
   const L = zapLayout();
-  ctx.globalAlpha = 0.6; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.6); ctx.globalAlpha = 1;
+  Deck.dim(ctx);
   panel(ctx, L.x, L.y, L.w, L.h, C.BTC, C.K, 0.97);
   ctx.drawImage(zapQR(), L.x + 6, L.y + 18);
   text(ctx, 'ZAP THE CREATOR', L.x + 104, L.y + 6, C.OR2);
@@ -5537,10 +5582,9 @@ function winRun() {
   G.allStars = STAGES.every(s => Meta.d.stars[s.id]);
   Audio.block(); FX.shake(0.5); for (const n of G.nodes) if (n.state === 'alive') FX.ring(n.x, n.y, 60, C.OR3, 0.8);
 }
-const WIN_BTN = { go: { x: VW / 2 - 104, y: 206, w: 100, h: 18 }, end: { x: VW / 2 + 4, y: 206, w: 100, h: 18 } };
+const WIN_BTN = { go: { x: VW/2-122, y:202, w:116, h:32 }, end: { x:VW/2+6, y:202, w:116, h:32 } };
 function updateWin(dt) {
   G.winT += dt; const I = Input; if (G.winT < 1.2) return;
-  WIN_BTN.go.x = VW / 2 - 104; WIN_BTN.end.x = VW / 2 + 4;
   if ((I.clicked && inRect(I.vx, I.vy, WIN_BTN.go)) || I.pressed.Enter) {
     G.endless = true; G.state = 'play'; Audio.setMuffle(false); G.toast('ENDLESS MODE - HOW FAR CAN YOU GO?', C.OR3, 4); return;
   }
@@ -5562,7 +5606,7 @@ function drawWin(ctx, t) {
     text(ctx, (st.filter(Boolean).length) + ' / 4 COUNTRIES FREED', VW / 2, 136, C.OR2, 'c');
     text(ctx, 'FREE ALL 4 TO SEE THE TRUE ENDING', VW / 2, 150, C.SL6, 'c');
   }
-  if (G.winT > 1.2) { button(ctx, WIN_BTN.go, 'KEEP GOING', Math.floor(t * 2) % 2 === 0, C.OR1); button(ctx, WIN_BTN.end, 'END + BANK', false, C.CY1); }
+  if (G.winT > 1.2) { Deck.action(ctx,WIN_BTN.go,'KEEP GOING','main'); Deck.action(ctx,WIN_BTN.end,'END + BANK','active'); }
   ctx.globalAlpha = 1;
 }
 function drawStar(ctx, x, y, on, t) {
@@ -5903,35 +5947,6 @@ const Visual = {
       this.controls.set(key, c); sprite = c;
     }
     g.drawImage(sprite, Math.round(x) - r, Math.round(y) - r);
-  },
-  titleArt(g, t) {
-    const x = VW / 2, y = 185, tick = Math.floor(t * 4) % 4;
-    g.save();
-    g.globalAlpha = 0.8; g.fillStyle = PAL[C.K];
-    g.fillRect(x - 102, y - 73, 204, 80);
-    g.globalAlpha = 1;
-    g.fillStyle = PAL[C.CY1]; pxRing(g, x, y - 6, 80, 0.16, 3);
-    g.fillStyle = PAL[C.OR1]; pxRing(g, x, y - 6, 44, 0.2);
-    for (const side of [-1, 1]) {
-      const dx = side * Math.floor((t * 28) % 75);
-      g.fillStyle = PAL[C.CY]; g.fillRect(x + dx, y - 6, 3, 1);
-    }
-    drawSpr(g, ATLAS.props.node, x, y - 8);
-    drawSprE(g, ATLAS.props.node, x, y - 8);
-    g.save(); g.globalCompositeOperation = 'lighter';
-    this.glow(g, x, y - 38, '#ff7624', 42, 0.42 + 0.12 * Math.sin(t * 4));
-    this.glow(g, x - 48, y - 22, '#08caff', 35, 0.35);
-    g.restore();
-    const hero = ATLAS.player[0][3].idle[tick];
-    g.save(); g.translate(x - 48, y); g.scale(2, 2);
-    drawSpr(g, hero, 0, 0); drawSprE(g, hero, 0, 0);
-    drawMantle(g, 0, 0, tick, t*10, false, false);
-    drawSpr(g, ATLAS.weapons.pistol.frames[0], 3, -11);
-    g.restore();
-    const drone = ATLAS.buddy[Math.floor(t * 24) % 4];
-    g.save(); g.translate(x + 54, y - 33 + Math.round(Math.sin(t * 3) * 3)); g.scale(2, 2);
-    drawSpr(g, drone, 0, 0); drawSprE(g, drone, 0, 0); g.restore();
-    g.restore();
   },
   tips(g) {
     if (!G.toasts.length) return;
@@ -7096,10 +7111,11 @@ const Outfit = {
   },
   draw(g,t) {
     const m = this.center, x = m-135, b = this.controls;
-    panel(g,m-224,14,448,240,C.CY1,C.MID,0.98);
-    text(g,'OPERATOR',m-210,26,C.OR2);
-    text(g,this.temporary ? 'SESSION ONLY' : 'COSMETIC ONLY',m+210,26,C.SL6,'r');
-    panel(g,x-76,45,152,138,C.SL3,C.K,1);
+    g.drawImage(Deck.skyline(),0,0); Deck.dim(g);
+    Deck.plate(g,{x:m-224,y:12,w:448,h:242},Deck.base,Deck.edge);
+    Deck.type(g,'OPERATOR',m-210,28,13,Deck.orange);
+    Deck.type(g,this.temporary?'SESSION ONLY':'COSMETIC ONLY',m+210,28,10,Deck.soft,'right');
+    Deck.plate(g,{x:x-76,y:45,w:152,h:138},Deck.inset,Deck.edge);
     g.save(); g.globalCompositeOperation = 'lighter';
     Visual.glow(g,x,121,'#176ca1',75,0.66);
     g.restore();
@@ -7111,12 +7127,12 @@ const Outfit = {
     drawSpr(g,this.frames[tick],0,0,flip);
     g.restore();
     for (let r=0;r<4;r++) {
-      text(g,this.labels[r],m-42,48+r*41,this.row===r ? C.OR2 : C.PALE);
+      Deck.type(g,this.labels[r],m-42,51+r*41,9.5,this.row===r?Deck.orange:Deck.soft);
       for (let i=0;i<5;i++) {
         const rect = this.cell(r,i), on = this.draft[this.rows[r]]===i;
         const {x,y,w,h} = rect;
-        panel(g,x,y,w,h,on ? C.OR2 : C.SL4,on ? C.BR1 : C.SL1,1);
-        if (!r) text(g,this.styles[i],x+23,y+10,on ? C.OR3 : C.PALE,'c');
+        Deck.plate(g,rect,on?Deck.raised:Deck.inset,on?Deck.orange:Deck.edge);
+        if (!r) Deck.type(g,this.styles[i],x+23,y+14,9,on?Deck.orange:Deck.ink,'center',w-11);
         else {
           const ramp = (r===1 ? this.suits : this.colors)[i];
           for (let j=0; j<3; j++) {
@@ -7130,11 +7146,471 @@ const Outfit = {
         }
       }
     }
-    button(g,b.rotate,'TURN',false,C.CY1);
-    button(g,b.reset,'DEFAULT',false,C.SL5);
-    button(g,b.cancel,'CANCEL',false,C.SL6);
-    button(g,b.apply,'APPLY',true);
+    Deck.action(g,b.rotate,'TURN','active');
+    Deck.action(g,b.reset,'DEFAULT');
+    Deck.action(g,b.cancel,'CANCEL');
+    Deck.action(g,b.apply,'APPLY','main');
     if (!Touch.on) text(g,'ARROWS TO EDIT   R TO TURN   ENTER TO APPLY   ESC TO CANCEL',m,258,C.PALE,'c');
+  }
+};
+
+// ---- 49i_deck.js
+'use strict';
+// Shared controls use 270-line world coordinates for geometry and native pixels for type.
+const Deck = {
+  base:'#080f20', inset:'#0c182c', raised:'#162a42', edge:'#365171',
+  ink:'#edf7ff', soft:'#b8cde5', cyan:'#60f4ef', orange:'#ffb33c',
+  dark:'#261502', good:'#96efae', warn:'#ff9488',
+  type(g,value,x,y,size=10,col=this.ink,align='left',limit=VW) {
+    const s = tr(String(value));
+    TXQ.push({ui:true,s,x,y,size,col,align,limit,a:g.globalAlpha});
+  },
+  rect(g,x,y,w,h,c) { g.fillStyle=c; g.fillRect(x,y,w,h); },
+  plate(g,r,fill,edge) {
+    const {x,y,w,h}=r;
+    g.fillStyle=edge; g.fillRect(x+2,y,w-4,h); g.fillRect(x,y+2,w,h-4);
+    g.fillStyle=fill; g.fillRect(x+2,y+1,w-4,h-2); g.fillRect(x+1,y+2,w-2,h-4);
+  },
+  dim(g) {
+    TXQ.length=0;
+    this.rect(g,0,0,VW,VH,'rgba(2,7,18,.81)');
+  },
+  hit(r) { return inRect(Input.vx,Input.vy,r); },
+  action(g,r,label,style='',size=11) {
+    const hot=!Touch.on && this.hit(r), primary=style==='main', off=style==='off', active=style==='active';
+    const bg=primary ? hot?'#ffcf64':this.orange : off ? this.inset : active?'#123f50':hot?'#20435d':this.raised;
+    this.plate(g,r,bg,primary?'#ffda88':off?this.edge:active||hot?this.cyan:this.edge);
+    if (primary || active) this.rect(g,r.x+3,r.y+r.h-3,r.w-6,2,primary?'#d96a18':this.cyan);
+    if (label) this.type(g,label,r.x+r.w/2,r.y+r.h/2,size,primary?this.dark:active?this.cyan:off?this.soft:this.ink,'center',r.w-10);
+  },
+  // Cache line breaks in virtual pixels. Thai uses word segmentation when available.
+  lines:new Map(),
+  wrap(value,size,width) {
+    const s=tr(value), key=[s,size,width].join('|');
+    if (this.lines.has(key)) return this.lines.get(key);
+    let chunks=s.split(/(\s+)/);
+    if (TH_RE.test(s)) {
+      if (typeof Intl.Segmenter==='function') {
+        this.words ||= new Intl.Segmenter('th',{granularity:'word'});
+        chunks=Array.from(this.words.segment(s),q=>q.segment);
+      } else chunks=Array.from(s);
+    }
+    _mc.font='600 '+size*4+'px '+TH_FONT;
+    const out=[]; let row='';
+    for (const part of chunks) {
+      if (row && _mc.measureText(row+part).width>width*4) {
+        out.push(row.trim()); row='';
+      }
+      row+=row?part:part.trimStart();
+    }
+    if (row) out.push(row.trim());
+    this.lines.set(key,out);
+    return out;
+  },
+  // Stepped towers in front of a low, two-tone sun. Draw once at boot size.
+  skyline() {
+    if (this.city) return this.city;
+    const [c,g]=mkCanvas(VW,VH), rng=mulberry32(26), x=TITLE_BTN.start.x-12, m=Math.round(x/2);
+    const grad=g.createLinearGradient(0,0,0,213);
+    grad.addColorStop(0,'#060c1c');grad.addColorStop(0.54,'#132044');
+    grad.addColorStop(0.82,'#6e344b');grad.addColorStop(1,'#1c2644');
+    g.fillStyle=grad; g.fillRect(0,0,VW,VH);
+    for(let i=0;i<250;i++) this.rect(g,Math.floor(rng()*VW),Math.floor(rng()*160),1,1,rng()<0.16?this.soft:this.edge);
+    for (let y=-44;y<=44;y++) {
+      if (y>0 && y%5===0) continue;
+      const r=Math.round(Math.sqrt(44*44-y*y));
+      this.rect(g,m-r,163+y,2*r,1,y<0?'#ff983f':'#eb5943');
+    }
+    for(let a=0;a<3;a++) for(let i=-4;i<VW;) {
+      const w=10+Math.floor(rng()*21), h=Math.floor((1-0.46*a*0.4)*(18+rng()*60))+12;
+      const b=198+a*8+Math.max(0,50-Math.floor(Math.abs(i+w/2-m)*0.65)), ink=['#30305a','#151d39','#0a1228'][a];
+      this.rect(g,i,b-h,w,h,ink); this.rect(g,i+4,b-h-4,w-8,4,ink);
+      if (rng()<0.52) {
+        this.rect(g,i+6,b-h-15,1,15,ink);
+        this.rect(g,i+6,b-h-15,1,1,'#ff896c');
+      }
+      for(let j=6;j<h-2;j+=5) for(let k=3;k<w-2;k+=5) if(rng()<0.5)
+        this.rect(g,i+k,b-h+j,2,2,rng()<0.19?'#f4a057':a===1?'#3190a0':'#435276');
+      if (a===2 && rng()<0.5) this.rect(g,i+2,b-h,1,h-8,'#1a7884');
+      i+=w+1;
+    }
+    this.rect(g,0,207,VW,63,this.base);
+    g.fillStyle='#163451';
+    for(let i=-10;i<=10;i++) pxLine(g,m+i*18,207,m+i*39,265);
+    for (const y of [210,216,225,239]) g.fillRect(0,y,VW,1);
+    this.city=c;return c;
+  },
+  title(g,t) {
+    const b=TITLE_BTN, x=b.start.x, w=b.start.w, m=Math.round((x-12)/2);
+    g.drawImage(this.skyline(),0,0);
+    drawZapButton(g,t);
+    this.action(g,b.lang,LANG==='th'?'ภาษา: ไทย':'LANG: EN','',10);
+    this.action(g,b.fx,Quality.label,'',10);
+    this.action(g,b.help,'CONTROLS','',10);
+    g.drawImage(LOGO,m-Math.floor(LOGO.width/2),55);
+    this.rect(g,m-101,94,202,16,'#091228');
+    this.type(g,'A CYPHERPUNK NODE DEFENSE',m,102,10,this.cyan,'center',198);
+    this.type(g,'V26 COMMAND DECK',m,44,9,this.orange,'center');
+    g.save(); g.globalCompositeOperation='lighter';
+    Visual.glow(g,m,194,'#17cfec',89,0.58,30); g.restore();
+    for(let i=0;i<4;i++) {
+      this.rect(g,m-74+i*4,203+i*4,148-i*8,4,[this.cyan,'#164167','#091628','#203354'][i]);
+    }
+    g.fillStyle=this.dark;pxRing(g,m,203,52,0.13);
+    g.fillStyle=this.cyan;pxRing(g,m,201,54,0.13,3);
+    const f=Math.floor(t*4)%4;
+    g.save();g.translate(m-12,203);g.scale(3,3);
+    const hero=ATLAS.player[0][3].idle[f];
+    drawSpr(g,hero,0,0);drawMantle(g,0,0,f,t*11,false,false);
+    drawSpr(g,ATLAS.weapons.pistol.frames[0],3,-11);
+    g.restore();
+    g.save();g.translate(m+47,155+Math.round(Math.sin(t*3)*3));g.scale(2,2);
+    drawSpr(g,ATLAS.buddy[Math.floor(t*24)%4],0,0);g.restore();
+    g.save();g.globalCompositeOperation='lighter';
+    Visual.glow(g,m+46,148,'#11caff',29,0.38);g.restore();
+    this.plate(g,{x:x-9,y:43,w:w+18,h:186},this.base,this.edge);
+    this.rect(g,x+3,43,35,2,this.orange);
+    this.type(g,'BEST WAVE',x+2,61,10,this.soft,'left',w/2-8);
+    this.type(g,'VAULT SATS',x+w-2,61,10,this.soft,'right',w/2-6);
+    this.type(g,Meta.d.best,x+2,78,16,this.ink,'left',w/2-7);
+    this.type(g,fmtNum(Meta.d.vault),x+w-2,78,16,this.orange,'right',w/2-7);
+    const keys=['ENTER','C','V'];
+    for(const [i,id] of ['start','outfit','vault'].entries()) {
+      const r=b[id], selected=this.focus===i && !Touch.on;
+      this.action(g,r,'',!i?'main':selected?'active':'');
+      const cy=r.y+Math.floor(r.h/2), u=r.x+16;
+      if (!i) {
+        for(let a=-6;a<=6;a++) this.rect(g,u-4,cy+a,10-Math.floor(Math.abs(a)*1.5),1,this.dark);
+      } else if (i===1) {
+        g.drawImage(hero.c,4,0,15,11,u-9,cy-7,20,15);
+      } else {
+        this.plate(g,{x:u-7,y:cy-7,w:15,h:15},this.inset,this.orange);
+        g.drawImage(ATLAS.fx.icoCoin,u-4,cy-4);
+      }
+      this.type(g,['BOOT NODE','CUSTOMIZE','COLD VAULT'][i],x+32,cy,i?12:15,i?this.ink:this.dark,'left',w-(Touch.on?40:80));
+      if(!Touch.on) this.type(g,keys[i],x+w-9,cy,9,i?this.soft:this.dark,'right',34);
+      if(selected) this.rect(g,r.x-5,r.y+6,3,r.h-12,this.cyan);
+    }
+    this.rect(g,0,238,VW,32,this.base); this.rect(g,9,238,VW-18,1,this.edge);
+    this.type(g,'(C) 2026 GUJABA. ALL RIGHTS RESERVED.',10,253,8.5,this.soft,'left',VW*0.41);
+    this.type(g,Touch.on?'TOUCH: LEFT STICK MOVES, AIM + FIRE ARE AUTOMATIC':'DEFEND THE HASHRATE. STACK SATS. SURVIVE THE HALVING.',VW-10,253,9.5,this.cyan,'right',VW*0.54);
+    if (DEMO_HELPER) {
+      const H=HELPERS.find(h=>h.id===DEMO_HELPER);
+      this.type(g,'FEATURING '+(H?H.name:'AJARN TUM'),m,227,10,this.orange,'center');
+    }
+    if (this.help) this.guide(g);
+  },
+  focus:0,help:false,
+  guide(g) {
+    this.dim(g);
+    const m=VW/2;
+    this.plate(g,{x:m-201,y:16,w:402,h:238},this.base,this.edge);
+    this.type(g,'CONTROLS',m,36,15,this.orange,'center');
+    const rows=Touch.on ? [
+      ['MOVE','DRAG THE LEFT STICK'],['FIRE','AUTO AIM AND FIRE'],['GUN','SWITCH WEAPONS'],['EMP','EMP BATON SHOVE'],
+      ['EMP GRENADE','STUN NEARBY ENEMIES'],['SHOP','SHOP BETWEEN WAVES'],['GO','START NEXT WAVE'],['BUILD','STAND ON A NODE PLATE']
+    ] : [['WASD','MOVE'],['MOUSE','AIM'],['LMB','FIRE'],['RMB / SPACE','EMP BATON SHOVE'],['R','RELOAD'],
+      ['1-7 / WHEEL','WEAPONS'],['Q','EMP GRENADE'],['TAB','SHOP BETWEEN WAVES'],['M','MUSIC ON/OFF']];
+    rows.forEach(([key,desc],i)=>{
+      const y=59+i*17;
+      if(i%2===0)this.rect(g,m-185,y-8,370,16,this.inset);
+      this.type(g,key,m-25,y,10,this.cyan,'right',146);
+      this.type(g,desc,m-9,y,10,this.ink,'left',189);
+    });
+    this.action(g,TITLE_BTN.back,'BACK','main');
+  }
+};
+
+// ---- 49j_store.js
+'use strict';
+// Shop and vault share a two-column picker. Selection never spends a sat.
+const Store = {
+  groups:[
+    ['smg','shotgun','launcher','flamer','minigun','rail'],
+    ['turret','buddy','emp','helmet','armor','mags'],
+    ['asic','fw','shield','repair','stim','magnet']
+  ],
+  titles:['ARSENAL','GEAR','UPGRADES'],
+  category:0, slot:0, vaultSlot:0, receipt:null,
+  layout(vault=false) {
+    const w=Math.min(VW-18,564), x=(VW-w)/2, left=x+8, right=x+w-8;
+    const grid=Math.floor((w-22)*0.584), info=left+grid+7, detail=right-info;
+    const cells=Array.from({length:vault?10:6},(_,i)=>({
+      x:left+(i%2)*Math.floor((grid+5)/2),y:(vault?42:74)+Math.floor(i/2)*(vault?35:48),
+      w:Math.floor((grid-5)/2),h:vault?31:43
+    }));
+    const tw=Math.floor((grid-8)/3);
+    return {x,y:5,w,h:260,left,right,grid,info,detail,cells,
+      tabs:this.titles.map((_,i)=>({x:left+i*(tw+4),y:40,w:tw,h:28})),
+      buy:{x:info+6,y:174,w:detail-12,h:34},
+      fx:{x:left+92,y:225,w:108,h:32}, close:{x:left,y:225,w:86,h:32},
+      deploy:{x:info,y:225,w:detail,h:32}};
+  },
+  get item() { return SHOP.find(it=>it.id===this.groups[this.category][this.slot]); },
+  open() {
+    this.slot=0; this.category=0; this.receipt=null;
+    G.terminal=true; Audio.ui(); Audio.setMuffle(true);
+  },
+  status(it,vault) {
+    const p=G.player, bank=vault?Meta.d.vault:G.sats;
+    const level=vault?Meta.l(it.id):it.lvl?it.lvl():0, max=vault?META_MAX:it.max;
+    const price=vault?metaCost(level):it.cost();
+    const available=vault?level<max:it.avail(p);
+    const blocked=available?null:vault||max||it.id==='emp'?'MAX':
+      it.tag?it.tag(p):it.id==='repair'?'NODES AT FULL HP':'FULL HEALTH';
+    return {bank,level,max,price,blocked,short:Math.max(0,price-bank)};
+  },
+  purchase(vault) {
+    const it=vault?META_UPG[this.vaultSlot]:this.item;
+    const {level,price,blocked,short}=this.status(it,vault);
+    if (blocked || short) { Audio.deny(); return; }
+    if (vault) {
+      Meta.d.vault-=price; Meta.d.lv[it.id]=level+1; Meta.save();
+    } else {
+      G.sats-=price; it.buy(G.player);
+    }
+    this.receipt={id:it.id,price,until:performance.now()+1350};
+    Audio.buy();
+  },
+  update(vault) {
+    const k=Input.pressed, L=vault?vaultLayout():termLayout();
+    const hit=r=>Input.clicked && Deck.hit(r);
+    if (k.Escape || hit(L.close) || (!vault && (k.Tab || k.KeyE))) {
+      if (vault) G.state='title';
+      else { G.terminal=false; Audio.setMuffle(false); }
+      this.receipt=null; Audio.ui(); return;
+    }
+    if (!vault) {
+      if (k.KeyB || hit(L.fx)) { Quality.cycle(); Audio.ui(); return; }
+      if (k.Enter || k.KeyG || hit(L.deploy)) { Audio.ui(); G.startWave(); return; }
+      const step=k.KeyA?-1:k.KeyD?1:0;
+      const tab=step?md(this.category+step,3):L.tabs.findIndex((r,i)=>hit(r)||k['Digit'+(i+1)]);
+      if (tab>=0) { this.category=tab; this.slot=0; this.receipt=null; Audio.ui(); return; }
+    }
+    const key=vault?'vaultSlot':'slot', count=L.cells.length;
+    const step=k.ArrowLeft?-1:k.ArrowRight?1:k.ArrowUp?-2:k.ArrowDown?2:Input.wheel;
+    const sel=step?md(this[key]+step,count):L.cells.findIndex(hit);
+    if (sel>=0) { this[key]=sel; this.receipt=null; Audio.ui(); return; }
+    if (k.Space || (vault && k.Enter) || hit(L.buy)) this.purchase(vault);
+  },
+  sprites:new Map(),
+  art(it) {
+    const id=it.id;
+    if (this.sprites.has(id)) return this.sprites.get(id);
+    let img;
+    if (GUN_ART[id]) img=(['pistol','smg','shotgun'].includes(id)?paintWeapon(id):paintWeapon2(id)).p.toCanvas();
+    else if (id==='buddy') img=ATLAS.buddy[0].c;
+    else if (id==='turret') img=ATLAS.turret.c;
+    else if (id==='helmet') {
+      const [c,g]=mkCanvas(12,10); g.drawImage(ATLAS.player[2][0].idle[0].c,5,0,12,10,0,0,12,10); img=c;
+    } else {
+      const icons={
+        emp:['038,04c,1fe,020,0f8,1fc,1dc,1dc,1fc,0f8',C.CY],
+        armor:['084,1ce,3ff,36b,1fe,1fe,0fc,0b4,0fc,0fc',C.CY2],
+        mags:['000,0cc,0cc,1fe,1fe,1fe,132,1fe,1fe,132',C.OR2],
+        asic:['0a8,1fe,3ff,1b6,3b7,1b6,3ff,1fe,0a8,000',C.GR],
+        fw:['0fc,102,132,17a,1fe,132,132,102,0fc,000',C.MAG],
+        shield:['030,0fc,1fe,1fe,1fe,0fc,0fc,078,030,000',C.CY],
+        repair:['084,084,0cc,078,030,078,0ec,1c6,182,000',C.OR2],
+        stim:['000,078,078,1fe,1fe,1fe,078,078,000,000',C.RD2],
+        magnet:['000,1ce,1ce,000,1ce,1ce,1ce,1fe,0fc,078',C.RD2]
+      };
+      const [rows,col]=icons[id], p=new Pnt(12,12);
+      rows.split(',').forEach((row,y)=>{
+        for(let x=0;x<10;x++) if (parseInt(row,16)&(1<<x))
+          p.set(x+1,y+1,y<2?C.WHITE:x>5?col:C.SL5);
+      });
+      img=p.toCanvas();
+    }
+    this.sprites.set(id,img);
+    return img;
+  },
+  icon(g,it,x,y,w,h) {
+    const c=this.art(it), scale=Math.min(w/c.width,h/c.height);
+    const iw=Math.round(c.width*scale), ih=Math.round(c.height*scale);
+    g.drawImage(c,Math.round(x-iw/2),Math.round(y-ih/2),iw,ih);
+  },
+  draw(g,vault) {
+    const D=Deck,L=vault?vaultLayout():termLayout(),{info:x,detail:w}=L;
+    const list=vault?META_UPG:this.groups[this.category].map(id=>SHOP.find(it=>it.id===id));
+    const idx=vault?this.vaultSlot:this.slot, item=list[idx], st=this.status(item,vault);
+    const accent=vault?D.orange:D.cyan;
+    D.dim(g); D.plate(g,L,D.base,D.edge);
+    D.rect(g,L.left,5,52,2,accent);
+    D.type(g,vault?'COLD VAULT':'SOVEREIGN TERMINAL',L.left+2,22,14,accent,'left',L.grid-86);
+    if (!vault) D.type(g,'WAVE PAUSED',L.left+L.grid,23,9,D.soft,'right',84);
+    g.drawImage(ATLAS.fx.icoCoin,L.right-99,15,13,13);
+    D.type(g,fmtNum(st.bank)+' SATS',L.right,22,13,D.orange,'right',84);
+    if (!vault) this.titles.forEach((s,i)=>D.action(g,L.tabs[i],s,this.category===i?'active':'',10.5));
+    list.forEach((it,i)=>{
+      const r=L.cells[i], on=i===idx, a=this.status(it,vault), hover=!Touch.on && D.hit(r);
+      const ink=a.blocked?D.good:a.short?D.soft:D.orange;
+      D.plate(g,r,on?'#143446':hover?D.raised:D.inset,on?accent:hover?D.soft:D.edge);
+      if(on) D.rect(g,r.x+1,r.y+4,2,r.h-8,accent);
+      const tx=r.x+(vault?8:34), ty=r.y+(vault?9:13);
+      if (!vault) this.icon(g,it,r.x+18,r.y+21,23,21);
+      D.type(g,GUN_ART[it.id]?WEAPONS[it.id].name:it.name,tx,ty,10.5,D.ink,'left',r.x+r.w-tx-4);
+      const py=r.y+r.h-(vault?9:12);
+      if (a.max) {
+        for(let j=0;j<a.max;j++) D.rect(g,tx+j*6,py-2,4,4,j<a.level?accent:'#40546c');
+      } else if(!a.blocked) g.drawImage(ATLAS.fx.icoCoin,tx,py-4);
+      const val=a.blocked || fmtNum(a.price);
+      const offset=a.max?a.max*6+3:a.blocked?0:12;
+      D.type(g,val,tx+offset,py,10,ink,'left',r.x+r.w-tx-offset-5);
+    });
+    D.plate(g,{x,y:40,w,h:173},D.inset,D.edge);
+    const mid=x+w/2, receipt=this.receipt;
+    if (!vault) {
+      g.save();g.globalCompositeOperation='lighter';
+      Visual.glow(g,mid,68,GUN_ART[item.id]?.edge||'#1caacd',65,0.34,26);g.restore();
+      this.icon(g,item,mid,67,88,36);
+    } else {
+      D.type(g,'PERMANENT UPGRADE',mid,58,10,D.soft,'center',w-14);
+      for(let j=0;j<5;j++) D.rect(g,mid-44+18*j,71,15,6,j<st.level?D.orange:D.edge);
+    }
+    D.type(g,item.name,mid,96,12,D.ink,'center',w-12);
+    const desc=D.wrap(item.desc,10,w-18);
+    desc.forEach((s,i)=>D.type(g,s,mid,113+i*12,10,D.soft,'center',w-13));
+    if (GUN_ART[item.id] && desc.length<3) {
+      const mag=playerMag(G.player,item.id);
+      const seconds=fmtSats(WEAPONS[item.id].reload*G.player.reloadMult);
+      D.type(g,'MAG '+mag+'   RELOAD '+seconds+'S',mid,143,9.5,D.cyan,'center',w-12);
+    }
+    const status=st.blocked || (st.short?'NEED '+fmtNum(st.short)+' MORE SATS':
+      st.max?'LEVEL '+st.level+' / '+st.max : 'READY TO BUY');
+    const purchased=receipt && receipt.id===item.id && performance.now()<receipt.until;
+    D.type(g,purchased?'BOUGHT -'+fmtNum(receipt.price)+' SATS':status,mid,162,10,
+      purchased||st.blocked?D.good:st.short?D.warn:accent,'center',w-10);
+    D.action(g,L.buy,st.blocked || 'BUY  '+fmtNum(st.price)+' SATS',st.blocked||st.short?'off':'main',12);
+    D.action(g,L.close,vault?'BACK':'CLOSE');
+    if(vault) {
+      D.type(g,'BEST WAVE '+Meta.d.best+'  RUNS '+Meta.d.runs,L.left+96,241,10,D.soft,'left',L.grid-96);
+      D.type(g,Touch.on?'APPLIES TO EVERY RUN':'ARROWS TO SELECT   SPACE TO BUY',mid,241,9,accent,'center',w-6);
+    } else {
+      D.action(g,L.fx,Quality.label,'',10);
+      D.action(g,L.deploy,'DEPLOY WAVE '+(G.wave+1),'active',12);
+    }
+    if (!Touch.on && !vault) D.type(g,'A/D TABS   ARROWS SELECT   SPACE BUY   ENTER DEPLOY',VW/2,219,8,D.soft,'center',VW-20);
+  }
+};
+const SHOP_LAYOUT=Store.layout(), VAULT_LAYOUT=Store.layout(true);
+function termLayout() { return SHOP_LAYOUT; }
+function vaultLayout() { return VAULT_LAYOUT; }
+function drawTerminal(g) { Store.draw(g,false); }
+function drawVault(g) { Store.draw(g,true); }
+
+// ---- 49k_hud.js
+'use strict';
+// Keep the central aiming area clear. Pixel instruments and digits share the
+// game buffer. Only labels and changing values are sent to the type pass.
+const HUD = {
+  frame(g,x,y,w,h,col) {
+    // World labels in Thai are drawn after the pixel canvas. Cull any that
+    // would cross the instrument, even if the left edge starts outside it.
+    for(let i=TXQ.length-1;i>=0;i--) {
+      const q=TXQ[i];
+      if(!q.ui && q.x<x+w && q.x+q.w>x && q.y<y+h && q.y+9*q.sc>y) TXQ.splice(i,1);
+    }
+    Deck.rect(g,x,y,w,h,'rgba(5,12,26,.93)');
+    Deck.rect(g,x,y,2,h,col);
+    Deck.rect(g,x+2,y+h-1,w-2,1,Deck.edge);
+  },
+  operator(g,t) {
+    const p=G.player, D=Deck, id=p.weapon, art=GUN_ART[id];
+    const hp=clamp(p.hp/p.maxhp,0,1), low=hp<0.3;
+    this.frame(g,5,5,134,53,low?D.warn:art.hot);
+    g.drawImage(ATLAS.fx.icoHeart,11,10,9,8);
+    bar(g,24,11,60,6,hp,low&&Math.floor(t*5)%2?C.RD:C.RD2,C.RD0,12);
+    D.type(g,Math.max(0,Math.ceil(p.hp))+' / '+p.maxhp,133,14,10,low?D.warn:D.ink,'right',45);
+    const mag=playerMag(p,id), am=p.ammo[id], reloading=p.reloading>0;
+    const name=WEAPONS[id].name+(p.wl[id]>1?' +'+(p.wl[id]-1):'');
+    const ink=reloading?D.orange:am/mag<0.25?D.warn:art.hot;
+    D.type(g,reloading?'RELOADING':name,11,28,9.5,reloading?D.orange:art.hot,'left',78);
+    D.type(g,am+' / '+mag,133,28,9.5,ink,'right',42);
+    const cells=reloading?1:Math.min(16,mag), width=122/cells;
+    const k=reloading?1-p.reloading/p.reloadMax:am/mag;
+    D.rect(g,11,35,122,4,D.edge);
+    D.rect(g,11,35,Math.round(122*clamp(k,0,1)),4,ink);
+    for(let i=1;i<cells;i++) D.rect(g,10+Math.round(i*width),35,1,4,D.base);
+    for(let i=0;i<WEAPON_ORDER.length;i++) {
+      const w=WEAPON_ORDER[i], x=11+i*9, on=w===id;
+      if(on) D.rect(g,x-1,43,8,11,art.hot);
+      text(g,i+1,x+1,45,on?C.MID:p.owned[w]?C.WHITE:C.SL5,'l',1,-1);
+    }
+    D.type(g,'Q '+(p.emp||0),79,49,9,p.emp?D.cyan:D.soft,'left',20);
+    D.type(g,'LV '+p.lvl,133,49,9,D.ink,'right',32);
+    let col=0;
+    for(const id in SKILLS) {
+      const lvl=p.skills[id]; if(!lvl) continue;
+      const x=5+col++*34;
+      this.frame(g,x,60,32,13,PAL[SKILLS[id].col]);
+      text(g,id.slice(0,2)+(p.evo[id]?'*':lvl),x+7,63,p.evo[id]?C.OR3:SKILLS[id].col,'l',1,-1);
+    }
+  },
+  nextHalving(wave) { return 4+3*Math.floor(Math.max(0,wave-1)/3); },
+  wave(g,t) {
+    const D=Deck, m=VW/2, cx=m-84, playing=G.phase==='wave';
+    this.frame(g,cx,5,168,33,D.orange);
+    const s=playing?'WAVE '+G.wave:'NEXT '+Math.ceil(Math.max(0,G.interT))+'S';
+    D.type(g,s,cx+7,15,11.5,playing?D.ink:D.good,'left',69);
+    D.type(g,'BLOCK '+fmtNum(G.height),cx+162,15,10,D.orange,'right',84);
+    bar(g,cx+7,27,69,4,G.blockProg,C.BTC,C.BR1);
+    const next=this.nextHalving(G.wave);
+    D.type(g,'HALVING W'+next,cx+162,29,8.5,playing&&G.wave%3===0?D.warn:D.soft,'right',82);
+    const B=G.boss;
+    if(!B || B.dead) return;
+    const info=BOSS_INFO[B.type], q=B.type==='quantum', w=Math.min(220,VW-294), x=m-w/2;
+    this.frame(g,x,41,w,q?36:23,PAL[info.bar]);
+    D.type(g,info.name+(B.phase?'  PHASE '+B.phase:''),x+6,49,9.5,PAL[info.col],'left',w-46);
+    D.type(g,Math.max(0,Math.ceil(B.hp/B.maxhp*100))+'%',x+w-6,49,9.5,D.ink,'right',32);
+    bar(g,x+6,56,w-12,4,B.hp/B.maxhp,B.flash>0?C.WHITE:info.bar,C.MID,18);
+    if(q) {
+      const k=B.crack/100;
+      D.type(g,'KEY CRACK '+Math.floor(B.crack)+'%',x+6,69,8.5,k>0.7?D.warn:PAL[C.PNK],'left',77);
+      bar(g,x+86,67,w-92,4,k,k>0.7?C.RD2:C.MAG,C.PU0);
+    }
+  },
+  wallet(g) {
+    const x=VW-126, D=Deck, day=DayNight.day()>0.5, storm=Weather.kind==='storm';
+    this.frame(g,x,5,121,49,D.orange);
+    g.drawImage(ATLAS.fx.icoCoin,x+7,9,11,11);
+    D.type(g,fmtNum(G.sats)+' SATS',VW-11,15,12,G.satsFx>0?PAL[C.OR3]:D.orange,'right',93);
+    D.type(g,fmtSats(G.blockReward())+'/BLK',x+7,29,9,D.soft,'left',49);
+    D.type(g,Math.round(G.hashrate())+' TH/S',VW-11,29,9,D.cyan,'right',53);
+    D.rect(g,x+7,36,108,1,D.edge);
+    g.fillStyle=day?D.orange:D.soft; pxRing(g,x+10,45,3,1);
+    D.rect(g,x+8,43,5,5,day?D.orange:D.soft);
+    if(!day) D.rect(g,x+10,42,4,5,D.base);
+    D.type(g,DayNight.clock(),x+17,45,9,D.ink,'left',30);
+    D.type(g,Weather.name(),VW-11,45,9.5,storm?D.warn:D.soft,'right',64);
+  },
+  nodes(g,t) {
+    const list=G.nodes.filter(n=>n.state!=='empty'), D=Deck;
+    const single=list.length===1, rh=single?25:12, w=174, x=VW/2-w/2;
+    const h=rh*list.length+4, y=VH-h-4;
+    const low=list.some(n=>n.state==='alive' && n.hp/n.maxHp<0.3);
+    this.frame(g,x,y,w,h,low?D.warn:D.orange);
+    list.forEach((n,i)=>{
+      const top=y+3+rh*i, offline=n.state==='dead', hurt=n.hp/n.maxHp<0.3;
+      const hp=Math.max(0,Math.ceil(n.hp)), shield=Math.max(0,Math.ceil(n.shield));
+      if(single) {
+        g.drawImage(ATLAS.fx.icoNode,x+6,top+1);
+        g.drawImage(ATLAS.fx.icoShield,x+6,top+14);
+        D.type(g,'NODE',x+17,top+5,9,D.orange,'left',27);
+        D.type(g,'SHIELD',x+17,top+17,8.5,D.cyan,'left',32);
+        D.type(g,hp,x+w-5,top+5,9.5,hurt?D.warn:D.ink,'right',30);
+        D.type(g,shield,x+w-5,top+17,9,D.cyan,'right',30);
+      } else {
+        const name=n.main?'MAIN':'NODE'+(n.i+1);
+        D.type(g,name,x+6,top+5,9,offline?D.warn:D.orange,'left',32);
+        if(n.zone!=='normal')text(g,n.zone==='shelter'?'+':'!',x+40,top+1,ZONES[n.zone].col);
+        if(offline) { D.type(g,'OFFLINE - REBUILD '+nodeCost(n),x+51,top+5,9,D.warn,'left',117); return; }
+        D.type(g,hp,x+w-5,top+5,9,hurt?D.warn:D.ink,'right',29);
+      }
+      bar(g,x+52,top+1,86,single?6:4,n.hp/n.maxHp,n.hitFx>0?C.WHITE:n.hackFx>0?C.GR:hurt?C.RD2:C.BTC,C.BR1);
+      bar(g,x+52,top+(single?14:7),86,single?5:2,n.shield/n.maxShield,n.shieldFx>0?C.WHITE:C.CY,C.CY0);
+    });
+    return y;
   }
 };
 
@@ -7264,7 +7740,7 @@ const G = {
     for (const b of this.toasts) b.t -= dt; this.toasts = this.toasts.filter(b => b.t > 0);
     if (this.state === 'title' || this.state === 'vault' || this.state === 'stages' || this.state === 'crew') { updateTitle(); return; }
     if (this.state === 'win') { updateWin(dt); return; }
-    if (this.state === 'over') { this.overT += dt; this.updateWorld(dt, true); if (this.overT > 1.2 && !G.zap && updateShare()) return; if (this.overT > 1.2 && updateZap()) return; if (this.overT > 1.2 && I.clicked && inRect(I.vx, I.vy, TITLE_BTN.vault)) { this.state = 'vault'; return; } if (this.overT > 1.2 && ((I.clicked && inRect(I.vx, I.vy, TITLE_BTN.start)) || I.pressed.Escape)) { this.state = 'stages'; this.stageSel = STAGES.indexOf(World.stage); return; } if (this.overT > 1.2 && (I.clicked || I.pressed.Enter)) this.start(); return; }
+    if (this.state === 'over') { this.overT += dt; this.updateWorld(dt, true); if (this.overT > 1.2 && !G.zap && updateShare()) return; if (this.overT > 1.2 && updateZap()) return; if (this.overT > 1.2 && I.clicked && inRect(I.vx, I.vy, OVER_BTN.vault)) { this.state = 'vault'; return; } if (this.overT > 1.2 && ((I.clicked && inRect(I.vx, I.vy, OVER_BTN.start)) || I.pressed.Escape)) { this.state = 'stages'; this.stageSel = STAGES.indexOf(World.stage); return; } if (this.overT > 1.2 && (I.clicked || I.pressed.Enter)) this.start(); return; }
     // terminal modal
     const p = this.player, nearTerm = dist(p.x, p.y, World.terminal.x, World.terminal.y) < 34;
     if (this.cards) { updateLevelUp(dt); return; }
@@ -7272,7 +7748,7 @@ const G = {
       this.updateTerminal(); return;
     }
     nodeBuildInput(p);
-    if (this.phase === 'inter' && p.dead <= 0 && ((I.pressed.KeyE && nearTerm) || I.pressed.Tab)) { this.terminal = true; Audio.ui(); Audio.setMuffle(true); return; }
+    if (this.phase === 'inter' && p.dead <= 0 && ((I.pressed.KeyE && nearTerm) || I.pressed.Tab)) { Store.open(); return; }
     if (this.phase === 'inter' && (I.pressed.Enter || I.pressed.KeyG)) { this.startWave(); }
     this.updateWorld(dt, false);
   },
@@ -7337,40 +7813,11 @@ const G = {
     if (aliveNodes().some(N => N.hp / N.maxHp < 0.3) && this.state === 'play' && Math.floor(this.t * 2) !== Math.floor((this.t - dt) * 2)) Audio.osc('square', 880, 660, 0.12, 0.04);
   },
 
-  updateTerminal() {
-    const I = Input, p = this.player;
-    const L = termLayout();
-    if ((I.clicked && inRect(I.vx, I.vy, L.fx)) || I.pressed.KeyB) {
-      Quality.cycle(); Audio.ui(); return;
-    }
-    this.hover = -1;
-    SHOP.forEach((it, i) => { const y = L.y0 + i * L.rh; if (I.vx >= L.x + 6 && I.vx < L.x + L.w - 6 && I.vy >= y - 2 && I.vy < y + L.rh - 2) this.hover = i; });
-    const buy = i => {
-      const it = SHOP[i]; if (!it || !it.avail(p)) { Audio.deny(); return; }
-      const cost = it.cost(); if (this.sats < cost) { Audio.deny(); this.toast('INSUFFICIENT SATS', C.RD2, 1.2); return; }
-      this.sats -= cost; it.buy(p); Audio.buy(); this.toast('INSTALLED: ' + it.name, C.CY2, 1.6);
-    };
-    if (I.clicked) {
-      if (this.hover >= 0) buy(this.hover);
-      if (inRect(I.vx, I.vy, L.deploy)) { Audio.ui(); this.startWave(); }
-      if (inRect(I.vx, I.vy, L.close)) { Audio.ui(); this.terminal = false; Audio.setMuffle(false); }
-    }
-    if (I.pressed.Escape || I.pressed.Tab || I.pressed.KeyE) { this.terminal = false; Audio.setMuffle(false); }
-    if (I.pressed.Enter || I.pressed.KeyG) this.startWave();
-  },
+  updateTerminal() { Store.update(false); },
 };
 const fmtNum = n => Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const fmtSats = n => (Math.round(n * 100) / 100).toString();
 const inRect = (x, y, r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
-function termLayout() {
-  const rh = 11, w = 330, h = 30 + SHOP.length * rh + 38;
-  const x = Math.round((VW - w) / 2), y = Math.round((VH - h) / 2);
-  return { x, y, w, h, y0: y + 30, rh,
-    fx: { x: x + 91, y: y + h - 22, w: 96, h: 17 },
-    deploy: { x: x + w - 128, y: y + h - 21, w: 120, h: 15 },
-    close: { x: x + 8, y: y + h - 21, w: 70, h: 15 } };
-}
-
 // ============================================================================
 // Lighting — dithered, banded light sprites on a 480x270 light buffer
 // ============================================================================
@@ -7453,6 +7900,15 @@ function render(alpha) {
   const ctx = SX, c = G.cam, p = G.player;
   Visual.level = Quality.level;
   Visual.dt = clamp(G.t - Visual.last, 0, 0.05); Visual.last = G.t;
+  // Opaque title artwork replaces the live map. Keep menu frames inexpensive.
+  if (G.state==='title') {
+    ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+    drawTitle(ctx,G.t);
+    if (G.zap) drawZap(ctx,G.t);
+    drawFsButton(ctx,G.t);
+    if (!Touch.on) drawCursor(ctx);
+    return;
+  }
   // camera with trauma shake (integer pixels only)
   const tr = c.trauma * c.trauma, sh = Visual.level === 0 ? 4 : 7;
   const camX = Math.round(c.x + (Math.random() * 2 - 1) * sh * tr + c.kx * 0.4), camY = Math.round(c.y + (Math.random() * 2 - 1) * sh * tr + c.ky * 0.4);
@@ -7650,13 +8106,16 @@ function render(alpha) {
     ctx.globalAlpha = 1;
   }
   // ---- UI
-  if (G.state === 'title') drawTitle(ctx, t);
-  else if (G.state === 'vault') { drawTitle(ctx, t); drawVault(ctx, t); }
+  if (G.state === 'vault') drawVault(ctx, t);
   else if (G.state === 'stages') drawStages(ctx, t);
   else if (G.state === 'crew') drawCrewSel(ctx, t);
-  else { drawHUD(ctx, t, camX, camY); drawTouchUI(ctx, t); if (G.terminal) drawTerminal(ctx, t); if (G.cards) drawLevelUp(ctx, t); if (G.state === 'over') drawGameOver(ctx, t); if (G.state === 'win') drawWin(ctx, t); }
+  else if (G.terminal) drawTerminal(ctx,t);
+  else if (G.cards) drawLevelUp(ctx,t);
+  else if (G.state==='over') drawGameOver(ctx,t);
+  else if (G.state==='win') { TXQ.length=0; drawWin(ctx,t); }
+  else { drawHUD(ctx,t,camX,camY); drawTouchUI(ctx,t); }
   if (G.state === 'over' && G.overT > 1.2) { drawZapButton(ctx, t); drawShareButton(ctx, t); }
-  if (G.zap) { if (G.state === 'title' || G.state === 'over') drawZap(ctx, t); else G.zap = null; }
+  if (G.zap) { if (G.state === 'over') drawZap(ctx, t); else G.zap = null; }
   drawFsButton(ctx, t);
   // crosshair
   if (Touch.on) { /* no cursor on touch */ }
@@ -7893,66 +8352,20 @@ function bar(ctx, x, y, w, h, k, col, back = C.RD0, seg = 0) {
 function drawHUD(ctx, t, camX, camY) {
   drawRadar(ctx, t, camX, camY);
   drawTumHUD(ctx, t); drawCrewHUD(ctx, t);
-  const p = G.player, N = G.nodeS, F = ATLAS.fx;
+  const p = G.player, F = ATLAS.fx;
   // --- XP bar (full width, survivor-style)
   { const k = p.xp / xpNeed(p.lvl); ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, 3); ctx.fillStyle = PAL[C.CY0]; ctx.fillRect(0, 0, VW, 2); ctx.fillStyle = PAL[C.CY]; ctx.fillRect(0, 0, Math.round(VW * k), 2); ctx.fillStyle = PAL[C.CY2]; ctx.fillRect(Math.max(0, Math.round(VW * k) - 2), 0, 2, 2); }
-  // --- operator (top-left)
-  panel(ctx, 4, 4, 122, 38);
-  ctx.drawImage(F.icoHeart, 9, 9); bar(ctx, 19, 10, 100, 4, p.hp / p.maxhp, p.hp / p.maxhp < 0.3 && Math.floor(t * 6) % 2 ? C.RD2 : C.RD, C.RD0, 10);
-  text(ctx, WEAPONS[p.weapon].name + (p.wl[p.weapon] > 1 ? ' +' + (p.wl[p.weapon] - 1) : ''), 9, 18, C.CY2);
-  const mag = playerMag(p, p.weapon), am = p.ammo[p.weapon];
-  if (p.reloading > 0) { text(ctx, 'RELOADING', 9, 29, Math.floor(t * 8) % 2 ? C.OR2 : C.BTC); bar(ctx, 66, 31, 52, 3, 1 - p.reloading / p.reloadMax, C.CY, C.SL1); }
-  else {
-    // A segmented gauge keeps 140+ rounds readable without per-round draws.
-    const ink = am / mag < 0.25 ? PAL[C.RD2] : GUN_ART[p.weapon].hot;
-    const cells = Math.min(18, mag), pitch = Math.floor(108 / cells);
-    for (let i = 0; i < cells; i++) {
-      const x = 9 + i * pitch, fill = clamp(am * cells / mag - i, 0, 1);
-      ctx.fillStyle = PAL[C.SL2]; ctx.fillRect(x, 30, pitch - 1, 4);
-      if (fill > 0) {
-        ctx.fillStyle = ink; ctx.fillRect(x, 30, Math.ceil((pitch - 1) * fill), 4);
-      }
-    }
-  }
-  // weapon slots
-  WEAPON_ORDER.forEach((w, i) => { const x = 4 + i * 10, y = 45; panel(ctx, x, y, 9, 10, p.weapon === w ? C.BTC : C.SL3, C.K, 0.7); text(ctx, String(i + 1), x + 3, y + 2, p.owned[w] ? (p.weapon === w ? C.OR3 : C.PALE) : C.SL3, 'l', 1, -1); });
-  panel(ctx, 100, 45, 26, 10, C.CY, C.K, 0.7); text(ctx, 'LV' + p.lvl, 102, 47, C.CY2, 'l', 1, -1);
-  // skill pips
-  Object.keys(SKILLS).forEach((id, i) => { const l = p.skills[id] || 0; if (!l) return; const x = 4 + i * 30, y = 58; panel(ctx, x, y, 28, 9, SKILLS[id].col, C.K, 0.6); text(ctx, p.evo[id] ? id.slice(0, 2) + '*' : id.slice(0, 2) + l, x + 3, y + 1, p.evo[id] ? C.OR3 : SKILLS[id].col, 'l', 1, -1); });
-  panel(ctx, 76, 45, 22, 10, (p.emp || 0) > 0 ? C.CY1 : C.SL3, C.K, 0.7); text(ctx, 'Q:' + (p.emp || 0), 78, 47, (p.emp || 0) > 0 ? C.CY2 : C.SL4, 'l', 1, -1);
-  if (G.boss && !G.boss.dead) {
-    const B = G.boss, bw = 220, bx = Math.round(VW / 2 - bw / 2), by = 36;
-    const BI = BOSS_INFO[B.type], q = B.type === 'quantum';
-    panel(ctx, bx - 4, by - 2, bw + 8, q ? 28 : 20, BI.bar, C.K, 0.85);
-    text(ctx, BI.name + (B.phase ? '  PHASE ' + B.phase : ''), VW / 2, by + 1, BI.col, 'c');
-    bar(ctx, bx, by + 11, bw, 3, B.hp / B.maxhp, B.flash > 0 ? C.WHITE : BI.bar, C.MID, 22);
-    if (q) { const k = B.crack / 100; text(ctx, 'KEY CRACK ' + Math.floor(B.crack) + '%', bx, by + 17, k > 0.7 && Math.floor(t * 6) % 2 ? C.RD2 : C.PNK); bar(ctx, bx + 80, by + 18, bw - 80, 3, k, k > 0.7 ? C.RD2 : C.MAG, C.PU0, 0); }
-  }
-  // --- chain status (top-centre)
-  const cx = VW / 2;
-  panel(ctx, cx - 84, 4, 168, 26, C.OR1);
-  text(ctx, 'BLOCK ' + fmtNum(G.height), cx - 78, 8, C.OR2);
-  text(ctx, G.phase === 'wave' ? 'WAVE ' + G.wave : 'NEXT ' + Math.ceil(Math.max(0, G.interT)) + 'S', cx + 78, 8, G.phase === 'wave' ? C.WHITE : C.GR2, 'r');
-  bar(ctx, cx - 78, 18, 72, 3, G.blockProg, C.BTC, C.BR1);
-  const until = 3 - (G.wave % 3), hcol = until === 1 && G.phase === 'inter' || (G.phase === 'wave' && (G.wave % 3) === 0) ? (Math.floor(t * 4) % 2 ? C.RD2 : C.RD) : C.SL6;
-  const nextHalvingWave = Math.floor(G.wave / 3) * 3 + 4 - (G.phase === 'inter' && G.wave % 3 === 0 && G.wave > 0 ? 3 : 0);
-  text(ctx, 'HALVING W' + nextHalvingWave, cx + 78, 17, hcol, 'r');
-  { const d = DayNight.day() > 0.5, wcol = Weather.kind === 'storm' ? stormOf().col : WEATHER[Weather.kind].col;
-    const tx = 4, ty = 69; panel(ctx, tx, ty, 122, 11, d ? C.OR1 : C.SL3); ctx.fillStyle = PAL[d ? C.OR3 : C.PALE];
-    pxRing(ctx, tx + 7, ty + 5, 2, 1); if (d) ctx.fillRect(tx + 6, ty + 4, 3, 3); else { ctx.fillStyle = PAL[C.K]; ctx.fillRect(tx + 8, ty + 3, 2, 3); }
-    text(ctx, DayNight.clock(), tx + 13, ty + 2, d ? C.OR3 : C.PALE); text(ctx, Weather.name(), tx + 118, ty + 2, Weather.kind === 'storm' && Math.floor(t * 3) % 2 ? C.WHITE : wcol, 'r');}
-  // --- wallet (top-right)
-  panel(ctx, VW - 112, 4, 108, 26, C.OR1);
-  ctx.drawImage(F.icoCoin, VW - 106, 8);
-  text(ctx, fmtNum(G.sats) + ' SATS', VW - 9, 8, G.satsFx > 0 ? C.OR3 : C.OR2, 'r');
-  text(ctx, Math.round(G.hashrate()) + ' TH/S', VW - 9, 18, C.CY2, 'r');
-  text(ctx, fmtSats(G.blockReward()) + '/BLK', VW - 106, 18, C.SL6);
-  // --- node network integrity (bottom-centre)
-  const npTop = drawNodePanel(ctx, t);
+  HUD.operator(ctx,t);
+  HUD.wave(ctx,t);
+  HUD.wallet(ctx);
+  const cx=VW/2, npTop=HUD.nodes(ctx,t);
   const latched = G.enemies.filter(e => e.latched).length;
   if (latched) text(ctx, 'POWER DRAIN x' + latched, cx, npTop - 10, Math.floor(t * 6) % 2 ? C.GR2 : C.GR, 'c');
   // enemies remaining
-  if (G.phase === 'wave') text(ctx, 'HOSTILES ' + (G.enemies.length + G.queue.length), 8, VH - 12, C.RD2);
+  if (G.phase==='wave') {
+    HUD.frame(ctx,5,VH-21,82,16,Deck.warn);
+    Deck.type(ctx,'HOSTILES '+(G.enemies.length+G.queue.length),12,VH-13,9.5,Deck.warn,'left',70);
+  }
   else if (p.dead <= 0 && G.state === 'play') {
     const near = dist(p.x, p.y, World.terminal.x, World.terminal.y) < 34;
     if (!Touch.on) text(ctx, near ? '[E] OPEN TERMINAL   [ENTER] DEPLOY' : '[TAB] TERMINAL   [ENTER] DEPLOY NOW', cx, npTop - 12, Math.floor(t * 2) % 2 ? C.CY2 : C.CY, 'c');
@@ -7972,17 +8385,21 @@ function drawHUD(ctx, t, camX, camY) {
   // toasts (right side)
   if (!G.wave && G.state === 'play') Visual.tips(ctx);
   else {
-    const ty0 = G.boss ? (G.boss.type === 'quantum' ? 70 : 62) : 36;
+    const ty0=G.boss && !G.boss.dead ? 86 : 62;
     G.toasts.forEach((b, i) => {
+      if(G.banners.length && (G.boss || i>0)) return;
       ctx.globalAlpha = Math.min(1, b.t * 3, (b.max - b.t) * 6);
-      text(ctx, b.msg, VW - (Touch.on && ty0 + i * 10 >= 65 ? 34 : 8), ty0 + i * 10, b.col, 'r');
+      const x=VW-(Touch.on?39:8), y=ty0+i*12;
+      const width=Math.min(x-12,textW(b.msg)+12);
+      Deck.rect(ctx,x-width,y-5,width,12,'rgba(5,12,26,.85)');
+      Deck.type(ctx,b.msg,x-4,y+1,9,PAL[b.col],'right',width-6);
       ctx.globalAlpha = 1;
     });
   }
   // banners
   for (const b of G.banners) {
     const k = 1 - b.t / b.max, a = Math.min(1, b.t * 2, k * 8);
-    const yy = (G.wave ? 75 : 85) + Math.round((1 - Math.min(1, k * 6)) * -10);
+    const yy = (G.wave ? 89 : 85) + Math.round((1 - Math.min(1, k * 6)) * -10);
     const bw = Math.min(VW, Math.max(196, textW(b.big, 2) + 42, textW(b.small) + 22));
     const bx = Math.floor((VW - bw) / 2);
     ctx.globalAlpha = a * 0.82; ctx.fillStyle = PAL[C.K]; ctx.fillRect(bx, yy - 6, bw, 36); ctx.globalAlpha = a;
@@ -7994,79 +8411,31 @@ function drawHUD(ctx, t, camX, camY) {
     ctx.globalAlpha = 1;
   }
 }
-function drawTerminal(ctx, t) {
-  const L = termLayout(), p = G.player;
-  ctx.globalAlpha = 0.55; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.55); ctx.globalAlpha = 1;
-  panel(ctx, L.x, L.y, L.w, L.h, C.CY, C.K, 0.95);
-  // scanlines
-  ctx.fillStyle = 'rgba(31,209,224,0.05)'; for (let y = L.y + 2; y < L.y + L.h; y += 2) ctx.fillRect(L.x + 1, y, L.w - 2, 1);
-  text(ctx, 'SOVEREIGN TERMINAL', L.x + 8, L.y + 7, C.CY2);
-  text(ctx, fmtNum(G.sats) + ' SATS', L.x + L.w - 8, L.y + 7, C.OR2, 'r');
-  ctx.fillStyle = PAL[C.CY1]; ctx.fillRect(L.x + 6, L.y + 16, L.w - 12, 1);
-  text(ctx, 'BLK ' + fmtNum(G.height) + '  EPOCH ' + G.epoch + '  SUBSIDY ' + fmtSats(G.blockReward()), L.x + 8, L.y + 19, C.SL6);
-  SHOP.forEach((it, i) => {
-    const y = L.y0 + i * L.rh, av = it.avail(p), cost = it.cost(), afford = G.sats >= cost, hov = G.hover === i;
-    if (hov) { ctx.fillStyle = PAL[av ? C.CY0 : C.MID]; ctx.fillRect(L.x + 6, y - 3, L.w - 12, L.rh - 1); ctx.fillStyle = PAL[C.CY]; ctx.fillRect(L.x + 6, y - 3, 2, L.rh - 1); }
-    const tag = it.tag && it.tag(p);
-    text(ctx, it.name, L.x + 12, y, av ? (afford ? C.WHITE : C.SL6) : C.SL4);
-    if (it.max) for (let j = 0; j < it.max; j++) { ctx.fillStyle = PAL[j < it.lvl() ? C.CY : C.SL2]; ctx.fillRect(L.x + 140 + j * 5, y + 2, 4, 3); }
-    if (tag && !av) text(ctx, tag, L.x + L.w - 12, y, C.GR, 'r');
-    else if (!av) text(ctx, it.max ? 'MAX' : '--', L.x + L.w - 12, y, C.SL4, 'r');
-    else { text(ctx, fmtNum(cost), L.x + L.w - 22, y, afford ? C.OR2 : C.RD1, 'r'); ctx.drawImage(ATLAS.fx.icoCoin, L.x + L.w - 19, y - 1); }
-  });
-  const dy = L.y0 + SHOP.length * L.rh;
-  ctx.fillStyle = PAL[C.CY1]; ctx.fillRect(L.x + 6, dy - 1, L.w - 12, 1);
-  if (G.hover >= 0) text(ctx, SHOP[G.hover].desc, L.x + 8, dy + 4, C.CY2);
-  else text(ctx, Touch.on ? 'TAP AN ITEM TO BUY' : 'CLICK TO BUY  [1-7] WEAPONS  [Q] EMP', L.x + 8, dy + 4, C.SL5);
-  const hd = inRect(Input.vx, Input.vy, L.deploy), hc = inRect(Input.vx, Input.vy, L.close);
-  panel(ctx, L.deploy.x, L.deploy.y, L.deploy.w, L.deploy.h, hd ? C.OR3 : C.BTC, hd ? C.OR1 : C.BR1, 1);
-  text(ctx, 'DEPLOY WAVE ' + (G.wave + 1), L.deploy.x + L.deploy.w / 2, L.deploy.y + 4, C.WHITE, 'c');
-  panel(ctx, L.close.x, L.close.y, L.close.w, L.close.h, hc ? C.CY2 : C.CY1, C.K, 1);
-  text(ctx, 'CLOSE', L.close.x + L.close.w / 2, L.close.y + 4, C.CY2, 'c');
-  button(ctx, L.fx, Quality.label, false, C.CY);
-  text(ctx, 'AUTO ' + Math.ceil(Math.max(0, G.interT)) + 'S', L.x + L.w / 2, L.y + 7, C.PALE, 'c');
-}
 function drawTitle(ctx, t) {
-  if (Outfit.draft) { Outfit.draw(ctx, t); return; }
-  ctx.globalAlpha = 0.45; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.45); ctx.globalAlpha = 1;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  Visual.glow(ctx, VW / 2, 66, '#ff7624', 168, 0.22, 40); ctx.restore();
-  const lx = Math.round((VW - LOGO.width) / 2), ly = 50 + Math.round(Math.sin(t * 1.5));
-  if (Math.random() < 0.04) { ctx.globalAlpha = 0.6; ctx.drawImage(LOGO, lx + rndi(-3, 3), ly); ctx.globalAlpha = 1; }
-  ctx.drawImage(LOGO, lx, ly);
-  ctx.globalAlpha = 0.76; ctx.fillStyle = PAL[C.K];
-  ctx.fillRect(VW / 2 - 91, ly + 36, 182, 16); ctx.globalAlpha = 1;
-  text(ctx, 'A CYPHERPUNK NODE DEFENSE', VW / 2, ly + 40, C.CY2, 'c');
-  if (DEMO_HELPER) { const H = HELPERS.find(h => h.id === DEMO_HELPER) || { name: 'AJARN TUM', col: C.OR2 }; text(ctx, 'FEATURING ' + H.name, VW / 2, ly - 12, H.col, 'c'); }
-  ctx.fillStyle = PAL[C.BTC]; ctx.fillRect(VW / 2 - 90, ly + 52, 180, 1);
-  const lines = Touch.on ? [] : [['WASD', 'MOVE'], ['MOUSE', 'AIM'], ['LMB', 'FIRE'], ['RMB / SPACE', 'EMP BATON SHOVE'], ['R', 'RELOAD'], ['1-7 / WHEEL', 'WEAPONS'], ['Q', 'EMP GRENADE'], ['E / TAB', 'SHOP BETWEEN WAVES'], ['M', 'MUSIC ON/OFF']];
-  if (lines.length) {
-    ctx.fillStyle = PAL[C.K]; ctx.globalAlpha = 0.64;
-    ctx.fillRect(VW / 2 - 112, 106, 224, 90); ctx.globalAlpha = 1;
-  }
-  lines.forEach(([k, v], i) => { text(ctx, k, VW / 2 - 40, 108 + i * 10, C.OR2, 'r'); text(ctx, v, VW / 2 - 30, 108 + i * 10, C.PALE); });
-  if (G.state === 'title') { text(ctx, '(C) 2026 GUJABA. ALL RIGHTS RESERVED.', 6, 6, C.SL6); drawZapButton(ctx, t); }
-  if (G.state === 'title') {
-    button(ctx, TITLE_BTN.fx, Quality.label, false, C.CY);
-    button(ctx, TITLE_BTN.outfit, Touch.on ? 'CUSTOMIZE' : '[C] CUSTOMIZE', false, C.OR2);
-    text(ctx, 'V25 LIVING DISTRICTS', VW / 2, 24, C.OR2, 'c');
-    if (Touch.on) Visual.titleArt(ctx, t);
-  }
-  if (G.state === 'title') button(ctx, TITLE_BTN.lang, LANG === 'th' ? 'ภาษา: ไทย' : 'LANG: EN', false, C.CY1);
-  if (G.state === 'title') { button(ctx, TITLE_BTN.start, 'BOOT NODE', Math.floor(t * 2) % 2 === 0); button(ctx, TITLE_BTN.vault, 'COLD VAULT', false, C.CY1); }
-  text(ctx, 'VAULT ' + fmtNum(Meta.d.vault) + ' SATS   BEST WAVE ' + Meta.d.best, VW / 2, 226, C.OR2, 'c');
-  if (Touch.on) text(ctx, 'TOUCH: LEFT STICK MOVES, AIM + FIRE ARE AUTOMATIC', VW / 2, 236, C.CY2, 'c');
-  text(ctx, 'DEFEND THE HASHRATE. STACK SATS. SURVIVE THE HALVING.', VW / 2, VH - 16, C.SL6, 'c');
+  if (Outfit.draft) Outfit.draw(ctx,t);
+  else Deck.title(ctx,t);
 }
 function drawGameOver(ctx, t) {
-  const k = Math.min(1, G.overT * 1.5);
-  ctx.globalAlpha = 0.7 * k; ctx.fillStyle = PAL[C.RD0]; ctx.fillRect(0, 0, VW, VH); txDim(0.7 * k); ctx.globalAlpha = k;
-  if (G.won) { text(ctx, 'SOVEREIGN!', VW / 2, 66, C.OR3, 'c', 3); text(ctx, World.stage.name + ' IS NOW FINANCIALLY FREE', VW / 2, 96, C.PALE, 'c'); }
-  else { text(ctx, G.endless ? 'ENDLESS RUN OVER' : 'CHAIN HALTED', VW / 2, 66, C.RD2, 'c', 3); text(ctx, G.endless ? 'FREED ' + World.stage.name + ', THEN HELD ON UNTIL WAVE ' + G.wave : 'EVERY NODE IN ' + World.stage.name + ' HAS FALLEN', VW / 2, 96, C.PALE, 'c'); }
+  const k=Math.min(1,G.overT*1.5), mid=VW/2;
+  Deck.dim(ctx); ctx.globalAlpha=k;
+  Deck.plate(ctx,{x:mid-159,y:14,w:318,h:169},Deck.base,Deck.edge);
+  Deck.type(ctx,G.won?'SOVEREIGN!':G.endless?'ENDLESS RUN OVER':'CHAIN HALTED',mid,36,19,G.won?Deck.orange:Deck.warn,'center',281);
+  const subtitle=G.won?World.stage.name+' IS NOW FINANCIALLY FREE':
+    G.endless?'FREED '+World.stage.name+', THEN HELD ON UNTIL WAVE '+G.wave:'EVERY NODE IN '+World.stage.name+' HAS FALLEN';
+  Deck.type(ctx,subtitle,mid,55,10,Deck.ink,'center',290);
   const s = G.stats, rows = [['WAVES SURVIVED', Math.max(0, G.phase === 'inter' ? G.wave : G.wave - 1)], ['BLOCK HEIGHT', fmtNum(G.height)], ['BLOCKS MINED', s.blocks], ['HALVINGS', G.epoch], ['HOSTILES PURGED', s.kills], ['SATS EARNED', fmtNum(s.earned)]];
-  rows.forEach(([a, b], i) => { text(ctx, a, VW / 2 - 6, 116 + i * 11, C.SL6, 'r'); text(ctx, b, VW / 2 + 6, 116 + i * 11, C.OR2); });
-  if (G.banked !== null) text(ctx, '+' + fmtNum(G.banked) + ' SATS BANKED TO COLD VAULT', VW / 2, 186, C.OR3, 'c');
-  if (G.overT > 1.2) { button(ctx, TITLE_BTN.vault, 'COLD VAULT', false, C.CY1); button(ctx, TITLE_BTN.start, 'WORLD MAP', false, C.OR1); if (Math.floor(t * 2) % 2 === 0) text(ctx, 'TAP / CLICK TO RESYNC', VW / 2, 226, C.WHITE, 'c'); }
+  rows.forEach(([a,b],i)=>{
+    const y=74+i*14;
+    if(i%2===0) Deck.rect(ctx,mid-138,y-7,276,14,Deck.inset);
+    Deck.type(ctx,a,mid-128,y,10,Deck.soft);
+    Deck.type(ctx,b,mid+128,y,10.5,Deck.ink,'right');
+  });
+  if (G.banked!==null) Deck.type(ctx,'+'+fmtNum(G.banked)+' SATS BANKED TO COLD VAULT',mid,165,11,Deck.orange,'center',290);
+  if (G.overT>1.2) {
+    Deck.action(ctx,OVER_BTN.vault,'COLD VAULT');
+    Deck.action(ctx,OVER_BTN.start,'WORLD MAP','main');
+    Deck.type(ctx,'TAP / CLICK TO RESYNC',mid,241,10,Deck.ink,'center',200);
+  }
   ctx.globalAlpha = 1;
 }
 

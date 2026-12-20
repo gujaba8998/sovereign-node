@@ -69,10 +69,9 @@ function winRun() {
   G.allStars = STAGES.every(s => Meta.d.stars[s.id]);
   Audio.block(); FX.shake(0.5); for (const n of G.nodes) if (n.state === 'alive') FX.ring(n.x, n.y, 60, C.OR3, 0.8);
 }
-const WIN_BTN = { go: { x: VW / 2 - 104, y: 206, w: 100, h: 18 }, end: { x: VW / 2 + 4, y: 206, w: 100, h: 18 } };
+const WIN_BTN = { go: { x: VW/2-122, y:202, w:116, h:32 }, end: { x:VW/2+6, y:202, w:116, h:32 } };
 function updateWin(dt) {
   G.winT += dt; const I = Input; if (G.winT < 1.2) return;
-  WIN_BTN.go.x = VW / 2 - 104; WIN_BTN.end.x = VW / 2 + 4;
   if ((I.clicked && inRect(I.vx, I.vy, WIN_BTN.go)) || I.pressed.Enter) {
     G.endless = true; G.state = 'play'; Audio.setMuffle(false); G.toast('ENDLESS MODE - HOW FAR CAN YOU GO?', C.OR3, 4); return;
   }
@@ -94,7 +93,7 @@ function drawWin(ctx, t) {
     text(ctx, (st.filter(Boolean).length) + ' / 4 COUNTRIES FREED', VW / 2, 136, C.OR2, 'c');
     text(ctx, 'FREE ALL 4 TO SEE THE TRUE ENDING', VW / 2, 150, C.SL6, 'c');
   }
-  if (G.winT > 1.2) { button(ctx, WIN_BTN.go, 'KEEP GOING', Math.floor(t * 2) % 2 === 0, C.OR1); button(ctx, WIN_BTN.end, 'END + BANK', false, C.CY1); }
+  if (G.winT > 1.2) { Deck.action(ctx,WIN_BTN.go,'KEEP GOING','main'); Deck.action(ctx,WIN_BTN.end,'END + BANK','active'); }
   ctx.globalAlpha = 1;
 }
 function drawStar(ctx, x, y, on, t) {

@@ -30,7 +30,7 @@ function textTH(ctx, s, x, y, col, align, sc, sh) {
   const w = thW(s, sc);
   const ox = align === 'c' ? x - w / 2 : align === 'r' ? x - w : x;
   const m = ctx.getTransform ? ctx.getTransform() : { e: 0, f: 0 };
-  const item = { s, x: ox + m.e, y: y + m.f, col: PAL[col] || col, sh: sh >= 0 ? (PAL[sh] || sh) : null, sc, a: ctx.globalAlpha };
+  const item = { s, w, x: ox + m.e, y: y + m.f, col: PAL[col] || col, sh: sh >= 0 ? (PAL[sh] || sh) : null, sc, a: ctx.globalAlpha };
   if (ctx === SX) TXQ.push(item);
   else { // draw straight into an offscreen canvas (rare)
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.font = `600 ${thSize(sc)}px ${TH_FONT}`; ctx.textBaseline = 'middle';
@@ -47,6 +47,15 @@ function flushTX(g, offx, offy, scale) {
   g.save(); g.textBaseline = 'middle'; g.imageSmoothingEnabled = true;
   let font = '';
   for (const q of TXQ) {
+    // Menu and instrument labels share the native-resolution pass in both languages.
+    if (q.ui) {
+      const f = '600 '+Math.round(q.size*scale)+'px '+TH_FONT;
+      if (f!==font) { g.font=f; font=f; }
+      g.textAlign=q.align; g.globalAlpha=q.a; g.fillStyle=q.col;
+      g.fillText(q.s,offx+q.x*scale,offy+q.y*scale,q.limit*scale);
+      g.textAlign='left';
+      continue;
+    }
     const f = `600 ${Math.round(thSize(q.sc) * scale)}px ${TH_FONT}`; if (f !== font) { g.font = f; font = f; }
     const px = offx + q.x * scale, py = offy + (q.y + 3.5 * q.sc) * scale;
     g.globalAlpha = Math.max(0, Math.min(1, q.a));

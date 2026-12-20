@@ -31,27 +31,35 @@ const Meta = {
 Meta.load();
 
 // ---- title / vault UI
-const TITLE_BTN = { outfit: { x: VW - 98, y: 51, w: 90, h: 22 }, start: { x: VW / 2 - 104, y: 200, w: 100, h: 18 }, vault: { x: VW / 2 + 4, y: 200, w: 100, h: 18 }, lang: { x: VW - 116, y: 6, w: 82, h: 18 }, fx: { x: VW - 116, y: 28, w: 82, h: 18 } };
-function vaultLayout() { const w = 330, rh = 13, h = 44 + META_UPG.length * rh + 30, x = Math.round((VW - w) / 2), y = Math.round((VH - h) / 2); return { x, y, w, h, rh, y0: y + 34, back: { x: x + w / 2 - 40, y: y + h - 22, w: 80, h: 16 } }; }
+const menuWidth=Math.round(VW*0.36), menuX=VW-menuWidth-18;
+const TITLE_BTN = {
+  start:{x:menuX,y:96,w:menuWidth,h:41}, outfit:{x:menuX,y:144,w:menuWidth,h:34},
+  vault:{x:menuX,y:185,w:menuWidth,h:34},
+  lang:{x:VW-213,y:6,w:77,h:26}, fx:{x:VW-131,y:6,w:94,h:26},
+  help:{x:VW-307,y:6,w:89,h:26}, back:{x:VW/2-62,y:216,w:124,h:29}
+};
+const OVER_BTN={start:{x:VW/2-104,y:192,w:100,h:30},vault:{x:VW/2+4,y:192,w:100,h:30}};
 function updateTitle() {
   const I = Input;
-  if (G.state === 'vault') {
-    const L = vaultLayout(); G.hover = -1;
-    META_UPG.forEach((u, i) => { const y = L.y0 + i * L.rh; if (inRect(I.vx, I.vy, { x: L.x + 6, y: y - 3, w: L.w - 12, h: L.rh })) G.hover = i; });
-    if (I.clicked) {
-      if (G.hover >= 0) {
-        const u = META_UPG[G.hover], l = Meta.l(u.id), c = metaCost(l);
-        if (l < META_MAX && Meta.d.vault >= c) { Meta.d.vault -= c; Meta.d.lv[u.id] = l + 1; Meta.save(); Audio.buy(); } else Audio.deny();
-      }
-      if (inRect(I.vx, I.vy, L.back)) { G.state = 'title'; Audio.ui(); }
-    }
-    if (I.pressed.Escape) G.state = 'title';
-    return;
-  }
+  if (G.state === 'vault') { Store.update(true); return; }
   if (G.state === 'stages') { updateStages(); return; }
   if (G.state === 'crew') { updateCrewSel(); return; }
   if (Outfit.draft) { Outfit.update(I); return; }
+  if (Deck.help) {
+    if (I.pressed.Escape || I.pressed.Enter || I.pressed.KeyH || (I.clicked && Deck.hit(TITLE_BTN.back))) { Deck.help=false; Audio.ui(); }
+    return;
+  }
   if (G.state === 'title' && updateZap()) return;
+  if (I.pressed.KeyH || (I.clicked && Deck.hit(TITLE_BTN.help))) { Deck.help=true; Audio.init(); Audio.ui(); return; }
+  if (I.pressed.ArrowUp || I.pressed.ArrowDown || I.pressed.Tab) {
+    Deck.focus=md(Deck.focus+(I.pressed.ArrowUp?-1:1),3); Audio.ui(); return;
+  }
+  if (I.pressed.Enter || I.pressed.Space) {
+    const focus=Touch.on?0:Deck.focus;
+    Deck.focus=0;
+    if(focus===1) { Outfit.open(); Audio.ui(); return; }
+    if(focus===2) { G.state='vault'; Audio.ui(); return; }
+  }
   if (I.pressed.KeyC || (I.clicked && inRect(I.vx, I.vy, TITLE_BTN.outfit))) {
     Audio.init(); Audio.ui(); Outfit.open(); return;
   }
@@ -71,47 +79,29 @@ function button(ctx, r, label, hot, col = C.BTC) {
   panel(ctx, r.x, r.y, r.w, r.h, h || hot ? C.OR3 : col, h ? C.OR1 : C.BR1, 1);
   text(ctx, label, r.x + r.w / 2, r.y + Math.round(r.h / 2) - 3, C.WHITE, 'c');
 }
-function drawVault(ctx, t) {
-  ctx.globalAlpha = 0.6; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.6); ctx.globalAlpha = 1;
-  const L = vaultLayout();
-  panel(ctx, L.x, L.y, L.w, L.h, C.BTC, C.K, 0.95);
-  text(ctx, 'COLD VAULT - PERMANENT UPGRADES', L.x + 8, L.y + 7, C.OR2);
-  ctx.drawImage(ATLAS.fx.icoCoin, L.x + 8, L.y + 19); text(ctx, fmtNum(Meta.d.vault) + ' VAULT SATS', L.x + 19, L.y + 20, C.OR3);
-  text(ctx, 'BEST WAVE ' + Meta.d.best + '  RUNS ' + Meta.d.runs, L.x + L.w - 8, L.y + 20, C.SL6, 'r');
-  META_UPG.forEach((u, i) => {
-    const y = L.y0 + i * L.rh, l = Meta.l(u.id), c = metaCost(l), max = l >= META_MAX, ok = !max && Meta.d.vault >= c;
-    if (G.hover === i) { ctx.fillStyle = PAL[C.BR1]; ctx.fillRect(L.x + 6, y - 3, L.w - 12, L.rh - 1); }
-    text(ctx, u.name, L.x + 10, y, ok ? C.WHITE : C.SL6);
-    text(ctx, u.desc, L.x + 104, y, C.SL6);
-    for (let j = 0; j < META_MAX; j++) { ctx.fillStyle = PAL[j < l ? C.BTC : C.SL2]; ctx.fillRect(L.x + 230 + j * 5, y + 2, 4, 3); }
-    text(ctx, max ? 'MAX' : fmtNum(c), L.x + L.w - 10, y, max ? C.GR : ok ? C.OR2 : C.RD1, 'r');
-  });
-  button(ctx, L.back, 'BACK', false, C.CY1);
-}
-
 // ---------------------------------------------------------------------------
 // TOUCH: left virtual joystick, auto-aim + auto-fire, action buttons
 // ---------------------------------------------------------------------------
 const Touch = { on: IS_TOUCH, fsTried: false, joy: null, btnDown: {}, portrait: false };
 function touchButtons() {
   const B = [
-    { id: 'melee', x: VW - 42, y: VH - 48, r: 25, label: 'EMP', sub: 'BATON' },
-    { id: 'nade', x: VW - 96, y: VH - 26, r: 17, label: 'Q', sub: '' },
-    { id: 'swap', x: VW - 96, y: VH - 76, r: 17, label: 'GUN', sub: '' },
+    { id: 'melee', x: VW-42, y: VH-49, r:27, label:'EMP', sub:'BATON' },
+    { id: 'nade', x: VW-105, y: VH-28, r:20, label:'Q', sub:'' },
+    { id: 'swap', x: VW-105, y: VH-81, r:20, label:'GUN', sub:'' },
   ];
   if (G.state === 'play' && G.phase === 'inter' && !G.terminal && !G.cards) {
-    B.push({ id: 'term', x: VW - 42, y: VH - 112, r: 17, label: 'SHOP', sub: '' });
-    B.push({ id: 'deploy', x: VW - 96, y: VH - 124, r: 17, label: 'GO', sub: '' });
+    B.push({ id: 'term', x: VW-42, y: VH-114, r:22, label: 'SHOP', sub: '' });
+    B.push({ id: 'deploy', x: VW-105, y: VH-135, r:20, label: 'GO', sub: '' });
   }
-  if (G.state === 'play' && G.buildHint && !G.terminal && !G.cards) B.push({ id: 'build', x: VW - 148, y: VH - 48, r: 18, label: 'BUILD', sub: '' });
-  B.push({ id: 'music', x: VW - 16, y: 76, r: 9, label: Music.on ? 'M' : 'X', sub: '' });
+  if (G.state === 'play' && G.buildHint && !G.terminal && !G.cards) B.push({ id: 'build', x: VW-160, y: VH-94, r:19, label: 'BUILD', sub: '' });
+  B.push({ id: 'music', x: VW - 17, y: 72, r: 12, label: Music.on ? 'M' : 'X', sub: '' });
   return B;
 }
 const FS_BTN = { x: 0, y: 0, r: 10 };
 const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
 const fsAvail = () => { const d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen) && document.fullscreenEnabled !== false; };
 const standalone = () => { try { return matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches; } catch (e) { return false; } };
-function fsButton() { if (!Touch.on || fsEl() || standalone() || !fsAvail()) return false; FS_BTN.x = VW - 16; FS_BTN.y = G.state === 'play' ? 96 : 16; return true; }
+function fsButton() { if (Deck.help || Outfit.draft || G.zap || G.terminal || G.cards || (G.state!=='play' && G.state!=='title') || !Touch.on || fsEl() || standalone() || !fsAvail()) return false; FS_BTN.x = VW - 16; FS_BTN.y = G.state === 'play' ? 106 : 19; return true; }
 function goFullscreen() {
   const d = document.documentElement;
   try {
@@ -140,6 +130,13 @@ function setupTouch() {
       const [x, y] = touchToVirtual(tc);
       if (fsButton() && Math.hypot(x - FS_BTN.x, y - FS_BTN.y) < FS_BTN.r + 6) { Touch.fsTap = true; continue; }
       Input.vx = clamp(x, 0, VW - 1); Input.vy = clamp(y, 0, VH - 1);
+      // In both stores commit only on a clean release. A drag, cancellation or
+      // a second finger must not move a pending selection onto the buy button.
+      if (G.terminal || G.state==='vault') {
+        if (Touch.pending) Touch.pending.cancel=true;
+        else Touch.pending={id:tc.identifier,x,y,cancel:false};
+        continue;
+      }
       if (modal()) { Input.clicked = true; continue; }
       const b = touchButtons().find(b => Math.hypot(x - b.x, y - b.y) < b.r + 6);
       if (b) {
@@ -160,11 +157,29 @@ function setupTouch() {
     ev.preventDefault();
     for (const tc of ev.changedTouches) {
       const [x, y] = touchToVirtual(tc);
+      if (Touch.pending && Touch.pending.id===tc.identifier && Math.hypot(x-Touch.pending.x,y-Touch.pending.y)>8) Touch.pending.cancel=true;
       if (Touch.joy && tc.identifier === Touch.joy.id) { Touch.joy.x = x; Touch.joy.y = y; const dx = x - Touch.joy.ox, dy = y - Touch.joy.oy, d = Math.hypot(dx, dy); if (d > 40) { Touch.joy.ox = x - dx / d * 40; Touch.joy.oy = y - dy / d * 40; } }
       else if (modal()) { Input.vx = clamp(x, 0, VW - 1); Input.vy = clamp(y, 0, VH - 1); }
     }
   }, opts);
-  const end = ev => { if (Touch.fsTap || (!Touch.fsTried && !standalone())) { Touch.fsTried = true; Touch.fsTap = false; if (!fsEl()) goFullscreen(); } for (const tc of ev.changedTouches) { if (Touch.joy && tc.identifier === Touch.joy.id) Touch.joy = null; delete Touch.btnDown[tc.identifier]; } };
+  const end = ev => {
+    if (Touch.fsTap || (!Touch.fsTried && !standalone())) {
+      Touch.fsTried=true; Touch.fsTap=false;
+      if (!fsEl() && ev.type==='touchend') goFullscreen();
+    }
+    for (const tc of ev.changedTouches) {
+      const q=Touch.pending;
+      if (q && tc.identifier===q.id) {
+        const [x,y]=touchToVirtual(tc);
+        if (ev.type==='touchend' && !q.cancel && (G.terminal || G.state==='vault') && Math.hypot(x-q.x,y-q.y)<=8) {
+          Input.vx=q.x; Input.vy=q.y; Input.clicked=true;
+        }
+        Touch.pending=null;
+      }
+      if (Touch.joy && tc.identifier===Touch.joy.id) Touch.joy=null;
+      delete Touch.btnDown[tc.identifier];
+    }
+  };
   addEventListener('touchend', end, opts); addEventListener('touchcancel', end, opts);
   addEventListener('mousemove', () => { if (Touch.on && !('ontouchstart' in window)) Touch.on = false; });
 }
@@ -195,8 +210,18 @@ function drawTouchUI(ctx, t) {
     Visual.control(ctx, b.x, b.y, b.r, down ? C.WHITE : col);
     if (b.id === 'melee' && p.meleeCd > 0) { ctx.fillStyle = PAL[C.SL3]; pxRing(ctx, b.x, b.y, b.r * clamp(p.meleeCd / 0.5, 0, 1), 1); }
     ctx.globalAlpha = 1;
-    text(ctx, b.id === 'nade' ? 'Q' + (p.emp || 0) : b.label, b.x, b.y - (b.sub ? 7 : 3), C.WHITE, 'c');
-    if (b.sub) text(ctx, b.sub, b.x, b.y + 2, C.PALE, 'c');
+    const name=b.label;
+    if (b.id==='nade') {
+      Store.icon(ctx,{id:'emp'},b.x-6,b.y,15,15);
+      Deck.type(ctx,String(p.emp||0),b.x+7,b.y+1,11,p.emp?Deck.ink:Deck.soft,'center',12);
+    } else if(b.id==='swap') {
+      Store.icon(ctx,{id:p.weapon},b.x,b.y-5,19,11);
+      Deck.type(ctx,name,b.x,b.y+7,9,Deck.ink,'center',31);
+    } else {
+      const ink=b.id==='term'?Deck.good:b.id==='deploy'?Deck.orange:Deck.ink;
+      Deck.type(ctx,name,b.x,b.y-(b.sub?5:0),b.id==='term'?11:10,ink,'center',b.r*2-5);
+      if (b.sub) Deck.type(ctx,b.sub,b.x,b.y+7,9.5,Deck.cyan,'center',b.r*2-6);
+    }
   }
 }
 function drawRotate(dx, w, h) {

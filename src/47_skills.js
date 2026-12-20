@@ -76,7 +76,7 @@ function pickCard(i) {
   G.pendingLv--; G.cards = null; Audio.setMuffle(false);
   if (G.pendingLv > 0) openLevelUp();
 }
-function cardRects() { const w = 128, h = 112, gap = 12, x0 = Math.round(VW / 2 - (w * 3 + gap * 2) / 2), y = 84; return [0, 1, 2].map(i => ({ x: x0 + i * (w + gap), y, w, h })); }
+function cardRects() { const w = Math.min(162, Math.floor((VW-48)/3)), h = 125, gap = 12, x0 = Math.round(VW / 2 - (w * 3 + gap * 2) / 2), y = 84; return [0, 1, 2].map(i => ({ x: x0 + i * (w + gap), y, w, h })); }
 function updateLevelUp(dt) {
   G.cardT += dt; const I = Input, R = cardRects();
   G.cardHover = -1; R.forEach((r, i) => { if (i < G.cards.length && inRect(I.vx, I.vy, r)) G.cardHover = i; });
@@ -183,7 +183,7 @@ function skillLights(L) {
 }
 // ---- level-up modal
 function drawLevelUp(ctx, t) {
-  ctx.globalAlpha = 0.6; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.6); ctx.globalAlpha = 1;
+  Deck.dim(ctx);
   const k = Math.min(1, G.cardT * 4);
   const hm = G.cardMode === 'helper';
   text(ctx, hm ? 'HELPER BEACON' : 'LEVEL UP!', VW / 2, 40 - Math.round((1 - k) * 10), Math.floor(t * 6) % 2 ? C.OR3 : C.BTC, 'c', 3);
@@ -191,7 +191,7 @@ function drawLevelUp(ctx, t) {
   cardRects().forEach((r, i) => {
     const c = G.cards[i]; if (!c) return;
     const info = cardInfo(c), hov = G.cardHover === i, y = r.y - (hov ? 3 : 0) + Math.round((1 - k) * 20 * (i + 1));
-    panel(ctx, r.x, y, r.w, r.h, hov || (c.kind === 'evo' && Math.floor(t * 6) % 2) ? C.OR3 : c.kind === 'skill' || c.kind === 'evo' ? C.BTC : c.kind === 'wpn' ? C.CY : C.SL5, hov ? C.MID : C.K, 0.96);
+    Deck.plate(ctx,{...r,y},hov?Deck.raised:Deck.inset,hov?Deck.orange:PAL[info.col]);
     if (!Touch.on) text(ctx, '[' + (i + 1) + ']', r.x + 5, y + 5, C.SL5);
     // icon
     const ix = r.x + r.w / 2, iy = y + 30;
@@ -205,14 +205,14 @@ function drawLevelUp(ctx, t) {
     else if (c.id === 'nova') { ctx.fillStyle = PAL[C.CY]; pxRing(ctx, ix, iy, 12, 0.62); ctx.fillStyle = PAL[C.CY2]; pxRing(ctx, ix, iy, 7, 0.62); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(ix, iy, 1, 1); }
     else if (c.kind === 'pas') { const ico = { hp: ATLAS.fx.icoHeart, spd: ATLAS.fx.icoShield, mag: ATLAS.fx.icoCoin, arm: ATLAS.fx.icoShield, rate: ATLAS.fx.icoNode, crit: ATLAS.fx.icoCoin }[c.id]; ctx.drawImage(ico, ix - 4, iy - 4); }
     else ctx.drawImage(ATLAS.fx.icoCoin, ix - 4, iy - 4);
-    text(ctx, info.name, ix, y + 48, info.col, 'c');
-    text(ctx, info.tag, ix, y + 58, c.kind === 'skill' && info.tag === 'NEW SKILL' ? C.GR2 : C.SL6, 'c');
-    ctx.fillStyle = PAL[C.SL2]; ctx.fillRect(r.x + 8, y + 68, r.w - 16, 1);
-    info.desc.forEach((l, j) => text(ctx, l, ix, y + 73 + j * 10, C.PALE, 'c'));
+    Deck.type(ctx,info.name,ix,y+52,11,PAL[info.col],'center',r.w-10);
+    Deck.type(ctx,info.tag,ix,y+66,9.5,Deck.cyan,'center',r.w-10);
+    Deck.rect(ctx,r.x+8,y+74,r.w-16,1,Deck.edge);
+    info.desc.forEach((l,j)=>Deck.type(ctx,l,ix,y+82+j*13,9.5,Deck.ink,'center',r.w-9));
     // level pips
     if (c.kind === 'helper') return;
     const lv = c.kind === 'evo' ? MAXL : c.kind === 'skill' ? (G.player.skills[c.id] || 0) : c.kind === 'wpn' ? G.player.wl[c.id] : c.kind === 'pas' ? (G.player.pas[c.id] || 0) : 0;
     for (let j = 0; j < MAXL; j++) { ctx.fillStyle = PAL[j < lv ? info.col : j === lv ? (Math.floor(t * 4) % 2 ? C.WHITE : C.SL3) : C.SL2]; ctx.fillRect(ix - 14 + j * 6, y + r.h - 7, 4, 3); }
   });
-  text(ctx, Touch.on ? 'TAP A CARD' : 'CLICK A CARD OR PRESS 1-3', VW / 2, 206, C.SL6, 'c');
+  text(ctx, Touch.on ? 'TAP A CARD' : 'CLICK A CARD OR PRESS 1-3', VW / 2, 221, C.PALE, 'c');
 }

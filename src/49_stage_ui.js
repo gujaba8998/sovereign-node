@@ -1,7 +1,7 @@
 // ============================================================================
 // Country select screen + per-stage weather
 // ============================================================================
-const STAGE_UI = { x0: Math.round((VW - 458) / 2), y: 24, w: 110, h: 170, gap: 6, back: { x: 8, y: 5, w: 52, h: 14 } };
+const STAGE_UI = { x0: 9, y:39, w:Math.floor((VW-36)/4), h:177, gap:6, back:{x:9,y:6,w:72,h:26} };
 const stageRect = i => ({ x: STAGE_UI.x0 + i * (STAGE_UI.w + STAGE_UI.gap), y: STAGE_UI.y, w: STAGE_UI.w, h: STAGE_UI.h });
 function updateStages() {
   const I = Input;
@@ -28,48 +28,50 @@ function stageSky(i, w, h) {
   return (SKY_CACHE[i] = p.toCanvas());
 }
 function drawStages(ctx, t) {
-  ctx.globalAlpha = 0.7; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.7); ctx.globalAlpha = 1;
-  text(ctx, 'CHOOSE YOUR JURISDICTION', VW / 2, 8, C.OR2, 'c');
-  button(ctx, STAGE_UI.back, 'BACK', false, C.CY1);
+  const D=Deck;
+  D.dim(ctx);
+  D.type(ctx,'CHOOSE YOUR JURISDICTION',VW/2,19,14,D.ink,'center',VW-192);
+  D.action(ctx,STAGE_UI.back,'BACK');
   const sel = G.stageSel === undefined ? 0 : G.stageSel, sb = Meta.d.sbest || {};
   STAGES.forEach((st, i) => {
     const r = stageRect(i), on = i === sel;
-    panel(ctx, r.x, r.y, r.w, r.h, on ? C.OR3 : C.SL3, on ? C.BR1 : C.K, 0.95);
+    D.plate(ctx,r,on?D.raised:D.inset,on?D.orange:D.edge);
     // landmark window
     const wx = r.x + 4, wy = r.y + 4, ww = r.w - 8, wh = 96;
     ctx.drawImage(stageSky(i, ww, wh), wx, wy);
     for (let k = 0; k < 12; k++) { ctx.fillStyle = PAL[(k + Math.floor(t * 2)) % 5 ? C.SL5 : C.WHITE]; ctx.fillRect(wx + (k * 37 + i * 11) % ww, wy + (k * 23) % 40, 1, 1); }
-    const L = ATLAS.stage[st.landmark], fy = wy + Math.max(wh - 2, Math.min(L.h + 4, wh + 60));
+    const L=ATLAS.stage[st.landmark], scale=Math.min(1,(wh-7)/L.h);
+    const lw=Math.round(L.w*scale), lh=Math.round(L.h*scale);
+    const lx=wx+Math.round((ww-lw)/2), ly=wy+wh-lh-2;
     ctx.save(); ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip();
     ctx.fillStyle = PAL[C.SL1]; ctx.fillRect(wx, wy + wh - 4, ww, 4);
-    drawSpr(ctx, L, wx + ww / 2, fy); drawSprE(ctx, L, wx + ww / 2, fy);
+    ctx.save(); ctx.globalCompositeOperation='lighter';
+    Visual.glow(ctx,wx+ww/2,wy+70,District.themes[st.id].light,59,0.53);
+    ctx.restore();
+    ctx.drawImage(L.c,lx,ly,lw,lh);
+    if(L.e)ctx.drawImage(L.e,lx,ly,lw,lh);
     if (st.weather === 'sakura') for (let k = 0; k < 14; k++) { ctx.fillStyle = PAL[k % 3 ? C.PNK : C.WHITE]; ctx.fillRect(wx + ((k * 29 + t * 14) % ww), wy + ((k * 17 + t * 22) % wh), 2, 1); }
     if (st.weather === 'snow') for (let k = 0; k < 24; k++) { ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(wx + ((k * 31 + Math.sin(t + k) * 3) % ww + ww) % ww, wy + ((k * 13 + t * 18) % wh), 1, 1); }
     if (st.weather === 'embers') for (let k = 0; k < 14; k++) { ctx.fillStyle = PAL[k % 2 ? C.OR2 : C.BTC]; ctx.fillRect(wx + (k * 23) % ww, wy + wh - ((k * 19 + t * 16) % wh), 1, 1); }
     if (st.weather === 'rain') for (let k = 0; k < 20; k++) { ctx.fillStyle = PAL[C.SL5]; const x = wx + (k * 27) % ww, y = wy + ((k * 31 + t * 160) % wh); ctx.fillRect(x, y, 1, 3); }
     ctx.restore();
     ctx.fillStyle = PAL[on ? C.OR2 : C.SL3]; ctx.fillRect(wx, wy + wh, ww, 1);
-    // flag + names
-    ctx.drawImage(ATLAS.stage.flag[st.flag], r.x + 4, r.y + 104);
-    if ((Meta.d.stars || {})[st.id]) drawStar(ctx, r.x + r.w - 10, r.y + 6, true, t);
-    const split = st.name.length > 8 && !TH_RE.test(tr(st.name));
-    text(ctx, split ? st.name.split(' ')[0] : st.name, r.x + 33, r.y + 105, on ? C.WHITE : C.PALE);
-    if (split) text(ctx, st.name.split(' ').slice(1).join(' '), r.x + 33, r.y + 114, on ? C.WHITE : C.PALE);
-    text(ctx, st.city, r.x + 6, r.y + 126, C.SL6);
-    text(ctx, 'RISK ' + '*'.repeat(i + 1), r.x + 6, r.y + 138, [C.GR, C.OR2, C.BTC, C.RD2][i]);
-    text(ctx, 'BEST W' + (sb[st.id] || 0), r.x + 6, r.y + 150, C.CY2);
-    if (on && Math.floor(t * 2) % 2 === 0) text(ctx, Touch.on ? 'TAP TO DEPLOY' : 'ENTER / CLICK', r.x + r.w / 2, r.y + 160, C.OR3, 'c');
+    const cx=r.x+r.w/2, y=r.y, pad=r.x+7, end=r.x+r.w-7;
+    ctx.drawImage(ATLAS.stage.flag[st.flag],pad,y+8);
+    if ((Meta.d.stars || {})[st.id]) drawStar(ctx,end-4,y+13,true,t);
+    D.type(ctx,st.name,cx,y+112,12,on?D.orange:D.ink,'center',r.w-10);
+    D.type(ctx,st.city,cx,y+126,9.5,D.soft,'center',r.w-12);
+    D.type(ctx,st.perk,cx,y+142,9.5,D.cyan,'center',r.w-10);
+    const col=[D.good,D.orange,'#ff9954',D.warn][i];
+    for(let j=0;j<4;j++) D.rect(ctx,pad+j*6,y+166-j*2,4,4+j*2,j<=i?col:D.edge);
+    D.type(ctx,'BEST W'+(sb[st.id]||0),end,y+163,9.5,D.soft,'right',r.w-42);
+    if(on) D.rect(ctx,r.x+4,y+r.h-3,r.w-8,2,D.orange);
   });
-  // info bar for the highlighted country
-  const st = STAGES[sel];
-  panel(ctx, 8, 200, VW - 16, 62, C.OR1, C.K, 0.92);
-  text(ctx, st.name + ' - ' + st.city, 16, 206, C.OR3);
-  text(ctx, st.tag, 16, 218, C.PALE);
-  text(ctx, 'PERK ' + st.perk, 16, 230, C.GR2);
-  text(ctx, 'WAVE 10 BOSS ' + BOSS_LABEL[st.bigs[0]] + '   WAVE 5 MONEY PRINTER', 16, 242, C.MAG);
-  text(ctx, 'NEW HOSTILES  SCAM COINS (RUG PULL)  HACKERS (CRYPTOJACK)', 16, 252, C.SL6);
+  const st=STAGES[sel];
+  D.type(ctx,st.tag,10,231,10,D.ink,'left',VW-151);
+  D.type(ctx,'WAVE 10 BOSS '+BOSS_LABEL[st.bigs[0]]+'   WAVE 5 MONEY PRINTER',10,249,9.5,D.soft,'left',VW-151);
+  D.type(ctx,Touch.on?'TAP TO DEPLOY':'ENTER / CLICK',VW-11,240,11,D.orange,'right',124);
 }
-
 // ---- weather particles (screen space). Returns true when rain should be skipped.
 const WX = { kind: null, p: [] };
 function drawWeather(ctx, camX, camY, t, kind) {

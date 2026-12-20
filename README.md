@@ -144,3 +144,12 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - On a keyboard, use the arrow keys to edit, **R** to turn, **Enter** to apply and **Esc** to cancel. All 625 combinations are cosmetic. Your selection stays in this browser under `sovereign-node-outfit-v1`. Helmet and armor purchases still work independently.
 - Scenery is painted into the existing floor once per district. Low skips projected scenery shadows, reflected lantern streaks and large weather glows. Auto reduces effects as frame times rise or the crowd grows.
 - Run `node qa/districts.js` with Playwright after building. Set `SHOTS=1` to save previews under `dist/`. The optional last argument in `node qa/render-bench.js dist/index.html auto minigun quantum 3` selects Thailand (0), Japan (1), El Salvador (2) or the USA (3).
+
+## v26 — Command Deck
+
+- Start a run from the new skyline menu. **Controls** or **H** opens the guide. The country cards show each location's perk, difficulty and best wave. The wardrobe, level choices, victory and results screens have updated controls.
+- Health, ammo, reload progress and weapon slots sit together. The wave, boss health and key crack meter appear in the middle. Time and weather sit beside the wallet. The lower panel shows node health and shield, expanding as you build the network.
+- Between waves, open **Shop** or press **Tab**. Pick **Arsenal**, **Gear** or **Upgrades**. Select an item to see its effects, price and any shortfall. **Buy** confirms the purchase. The countdown pauses while the shop is open. **Close** returns to the field. **Deploy** starts the next wave.
+- In the shop, use **A/D** or **1–3** to change tabs, the arrow keys or wheel to select, **Space** to buy, **Enter** to deploy and **Esc** to close. The Cold Vault also uses a separate buy button. A dragged or cancelled store tap does not spend sats.
+- The skyline and item art are cached. Interface labels use the bundled font at display resolution in English and Thai. The existing FX presets, game balance and local save keys stay in place.
+- After building, run `node qa/menus.js` with the same Playwright setup as the other tests. Set `SHOTS=1` to capture the menu states. The tests use isolated saves and controlled scenarios on 568 × 320 and 844 × 390 touch viewports and a 960 × 540 desktop viewport.

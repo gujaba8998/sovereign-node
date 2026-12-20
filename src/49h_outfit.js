@@ -122,10 +122,11 @@ const Outfit = {
   },
   draw(g,t) {
     const m = this.center, x = m-135, b = this.controls;
-    panel(g,m-224,14,448,240,C.CY1,C.MID,0.98);
-    text(g,'OPERATOR',m-210,26,C.OR2);
-    text(g,this.temporary ? 'SESSION ONLY' : 'COSMETIC ONLY',m+210,26,C.SL6,'r');
-    panel(g,x-76,45,152,138,C.SL3,C.K,1);
+    g.drawImage(Deck.skyline(),0,0); Deck.dim(g);
+    Deck.plate(g,{x:m-224,y:12,w:448,h:242},Deck.base,Deck.edge);
+    Deck.type(g,'OPERATOR',m-210,28,13,Deck.orange);
+    Deck.type(g,this.temporary?'SESSION ONLY':'COSMETIC ONLY',m+210,28,10,Deck.soft,'right');
+    Deck.plate(g,{x:x-76,y:45,w:152,h:138},Deck.inset,Deck.edge);
     g.save(); g.globalCompositeOperation = 'lighter';
     Visual.glow(g,x,121,'#176ca1',75,0.66);
     g.restore();
@@ -137,12 +138,12 @@ const Outfit = {
     drawSpr(g,this.frames[tick],0,0,flip);
     g.restore();
     for (let r=0;r<4;r++) {
-      text(g,this.labels[r],m-42,48+r*41,this.row===r ? C.OR2 : C.PALE);
+      Deck.type(g,this.labels[r],m-42,51+r*41,9.5,this.row===r?Deck.orange:Deck.soft);
       for (let i=0;i<5;i++) {
         const rect = this.cell(r,i), on = this.draft[this.rows[r]]===i;
         const {x,y,w,h} = rect;
-        panel(g,x,y,w,h,on ? C.OR2 : C.SL4,on ? C.BR1 : C.SL1,1);
-        if (!r) text(g,this.styles[i],x+23,y+10,on ? C.OR3 : C.PALE,'c');
+        Deck.plate(g,rect,on?Deck.raised:Deck.inset,on?Deck.orange:Deck.edge);
+        if (!r) Deck.type(g,this.styles[i],x+23,y+14,9,on?Deck.orange:Deck.ink,'center',w-11);
         else {
           const ramp = (r===1 ? this.suits : this.colors)[i];
           for (let j=0; j<3; j++) {
@@ -156,10 +157,10 @@ const Outfit = {
         }
       }
     }
-    button(g,b.rotate,'TURN',false,C.CY1);
-    button(g,b.reset,'DEFAULT',false,C.SL5);
-    button(g,b.cancel,'CANCEL',false,C.SL6);
-    button(g,b.apply,'APPLY',true);
+    Deck.action(g,b.rotate,'TURN','active');
+    Deck.action(g,b.reset,'DEFAULT');
+    Deck.action(g,b.cancel,'CANCEL');
+    Deck.action(g,b.apply,'APPLY','main');
     if (!Touch.on) text(g,'ARROWS TO EDIT   R TO TURN   ENTER TO APPLY   ESC TO CANCEL',m,258,C.PALE,'c');
   }
 };

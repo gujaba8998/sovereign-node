@@ -1,7 +1,7 @@
 # HANDOFF — Sovereign Node
 
 Context for whoever (human or AI) picks this up next. Rules and how-to are in [`CLAUDE.md`](CLAUDE.md); this file is the
-*why*: what was asked, what was decided, and what is still open. Last updated 2026-12-20 (state: v25).
+*why*: what was asked, what was decided, and what is still open. Last updated 2026-12-20 (state: v26).
 
 ## What the game is
 
@@ -61,7 +61,8 @@ Notes that are easy to get wrong:
 | v23 | aa136b8 | Combat Effects. Seven distinct weapon effects, improved skill visuals and segmented ammo gauges. One CPU-backed atlas and a bounded impact pool. See `qa/combat.js` for mobile auto-aim coverage. |
 | v24 | 2e96ef9 | Nemesis Rising. Updated all hostile sprites and boss phases, added regional storm armour, longer moving orange mantle, cached hostile shots and radar, ground markers and attack effects. Run `qa/threats.js` for controlled attack scenarios. |
 | v24.1 | 6c31aff | Depth fix. The operator is drawn after lighting for readability, so props and nodes in front now cut it out and show a cyan x-ray silhouette (v21 behaviour restored). `qa/visual.js` exits fullscreen before the rotation check and asserts occlusion. |
-| v25 | Living Districts | District-specific plazas, changing light, weather and water. Title screen wardrobe (C) has 625 combinations and uses `sovereign-node-outfit-v1`. Atlas sprites are rebuilt on apply. Run `qa/districts.js` to check persistence and framing. |
+| v25 | 4a7e534 | Living Districts. District-specific plazas, changing light, weather and water. Title screen wardrobe (C) has 625 combinations and uses `sovereign-node-outfit-v1`. Atlas sprites are rebuilt on apply. Run `qa/districts.js` to check persistence and framing. |
+| v26 | Command Deck | New title, stage cards, wardrobe, vault, level picks, results, HUD and mobile controls. The shop has three tabs and an explicit Buy action. `qa/menus.js` exercises all 18 products, purchase limits, gestures, keyboard, vault persistence and modal transitions. |
 
 Systems that were removed on purpose (don't bring back without asking): pre-run helper select screen (replaced by Helper
 Beacons; `openCrewSel` now just starts the run), Tum on a fixed even-wave schedule, bleeped P'Chit catchphrase.
@@ -70,7 +71,7 @@ Beacons; `openCrewSel` now just starts the run), Tum on a fixed even-wave schedu
 
 1. **No outside playtest yet.** All difficulty feedback is from the owner, who knows the game. Get 3-5 other players before more balance changes.
 2. **v20 stutter fix not confirmed** on the owner's Windows machine.
-3. Run v25 on physical Android devices for a full run. Compare Auto and Low during waves 15–21 and check touch, heat, stability and Thai text. The desktop touch simulation does not measure device thermals.
+3. Run v26 on physical Android devices for a full run. Compare Auto and Low during waves 15–21 and check touch, heat, stability and Thai text. The desktop touch simulation does not measure device thermals.
 4. QA bot (`qa/smoke.js`) is dumb; use it for crash checks only. Earlier sessions also used a fast `G.update` loop sim and a CDP CPU-throttled profiler; those scripts were never committed, so rebuild them if needed.
 5. Paid unlocks via Lightning would need a server (LNbits/BTCPay) and a Thai legal check.
 6. itch.io release not done. LICENSE names GitHub Pages as the only official link; add itch.io there if it ships.
