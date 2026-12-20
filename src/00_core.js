@@ -6,7 +6,11 @@ const TS = 16, MAP = 52, WORLD = MAP * TS, VH = 270;
 // the original 576px district is centred horizontally in the bigger map: OX shifts its local coordinates
 const OX = 128;
 // effective device pixel ratio: phones cap the display buffer at ~1600px wide to save GPU memory
-const EDPR = () => Math.min(window.devicePixelRatio || 1, IS_TOUCH ? Math.max(1, 1600 / Math.max(innerWidth, innerHeight)) : 4);
+function EDPR() {
+  // Fixed in Auto so that a quality change cannot move the touch targets mid-gesture.
+  const cap = IS_TOUCH ? ({ auto: 1280, high: 1600, medium: 1280, low: 960 })[Quality.mode] : 0;
+  return Math.min(window.devicePixelRatio || 1, cap ? cap / Math.max(innerWidth, innerHeight) : 4);
+}
 const md = (a, m) => ((a % m) + m) % m;
 // phones: coarse pointer. Widen the virtual screen to the phone's aspect (up to the whole map width) so there are no black side bars.
 const IS_TOUCH = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();

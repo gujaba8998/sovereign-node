@@ -7,7 +7,7 @@ Pixel-art cypherpunk action-survival game about Bitcoin. Defend your hidden full
 ## Controls
 **Phone/tablet (landscape):** left-side virtual stick moves; aim and fire are automatic at the nearest hostile; buttons for EMP baton, EMP grenade, weapon swap, shop and deploy.
 
-**Desktop:** WASD move · Mouse aim · LMB fire · RMB/Space EMP baton shove · R reload · 1-4 / wheel switch weapon · Q EMP grenade · E/Tab terminal between waves · Enter deploy next wave
+**Desktop:** WASD move · Mouse aim · LMB fire · RMB/Space EMP baton shove · R reload · 1-7 / wheel switch weapon · Q EMP grenade · E/Tab terminal between waves · Enter deploy next wave
 
 ## Meta-progression
 Every run banks sats into the **Cold Vault** (saved in your browser). Spend them on permanent upgrades from the title screen: might, vitality, guard, greed, growth, hashpower, seed capital, node armor, fast reboot, nonce luck.
@@ -110,3 +110,10 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 
 ## v21 — Mor Ek
 - **Mor Ek** (`src/44c_ek.js`): dentist helper in the Helper Beacon pool. Every 1.6 s drills the toughest foe in range (bosses first): "ARMOUR OFF!" = +35% damage taken for 8 s. Cameo link `?helper=ek`. Lines in `EK_LINES`.
+
+## v22 — Visual Remaster
+- Eight facing directions for the operator, animated scarf, bright silhouette, rotating HODL drone blades and directional shadows.
+- Reworked node core and circuit traces, glowing streetlights, rain reflections, puddle rings, mist, lightning, EMP swings and orbit trails. Enemy shots remain visible over the player.
+- On the title screen or in the shop, tap **FX** or press **B** to cycle **Auto → High → Medium → Low**. This preference is saved locally under `sovereign-node-quality`. Existing Cold Vault saves keep their keys.
+- Auto starts at Medium on touch and High on desktop. Frame times and swarm size adjust cosmetic effects. Low keeps danger markers, incoming shots and the player outline while cutting decorative particles, reflections and lights.
+- For QA, run `node build.js` then `node qa/visual.js` and `node qa/render-bench.js` with the same Playwright setup as the smoke test. The benchmark reports simulation and drawing times in headless Chrome. Physical phone performance must be checked separately.

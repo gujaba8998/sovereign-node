@@ -79,11 +79,6 @@ class Pnt {
     }
     x.putImageData(im, 0, 0); return emissive && !any ? null : c;
   }
-  whiteCanvas(col = C.WHITE) {
-    const [c, x] = mkCanvas(this.w, this.h); const im = x.createImageData(this.w, this.h); const p = PRGB[col];
-    for (let i = 0; i < this.d.length; i++) if (this.d[i] >= 0) { im.data[i * 4] = p[0]; im.data[i * 4 + 1] = p[1]; im.data[i * 4 + 2] = p[2]; im.data[i * 4 + 3] = 255; }
-    x.putImageData(im, 0, 0); return c;
-  }
 }
 
 // Sprite = canvas + flipped + emissive + white silhouette, anchored at feet
@@ -92,8 +87,20 @@ function mkSpr(p, ox, oy) {
   return {
     w: p.w, h: p.h, ox, oy,
     c: p.toCanvas(), f: f.toCanvas(), e: p.toCanvas(true), ef: f.toCanvas(true),
-    wc: p.whiteCanvas(), wf: f.whiteCanvas(), xc: p.whiteCanvas(C.CY), xf: f.whiteCanvas(C.CY),
+    // Most props never flash. Bake silhouettes only on first use.
+    get wc() { return spriteMask(this, 'wc', this.c, C.WHITE); },
+    get wf() { return spriteMask(this, 'wf', this.f, C.WHITE); },
+    get xc() { return spriteMask(this, 'xc', this.c, C.CY); },
+    get xf() { return spriteMask(this, 'xf', this.f, C.CY); },
   };
+}
+function spriteMask(sprite, key, src, col) {
+  const [canvas, ctx] = mkCanvas(sprite.w, sprite.h);
+  ctx.drawImage(src, 0, 0);
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = PAL[col]; ctx.fillRect(0, 0, sprite.w, sprite.h);
+  Object.defineProperty(sprite, key, { value: canvas, enumerable: true });
+  return canvas;
 }
 // draw sprite at foot position (integer snapped). mode: 0 normal, 1 white flash
 function drawSpr(ctx, s, x, y, flip = false, white = false) {
@@ -142,8 +149,22 @@ function paintPlayer(dir, frame, running, helmet, armor) {
   const pants = [C.K, C.MID, C.SL1, C.SL2], boot = [C.K, C.MID, C.SL3];
   const jacket = armor ? [C.SL3, C.SL4, C.SL5, C.SL6, C.PALE] : [C.SL1, C.SL2, C.SL3, C.SL4, C.SL5];
   const ph = frame / 6 * Math.PI * 2;
+  // 0 south, 1 north, 2 east, 3 southeast, 4 northeast. Mirror 2-4 for west.
+  const diagonal = dir >= 3, facingAway = dir === 1 || dir === 4;
   // ---- LEGS
-  if (dir === 2) {
+  if (diagonal) {
+    const stride = running ? Math.sin(ph) : 0;
+    for (const side of [1, -1]) {
+      const s = side * stride, lift = running ? Math.round(Math.max(0, Math.cos(ph) * side) * 2) : 0;
+      const ankle = cx + side * 2 + Math.round(s * 2);
+      const heel = foot - 1 - lift - (side === (facingAway ? -1 : 1) ? 1 : 0);
+      const knee = cx + side * 2 + Math.round(s);
+      p.thick(cx + side * 2, hip, knee, hip + 3, C.SL2, C.MID);
+      p.thick(knee, hip + 3, ankle, heel - 1, C.SL3, C.SL1);
+      p.rect(ankle - 1, heel - 1, 4, 2, C.MID);
+      p.set(ankle + 2, heel - 1, C.SL4);
+    }
+  } else if (dir === 2) {
     const leg = (phase, back) => {
       const s = running ? Math.sin(phase) : 0, cph = running ? Math.cos(phase) : -1;
       const fx = cx + Math.round(s * 3.5), lift = Math.round(Math.max(0, cph) * 2.5);
@@ -170,7 +191,7 @@ function paintPlayer(dir, frame, running, helmet, armor) {
   };
   if (dir !== 0) pack();
   // ---- TORSO
-  const tw = dir === 2 ? 7 : 10, tx = cx - Math.floor(tw / 2);
+  const tw = dir === 2 ? 7 : diagonal ? 8 : 10, tx = cx - Math.floor(tw / 2);
   p.boxH(tx, tTop, tw, hip - tTop + 1, jacket);
   p.clear(tx, tTop); p.clear(tx + tw - 1, tTop);
   for (let i = 0; i < tw; i++) p.set(tx + i, hip, C.K); // belt
@@ -186,6 +207,21 @@ function paintPlayer(dir, frame, running, helmet, armor) {
     p.boxH(tx + tw, tTop + 1, 2, 5, jacket);
   } else {
     p.boxH(cx - 2, tTop + 2, 3, 5, jacket);
+  }
+  if (diagonal) {
+    // Asymmetric shoulder, forward glove and radio pack in three-quarter views.
+    p.boxH(cx - 6, tTop, 4, 7, armor ? R.metal : R.slate);
+    p.line(cx - 6, tTop, cx - 6, tTop - 4, C.SL4);
+    p.set(cx - 6, tTop - 5, C.BTC, true);
+    p.boxH(cx + 2, tTop + 2, 4, facingAway ? 3 : 5, jacket);
+    p.rect(cx + 4, tTop + (facingAway ? 1 : 5), 2, 2, C.SL5);
+    if (facingAway) {
+      p.boxH(cx - 4, tTop + 2, 6, 5, R.slate);
+      p.glow = true; p.line(cx - 3, tTop + 4, cx, tTop + 4, C.CY); p.glow = false;
+    } else {
+      p.line(cx + 1, tTop + 1, cx + 1, hip - 1, C.MID);
+      p.set(cx + 1, hip, C.BTC);
+    }
   }
   // orange scarf (bitcoin) — flaps on side view
   for (let i = -2; i <= 1; i++) p.set(cx + i, tTop, Pnt.rampAt(R.btc, 0.6 - i * 0.15, cx + i, tTop));
@@ -204,6 +240,29 @@ function paintPlayer(dir, frame, running, helmet, armor) {
     if (dir === 2) { p.rect(cx + 2, hy - 1, 3, 4, C.K); p.glow = true; p.set(cx + 3, hy, C.OR2); p.glow = false; p.set(cx - 3, hy + 3, C.SL2); }
     if (dir === 1) { p.line(cx, hy - 3, cx, hy + 3, C.MID); }
   }
+  if (diagonal) {
+    if (facingAway) {
+      p.line(cx - 1, hy - 3, cx - 1, hy + 2, C.SL4);
+      p.set(cx + 4, hy, helmet ? C.CY : C.OR2, true);
+      p.line(cx + 2, hy + 3, cx + 4, hy + 1, C.SL5);
+    } else {
+      p.rect(cx, hy - 1, 5, 4, C.K);
+      p.set(cx + 1, hy, C.OR2, true); p.set(cx + 4, hy, C.BTC, true);
+      if (helmet) { p.rect(cx, hy, 5, 2, C.CY1); p.glow = true; p.line(cx, hy, cx + 4, hy, C.CY2); p.glow = false; }
+    }
+  }
+  // Sew the scarf into the baked frames rather than drawing over the gun.
+  p.glow = true;
+  const collar = hy + 4;
+  p.line(cx - 3, collar, cx + 2, collar, C.BTC);
+  p.line(cx - 2, collar, cx, collar, C.OR3);
+  if (dir >= 2 || running) {
+    const flutter = running ? Math.round(Math.sin(ph) * 1.6) : frame >= 2 ? 1 : 0;
+    p.line(cx - 2, collar + 1, cx - 6, collar + 2, C.BTC);
+    p.line(cx - 6, collar + 2, cx - 9, collar + 1 + flutter, C.OR1);
+    p.line(cx - 4, collar + 2, cx - 7, collar + 3 + flutter, C.BTC);
+  }
+  p.glow = false;
   return p.outline(C.K);
 }
 
@@ -211,7 +270,7 @@ function bakePlayer() {
   const out = {};
   for (let hm = 0; hm < 2; hm++) for (let ar = 0; ar < 2; ar++) {
     const set = []; // [dir][anim]
-    for (let d = 0; d < 3; d++) {
+    for (let d = 0; d < 5; d++) {
       set[d] = { idle: [], run: [] };
       for (let f = 0; f < 4; f++) set[d].idle.push(mkSpr(paintPlayer(d, f, false, hm, ar), 11, 25));
       for (let f = 0; f < 6; f++) set[d].run.push(mkSpr(paintPlayer(d, f, true, hm, ar), 11, 25));
@@ -375,16 +434,16 @@ function paintNode() {
   p.block(10, 6, 32, 6, 40, R.metal, [C.MID, C.SL1, C.SL2, C.SL3, C.SL4]);
   // side intakes
   for (let y = 16; y < 44; y += 3) { p.line(12, y, 17, y, C.K); p.line(35, y, 40, y, C.K); }
-  // core window
+  // Backlit inset, dark enamel and warm double-stroke Bitcoin glyph.
   p.rect(18, 16, 16, 24, C.K);
   p.glow = true;
-  for (let y = 17; y < 39; y++) for (let x = 19; x < 33; x++) {
-    const d = Math.hypot(x - cx + 0.5, (y - 28) * 0.8) / 10;
-    p.set(x, y, Pnt.rampAt([C.BR1, C.OR1, C.BTC, C.OR2, C.OR3], 1 - d, x, y));
-  }
-  // ₿ glyph inside core
-  const B = ['0101000', '1111100', '0100010', '0111100', '0100010', '0100010', '1111100', '0101000'];
-  B.forEach((r, j) => { for (let i = 0; i < 7; i++) if (r[i] === '1') p.set(23 + i, 24 + j, C.OR3); });
+  p.rect(19, 18, 14, 20, C.OR1);
+  p.rect(20, 19, 12, 18, C.OR2);
+  p.rect(21, 20, 10, 16, C.BR1);
+  const glyph = [40,40,252,70,67,70,124,70,67,67,70,252,40,40];
+  glyph.forEach((bits, j) => {
+    for (let i = 0; i < 8; i++) if (bits & (128 >> i)) p.set(22 + i, 21 + j, C.OR3);
+  });
   // status LEDs
   for (let i = 0; i < 6; i++) p.set(13 + i * 5, 10, i % 2 ? C.CY : C.GR);
   p.glow = false;

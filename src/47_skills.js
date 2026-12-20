@@ -154,6 +154,16 @@ function drawSkills(ctx, t) {
     const n = p.evo.orbs ? 6 : S.orbs + 1, r = 24 + S.orbs * 2 + (p.evo.orbs ? 10 : 0);
     for (let i = 0; i < n; i++) {
       const a = k.orbA + i / n * Math.PI * 2, ox = p.x + Math.cos(a) * r, oy = p.y - 4 + Math.sin(a) * r * 0.62;
+      if (Visual.level) {
+        // Short amber trail marks the direction of orbit without hiding incoming fire.
+        ctx.fillStyle = PAL[p.evo.orbs ? C.OR3 : C.BTC];
+        for (let j = 1; j <= Visual.level * 3; j++) {
+          const lag = a - j * 0.065;
+          ctx.globalAlpha = (7 - j) * 0.12;
+          ctx.fillRect(Math.round(p.x + Math.cos(lag) * r), Math.round(p.y - 4 + Math.sin(lag) * r * 0.62), 2, j < 4 ? 2 : 1);
+        }
+        ctx.globalAlpha = 1;
+      }
       const s = ATLAS.fx.coin[Math.floor(t * 12 + i) % 4]; drawSpr(ctx, s, ox, oy); drawSprE(ctx, s, ox, oy);
       ctx.fillStyle = PAL[C.OR1]; ctx.fillRect(Math.round(ox - Math.cos(a - 0.3) * 4), Math.round(oy - 3 - Math.sin(a - 0.3) * 3), 1, 1);
     }

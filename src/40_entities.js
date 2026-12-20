@@ -13,7 +13,7 @@ const WEAPON_ORDER = ['pistol', 'smg', 'shotgun', 'rail'];
 // FX helpers
 // ---------------------------------------------------------------------------
 const FX = {
-  part(o) { if (G.parts.length < (IS_TOUCH ? 400 : 600)) G.parts.push(Object.assign({ z: 0, vz: 0, g: 0, drag: 0.9, life: 0.5, max: 0.5, col: C.WHITE, em: false, size: 1 }, o)); },
+  part(o) { if (G.parts.length < Quality.particles) G.parts.push(Object.assign({ z: 0, vz: 0, g: 0, drag: 0.9, life: 0.5, max: 0.5, col: C.WHITE, em: false, size: 1 }, o)); },
   sparks(x, y, z, n, cols, spd = 90, dir = null, spread = Math.PI) {
     for (let i = 0; i < n; i++) {
       const a = dir === null ? rnd(0, Math.PI * 2) : dir + rnd(-spread, spread), s = rnd(0.3, 1) * spd;
@@ -89,7 +89,8 @@ function updatePlayer(p, dt) {
     I.wx = gx + Math.cos(p.aim) * 50; I.wy = gy + Math.sin(p.aim) * 50;
   } else p.aim = Math.atan2(I.wy - gy, I.wx - gx);
   const s = Math.sin(p.aim), c = Math.cos(p.aim);
-  p.dir = s < -0.72 ? 1 : s > 0.72 ? 0 : 2; p.flip = c < 0;
+  p.dir = Math.abs(s) < 0.382683 ? 2 : Math.abs(c) < 0.382683 ? (s < 0 ? 1 : 0) : (s < 0 ? 4 : 3);
+  p.flip = p.dir >= 2 && c < 0;
   // timers
   p.cd -= dt; p.meleeCd -= dt; p.meleeT -= dt; p.inv -= dt; p.recoil = Math.max(0, p.recoil - dt * 30); p.muzzle -= dt;
   if (p.flash > 0) p.flash--;
@@ -114,8 +115,12 @@ function updatePlayer(p, dt) {
 }
 function startReload(p) { const W = WEAPONS[p.weapon]; p.reloading = p.reloadMax = W.reload * p.reloadMult; Audio.reload(); }
 
+function gripOffset(p) {
+  if (p.dir < 2) return p.dir === 0 ? 4 : -4;
+  return (p.flip ? -1 : 1) * (p.dir === 2 ? 2 : 3);
+}
 function muzzlePos(p) {
-  const W = ATLAS.weapons[p.weapon], gx = p.x + (p.dir === 2 ? (p.flip ? -2 : 2) : (p.dir === 0 ? 4 : -4)), gy = p.y - 11;
+  const W = ATLAS.weapons[p.weapon], gx = p.x + gripOffset(p), gy = p.y - 11;
   const len = W.mz - 2 - p.recoil;
   return [gx + Math.cos(p.aim) * len, gy + Math.sin(p.aim) * len, gx, gy];
 }

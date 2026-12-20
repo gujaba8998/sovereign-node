@@ -98,11 +98,23 @@ function paintTurretBase() {
   return p.outline(C.K);
 }
 function paintBuddy(f) {
-  const p = new Pnt(14, 10), cx = 7;
-  p.line(1, 2 + (f % 2), 4, 4, C.SL4); p.line(13, 2 + ((f + 1) % 2), 10, 4, C.SL4);
-  p.set(0, 1 + (f % 2), C.PALE); p.set(1, 1 + (f % 2), C.PALE); p.set(12, 1 + ((f + 1) % 2), C.PALE); p.set(13, 1 + ((f + 1) % 2), C.PALE);
-  p.ell(cx, 5, 3.6, 3.2, [C.BR2, C.OR1, C.BTC, C.OR2], 0.2);
-  p.glow = true; p.set(cx, 5, C.CY2); p.set(cx + 1, 5, C.CY); p.glow = false;
+  const p = new Pnt(25, 17);
+  for (const side of [-1, 1]) {
+    const x = 12 + side * 8;
+    p.thick(x, 6, 12 + side * 3, 8, C.SL5, C.SL2);
+    p.boxH(x - 1, 4, 3, 4, R.metal);
+    const sweep = (f + (side > 0 ? 1 : 0)) % 4;
+    const dx = [4, 3, 1, 3][sweep], dy = [0, 1, 2, -1][sweep];
+    p.line(x - dx, 3 - dy, x + dx, 3 + dy, C.PALE);
+    p.set(x, 3, C.BTC, true); p.set(x, 8, C.CY, true);
+    p.line(12 + side * 2, 11, 12 + side * 4, 14, C.SL4);
+    p.rect(11 + side * 4, 14, 3, 1, C.SL5);
+  }
+  p.ell(12, 9, 5, 4, [C.BR2, C.OR1, C.BTC, C.OR2, C.OR3], 0.1);
+  p.rect(8, 8, 9, 3, C.MID);
+  p.glow = true;
+  p.line(10, 9, 14, 9, C.CY); p.set(11 + f % 3, 9, C.WHITE);
+  p.set(12, 12, C.OR3);
   return p.outline(C.K);
 }
 function paintNade() { const p = new Pnt(6, 6); p.ell(3, 3, 2.5, 2.5, R.slateL, 0.2); p.glow = true; p.set(3, 2, C.CY2); p.glow = false; return p.outline(C.K); }
@@ -111,7 +123,7 @@ function bakeBosses() {
   ATLAS.printer = { walk: [0, 1, 2, 3].map(f => mkSpr(paintPrinter(f, 0), 24, 49)), print: mkSpr(paintPrinter(0, 1), 24, 49), slam: mkSpr(paintPrinter(1, 2), 24, 49) };
   ATLAS.cbdc = [1, 2, 3].map(ph => [0, 1, 2, 3].map(f => mkSpr(paintCBDC(f, ph), 38, 66)));
   ATLAS.turret = mkSpr(paintTurretBase(), 9, 17);
-  ATLAS.buddy = [0, 1].map(f => mkSpr(paintBuddy(f), 7, 9));
+  ATLAS.buddy = [0, 1, 2, 3].map(f => mkSpr(paintBuddy(f), 12, 12));
   ATLAS.nade = mkSpr(paintNade(), 3, 5);
   ATLAS.fx.xp = [0, 1].map(f => { const p = new Pnt(7, 9); p.glow = true; ['0001000', '0011100', '0112210', '1122221', '0122210', '0012100', '0001000'].forEach((r, y) => { for (let x = 0; x < 7; x++) if (r[x] !== '0') p.set(x, y + 1, f && r[x] === '2' ? C.WHITE : [0, C.CY1, C.CY, C.CY2][+r[x]]); }); p.glow = false; return mkSpr(p.outline(C.CY0), 3, 8); });
   // railgun weapon (added to the rotation-baked set)

@@ -31,7 +31,7 @@ const Meta = {
 Meta.load();
 
 // ---- title / vault UI
-const TITLE_BTN = { start: { x: VW / 2 - 104, y: 200, w: 100, h: 18 }, vault: { x: VW / 2 + 4, y: 200, w: 100, h: 18 }, lang: { x: VW - 70, y: 6, w: 64, h: 16 } };
+const TITLE_BTN = { start: { x: VW / 2 - 104, y: 200, w: 100, h: 18 }, vault: { x: VW / 2 + 4, y: 200, w: 100, h: 18 }, lang: { x: VW - 116, y: 6, w: 82, h: 18 }, fx: { x: VW - 116, y: 28, w: 82, h: 18 } };
 function vaultLayout() { const w = 330, rh = 13, h = 44 + META_UPG.length * rh + 30, x = Math.round((VW - w) / 2), y = Math.round((VH - h) / 2); return { x, y, w, h, rh, y0: y + 34, back: { x: x + w / 2 - 40, y: y + h - 22, w: 80, h: 16 } }; }
 function updateTitle() {
   const I = Input;
@@ -51,6 +51,9 @@ function updateTitle() {
   if (G.state === 'stages') { updateStages(); return; }
   if (G.state === 'crew') { updateCrewSel(); return; }
   if (G.state === 'title' && updateZap()) return;
+  if ((I.clicked && inRect(I.vx, I.vy, TITLE_BTN.fx)) || I.pressed.KeyB) {
+    Quality.cycle(); Audio.init(); Audio.ui(); return;
+  }
   if ((I.clicked && inRect(I.vx, I.vy, TITLE_BTN.lang)) || I.pressed.KeyL) { setLang(LANG === 'th' ? 'en' : 'th'); Audio.init(); Audio.ui(); return; }
   if (I.clicked) {
     if (inRect(I.vx, I.vy, TITLE_BTN.start)) { G.state = 'stages'; Audio.init(); Audio.ui(); }
@@ -120,7 +123,7 @@ function drawFsButton(ctx, t) {
   // four corner brackets = "expand"
   ctx.fillStyle = PAL[C.WHITE];
   for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const cx = x + sx * 4 - (sx > 0 ? 1 : 0), cy = y + sy * 4 - (sy > 0 ? 1 : 0); ctx.fillRect(Math.min(cx, cx - sx * 2), cy, 3, 1); ctx.fillRect(cx, Math.min(cy, cy - sy * 2), 1, 3); }
-  if (G.state !== 'play' && Math.floor(t * 1.5) % 2 === 0) text(ctx, 'FULLSCREEN', x - 14, y - 2, C.OR3, 'r');
+  if (G.state !== 'play' && G.state !== 'title' && Math.floor(t * 1.5) % 2 === 0) text(ctx, 'FULLSCREEN', x - 14, y - 2, C.OR3, 'r');
 }
 function touchToVirtual(tc) { const dpr = EDPR(); return [(tc.clientX * dpr - OFFX) / SCALE, (tc.clientY * dpr - OFFY) / SCALE]; }
 function setupTouch() {
@@ -174,19 +177,22 @@ function drawTouchUI(ctx, t) {
   if (!Touch.on || G.state !== 'play' || G.terminal || G.cards) return;
   // joystick
   const j = Touch.joy, ox = j ? j.ox : 62, oy = j ? j.oy : VH - 62;
-  ctx.globalAlpha = j ? 0.75 : 0.3; ctx.fillStyle = PAL[C.CY1]; pxRing(ctx, ox, oy, 30, 1); pxRing(ctx, ox, oy, 31, 1, 3);
-  const [mx, my] = touchMove(); ctx.fillStyle = PAL[C.CY]; for (let r = 1; r < 11; r += 2) pxRing(ctx, ox + mx * 26, oy + my * 26, r, 1);
+  ctx.globalAlpha = j ? 0.68 : 0.32;
+  Visual.control(ctx, ox, oy, 30, C.CY);
+  const [mx, my] = touchMove();
+  Visual.control(ctx, ox + mx * 26, oy + my * 26, 10, C.CY2);
   ctx.globalAlpha = 1;
   const p = G.player;
   for (const b of touchButtons()) {
     const down = Object.values(Touch.btnDown).includes(b.id);
-    ctx.globalAlpha = down ? 0.95 : 0.6;
-    ctx.fillStyle = PAL[C.K]; for (let r = 1; r < b.r; r += 2) pxRing(ctx, b.x, b.y, r, 1);
-    ctx.fillStyle = PAL[b.id === 'melee' ? C.CY : b.id === 'nade' ? C.CY2 : b.id === 'deploy' ? C.BTC : b.id === 'term' ? C.GR2 : b.id === 'build' ? C.CY2 : C.PALE]; pxRing(ctx, b.x, b.y, b.r, 1); pxRing(ctx, b.x, b.y, b.r - 1, 1, 2);
+    ctx.globalAlpha = down ? 0.97 : 0.74;
+    const col = b.id === 'melee' ? C.CY : b.id === 'nade' ? C.CY2 : b.id === 'deploy' ? C.BTC :
+      b.id === 'term' ? C.GR2 : b.id === 'build' ? C.CY2 : C.PALE;
+    Visual.control(ctx, b.x, b.y, b.r, down ? C.WHITE : col);
     if (b.id === 'melee' && p.meleeCd > 0) { ctx.fillStyle = PAL[C.SL3]; pxRing(ctx, b.x, b.y, b.r * clamp(p.meleeCd / 0.5, 0, 1), 1); }
     ctx.globalAlpha = 1;
     text(ctx, b.id === 'nade' ? 'Q' + (p.emp || 0) : b.label, b.x, b.y - (b.sub ? 7 : 3), C.WHITE, 'c');
-    if (b.sub) text(ctx, b.sub, b.x, b.y + 2, C.SL6, 'c');
+    if (b.sub) text(ctx, b.sub, b.x, b.y + 2, C.PALE, 'c');
   }
 }
 function drawRotate(dx, w, h) {

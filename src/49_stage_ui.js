@@ -73,13 +73,15 @@ function drawStages(ctx, t) {
 // ---- weather particles (screen space). Returns true when rain should be skipped.
 const WX = { kind: null, p: [] };
 function drawWeather(ctx, camX, camY, t, kind) {
-  const dt = 1 / 60;
+  const dt = Visual.dt;
   if (WX.kind !== kind) {
     WX.kind = kind; WX.p = [];
     const n = kind === 'snow' ? 220 : kind === 'sakura' ? 70 : 80;
     for (let i = 0; i < n; i++) WX.p.push({ x: Math.random() * (VW + 40), y: Math.random() * VH, z: Math.random(), ph: Math.random() * 6.28 });
   }
-  for (const q of WX.p) {
+  const stride = Visual.level === 2 ? 1 : Visual.level === 1 ? 2 : 3;
+  for (let i = 0; i < WX.p.length; i += stride) {
+    const q = WX.p[i];
     if (kind === 'snow') {
       q.y += (18 + q.z * 26) * dt; q.x += (Math.sin(t * 1.3 + q.ph) * 10 - 6) * dt;
       if (q.y > VH) { q.y = -3; q.x = Math.random() * (VW + 40); }

@@ -3,6 +3,10 @@
 // weapons, skills, bosses and items stay English on purpose (they read like brand names).
 TH_DICT = {
   // title / menus
+  'FX: AUTO': 'ภาพ: อัตโนมัติ', 'FX: HIGH': 'ภาพ: สูง',
+  'FX: MEDIUM': 'ภาพ: กลาง', 'FX: LOW': 'ภาพ: ประหยัด',
+  'V22 VISUAL REMASTER': 'V22 ปรับโฉมภาพ',
+  'SHOP BETWEEN WAVES': 'ร้านค้าช่วงพักเวฟ',
   'A CYPHERPUNK NODE DEFENSE': 'เกมป้องกันโหนดสายไซเฟอร์พังก์',
   'DEFEND THE HASHRATE. STACK SATS. SURVIVE THE HALVING.': 'ปกป้องแฮชเรต เก็บ sats ให้รอดผ่าน Halving',
   'BOOT NODE': 'เริ่มเกม', 'COLD VAULT': 'คลังถาวร', 'WORLD MAP': 'เลือกประเทศ', 'BACK': 'กลับ', 'CLOSE': 'ปิด',
@@ -194,7 +198,7 @@ TH_PAT = [
   [/^RISK (\*+)$/, 'ความยาก $1'],
   [/^\[E\] OPEN TERMINAL   \[ENTER\] DEPLOY$/, '[E] เปิดร้านค้า   [ENTER] เริ่มเวฟ'],
   [/^\[TAB\] TERMINAL   \[ENTER\] DEPLOY NOW$/, '[TAB] ร้านค้า   [ENTER] เริ่มเวฟเลย'],
-  [/^CLICK TO BUY  \[1-4\] WEAPONS  \[Q\] EMP$/, 'คลิกเพื่อซื้อ'],
+  [/^CLICK TO BUY  \[1-7\] WEAPONS  \[Q\] EMP$/, 'คลิกเพื่อซื้อ'],
   [/^WAVE 10 BOSS (.+)   WAVE 5 MONEY PRINTER$/, (m, a) => 'บอสเวฟ 10: ' + a + '   มินิบอสเวฟ 5'],
   [new RegExp(`^POWER DRAIN X${_n}$`), 'ถูกดูดพลัง x$1'],
   [/^OFFLINE - REBUILD (.+)$/, (m, a) => 'พัง - สร้างใหม่ ' + a],

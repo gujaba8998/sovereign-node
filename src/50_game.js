@@ -49,16 +49,18 @@ const G = {
   start(si) {
     Audio.init(); G.helpers = (DEMO_HELPER && DEMO_HELPER !== 'tum') ? [DEMO_HELPER] : []; G.endless = false; G.won = false; G.magnetT = 0; G.cardMode = null;
     const st = STAGES[si === undefined ? STAGES.indexOf(World.stage) : si];
-    if (st !== World.stage) World.build(st);
+    if (st !== World.stage) { World.build(st); initPuddles(); }
     this.reset(); this.state = 'play';
     this.banner(st.name + ' - ' + st.city, st.tag, C.CY2, 3.6);
     this.toast('GOAL: SURVIVE 21 WAVES TO FREE ' + st.name, C.OR3, 6);
-    this.toast(Touch.on ? 'BUILD EXTRA NODES - STAND ON A STRIPED PLATE, TAP BUILD' : 'BUILD EXTRA NODES ON THE STRIPED PLATES  [E]', C.CY, 5); this.toast('SHELTER PLATES ARE STORM-PROOF. DANGER PLATES TAKE 2X', C.CY2, 6);
+    this.toast(Touch.on ? 'BUILD EXTRA NODES - STAND ON A STRIPED PLATE, TAP BUILD' : 'BUILD EXTRA NODES ON THE STRIPED PLATES  [E]', C.CY, 6); this.toast('SHELTER PLATES ARE STORM-PROOF. DANGER PLATES TAKE 2X', C.CY2, 6);
+    this.toasts.forEach(b => { b.tutorial = true; });
   },
   gameOver() { if (this.state !== 'play') return; if (!this.won) { this.nodes.forEach(N => { if (N.state === 'alive') { N.state = 'dead'; } }); syncNodeProps(); } this.state = 'over'; this.banked = Meta.bank(); this.cards = null; this.overT = 0; this.terminal = false; Audio.setMuffle(false); Audio.boom(2); FX.explode(World.node.x, World.node.y - 10, 2); },
 
   startWave() {
     this.terminal = false; Audio.setMuffle(false);
+    if (!this.wave) this.toasts = this.toasts.filter(b => !b.tutorial);
     this.wave++; this.phase = 'wave';
     if (this.wave > 1 && (this.wave - 1) % 3 === 0) this.halving();
     const ST = World.stage, MX = ST.mix;
@@ -196,6 +198,9 @@ const G = {
   updateTerminal() {
     const I = Input, p = this.player;
     const L = termLayout();
+    if ((I.clicked && inRect(I.vx, I.vy, L.fx)) || I.pressed.KeyB) {
+      Quality.cycle(); Audio.ui(); return;
+    }
     this.hover = -1;
     SHOP.forEach((it, i) => { const y = L.y0 + i * L.rh; if (I.vx >= L.x + 6 && I.vx < L.x + L.w - 6 && I.vy >= y - 2 && I.vy < y + L.rh - 2) this.hover = i; });
     const buy = i => {
@@ -215,7 +220,14 @@ const G = {
 const fmtNum = n => Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const fmtSats = n => (Math.round(n * 100) / 100).toString();
 const inRect = (x, y, r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
-function termLayout() { const rh = 11, w = 330, h = 34 + SHOP.length * rh + 40, x = Math.round((VW - w) / 2), y = Math.round((VH - h) / 2); return { x, y, w, h, y0: y + 34, rh, deploy: { x: x + w - 128, y: y + h - 22, w: 120, h: 15 }, close: { x: x + 8, y: y + h - 22, w: 70, h: 15 } }; }
+function termLayout() {
+  const rh = 11, w = 330, h = 30 + SHOP.length * rh + 38;
+  const x = Math.round((VW - w) / 2), y = Math.round((VH - h) / 2);
+  return { x, y, w, h, y0: y + 30, rh,
+    fx: { x: x + 91, y: y + h - 22, w: 96, h: 17 },
+    deploy: { x: x + w - 128, y: y + h - 21, w: 120, h: 15 },
+    close: { x: x + 8, y: y + h - 21, w: 70, h: 15 } };
+}
 
 // ============================================================================
 // Lighting — dithered, banded light sprites on a 480x270 light buffer
@@ -234,14 +246,18 @@ const Light = {
     }
     x.putImageData(im, 0, 0); return (this.cache[key] = c);
   },
-  coneSpr(idx, wide) {
-    const key = idx + '_' + wide; if (this.cone[key]) return this.cone[key];
-    const R = wide ? 150 : 130, half = wide ? 0.62 : 0.46, a = idx / 32 * Math.PI * 2, rgb = LCOL.wh, lv = 6;
-    const [c, x] = mkCanvas(R * 2, R * 2), im = x.createImageData(R * 2, R * 2);
-    for (let j = 0; j < R * 2; j++) for (let i = 0; i < R * 2; i++) {
-      const dx = i + 0.5 - R, dy = (j + 0.5 - R), d = Math.hypot(dx, dy) / R, k = (j * R * 2 + i) * 4; im.data[k + 3] = 255;
+  // Two cropped cones instead of up to 64 full-size, angle-specific textures.
+  coneSpr(wide) {
+    const key = wide ? 1 : 0;
+    if (this.cone[key]) return this.cone[key];
+    const R = wide ? 150 : 130, half = wide ? 0.62 : 0.46, rgb = LCOL.wh, lv = 6;
+    const h = Math.ceil(Math.sin(half) * R);
+    const [c, x] = mkCanvas(R, h * 2), im = x.createImageData(R, h * 2);
+    for (let j = 0; j < h * 2; j++) for (let i = 0; i < R; i++) {
+      const dx = i + 0.5, dy = j + 0.5 - h, d = Math.hypot(dx, dy) / R, k = (j * R + i) * 4;
       if (d >= 1 || d < 0.02) continue;
-      const da = Math.abs(angWrap(Math.atan2(dy, dx) - a)); if (da > half) continue;
+      const da = Math.abs(Math.atan2(dy, dx)); if (da > half) continue;
+      im.data[k + 3] = 255;
       const edge = 1 - Math.pow(da / half, 3), v = Math.pow(1 - d, 1.1) * edge * lv * 0.95; let b = Math.floor(v); if (v - b > bayer(i, j)) b++;
       const s = b / lv; im.data[k] = rgb[0] * s; im.data[k + 1] = rgb[1] * s; im.data[k + 2] = rgb[2] * s;
     }
@@ -257,20 +273,25 @@ const RENDER = { drawList: [], emList: [] };
 
 function initRender() {
   [SCR, SX] = mkCanvas(VW, VH); [LIT, LX] = mkCanvas(VW, VH); [REF, RX] = mkCanvas(VW, VH);
-  // vignette (dithered)
+  // Gentle vignette leaves edge projectiles readable.
   let vx; [VIG, vx] = mkCanvas(VW, VH);
-  vx.fillStyle = PAL[C.K];
-  for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) {
-    const nx = (x - VW / 2) / (VW / 2), ny = (y - VH / 2) / (VH / 2), d = Math.sqrt(nx * nx * 0.8 + ny * ny * 1.1);
-    const t = (d - 0.75) * 1.6; if (t > bayer(x, y) * 1.4) vx.fillRect(x, y, 1, 1);
-  }
+  vx.save(); vx.translate(VW / 2, VH / 2); vx.scale(VW / 2, VH / 2);
+  const grad = vx.createRadialGradient(0, 0, 0.18, 0, 0, 1.37);
+  grad.addColorStop(0, 'rgba(5,9,32,0)'); grad.addColorStop(0.58, 'rgba(5,10,35,0.14)');
+  grad.addColorStop(1, 'rgba(4,6,26,0.54)');
+  vx.fillStyle = grad; vx.fillRect(-1, -1, 2, 2); vx.restore();
+  initPuddles();
+  initLogo();
+}
+function initPuddles() {
   // puddle mask (world space)
   let px; [PMASK, px] = mkCanvas(WORLD, WORLD); px.fillStyle = '#fff';
   for (const p of World.puddles) for (let y = -p.ry; y <= p.ry; y++) for (let x = -p.rx; x <= p.rx; x++) {
     const wob = Math.sin((x + p.x) * 0.3) * 0.08 + Math.sin((y + p.y) * 0.7) * 0.06;
     if ((x * x) / (p.rx * p.rx) + (y * y) / (p.ry * p.ry) + wob < 0.82) px.fillRect(p.x + x, p.y + y, 1, 1);
   }
-  // logo
+}
+function initLogo() {
   {
     const s = 'SOVEREIGN NODE', w = textW(s, 1) + 2, h = 9, p = new Pnt(w, h);
     const [tc, tx] = mkCanvas(w, h); text(tx, s, 1, 1, C.WHITE, 'l', 1, -1);
@@ -288,8 +309,10 @@ function addDraw(y, fn, efn, refl) { RENDER.drawList.push({ y, fn, efn, refl });
 
 function render(alpha) {
   const ctx = SX, c = G.cam, p = G.player;
+  Visual.level = Quality.level;
+  Visual.dt = clamp(G.t - Visual.last, 0, 0.05); Visual.last = G.t;
   // camera with trauma shake (integer pixels only)
-  const tr = c.trauma * c.trauma, sh = 7;
+  const tr = c.trauma * c.trauma, sh = Visual.level === 0 ? 4 : 7;
   const camX = Math.round(c.x + (Math.random() * 2 - 1) * sh * tr + c.kx * 0.4), camY = Math.round(c.y + (Math.random() * 2 - 1) * sh * tr + c.ky * 0.4);
   const t = G.t;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -298,6 +321,9 @@ function render(alpha) {
   // ---- floor + decals
   ctx.drawImage(World.floor, camX, camY, VW, VH, camX, camY, VW, VH);
   if (DAYLIFT > 0.02) { ctx.globalAlpha = Math.min(1, DAYLIFT); ctx.drawImage(dayFloor(), camX, camY, VW, VH, camX, camY, VW, VH); ctx.globalAlpha = 1; }
+  ctx.globalAlpha = 0.19;
+  ctx.fillStyle = World.stage.id === 'sv' ? '#211633' : '#08163b';
+  ctx.fillRect(camX, camY, VW, VH); ctx.globalAlpha = 1;
   ctx.drawImage(World.decal, camX, camY, VW, VH, camX, camY, VW, VH);
   if (G.state === 'play' || G.state === 'over') drawSlotZones(ctx, G.t);
   ctx.drawImage(World.facade, 0, 0);
@@ -322,8 +348,8 @@ function render(alpha) {
   if (G.state === 'play' || G.state === 'over') { drawTumWorld(addDraw, shadows, t); drawCrewWorld(addDraw, shadows, t); }
   if (p.dead <= 0 && G.state !== 'title') {
     shadows.push([p.x, p.y, 6]);
-    const blink = p.inv > 0 && p.inv < 1.9 && Math.floor(t * 20) % 2 === 0 && p.flash <= 0;
-    addDraw(p.y, g => { if (!blink) drawPlayer(g, p, false); }, g => { if (!blink) drawPlayer(g, p, true); }, true);
+    // Draw the operator above cover and particles, below hostile shots.
+    if (G.state !== 'play') addDraw(p.y, g => drawPlayer(g, p, false), g => drawPlayer(g, p, true), true);
   }
   for (const e of G.enemies) {
     if (!inView(e.x, e.y)) continue;
@@ -338,7 +364,7 @@ function render(alpha) {
     shadows.push([tu.x, tu.y, 6]);
     addDraw(tu.y, g => { drawSpr(g, ATLAS.turret, tu.x, tu.y); drawSpr(g, ATLAS.weapons.smg.frames[rotIndex(tu.aim)], tu.x, tu.y - 12); }, g => { drawSprE(g, ATLAS.turret, tu.x, tu.y); drawSprE(g, ATLAS.weapons.smg.frames[rotIndex(tu.aim)], tu.x, tu.y - 12); if (tu.flash > 0) drawSpr(g, ATLAS.fx.flash.smg[0], tu.x + Math.cos(tu.aim) * 12, tu.y - 12 + Math.sin(tu.aim) * 12); }, true);
   }
-  if (G.buddy && p.dead <= 0) { const b = G.buddy, s = ATLAS.buddy[Math.floor(t * 20) % 2], bz = 16 + Math.round(Math.sin(t * 5) * 2); shadows.push([b.x, b.y, 4]); addDraw(b.y, g => drawSpr(g, s, b.x, b.y - bz), g => drawSprE(g, s, b.x, b.y - bz), false); }
+  if (G.buddy && p.dead <= 0) { const b = G.buddy, s = ATLAS.buddy[Math.floor(t * 24) % 4], bz = 16 + Math.round(Math.sin(t * 5) * 2); shadows.push([b.x, b.y, 6]); addDraw(b.y + 30, g => drawSpr(g, s, b.x, b.y - bz), g => drawSprE(g, s, b.x, b.y - bz), false); }
   for (const n of G.nades) { shadows.push([n.x, n.y, 4]); addDraw(n.y, g => drawSpr(g, ATLAS.nade, n.x, n.y - n.z), g => { if (Math.floor(n.t * 16) % 2) drawSprE(g, ATLAS.nade, n.x, n.y - n.z); }, false); }
   for (const k of G.picks) {
     if (!inView(k.x, k.y)) continue;
@@ -348,28 +374,22 @@ function render(alpha) {
     shadows.push([k.x, k.y, 4]);
     addDraw(k.y, g => drawSpr(g, s, k.x, k.y - bob), g => drawSprE(g, s, k.x, k.y - bob), false);
   }
+  // Circuit traces sit on the floor, occluded by enemies and props.
+  if (G.state === 'play') Visual.traces(ctx, t, camX, camY);
   // shadows (under everything sorted)
+  Visual.castShadow(ctx, p);
   for (const [x, y, r] of shadows) { const s = ATLAS.fx.shadow[r] || ATLAS.fx.shadow[6]; ctx.globalAlpha = 0.5; drawSpr(ctx, s, x, y + 1); }
   ctx.globalAlpha = 1;
   // ---- puddle reflections (masked, pixel-exact)
-  drawReflections(camX, camY);
+  if (Visual.level) drawReflections(camX, camY);
   // ---- ground telegraphs (unlit pass later too)
   L.sort((a, b) => a.y - b.y);
   for (const d of L) d.fn(ctx);
-  // x-ray silhouette when the operator is occluded by a tall prop
-  if (p.dead <= 0 && G.state === 'play') {
-    let occ = false;
-    for (const pr of World.props) { if (pr.y <= p.y || pr.y - p.y > 130 || !pr.box || !pr.spr || pr.off) continue; const s = pr.spr, x0 = pr.x - s.ox, y0 = pr.y - s.oy; if (p.x > x0 + 2 && p.x < x0 + s.w - 2 && p.y - 12 > y0 && p.y - 12 < pr.y - 4) { occ = true; break; } }
-    if (occ) {
-      const set = ATLAS.player[p.helmet * 2 + p.armor][p.dir], spr = p.moving ? set.run[Math.floor(p.animT) % 6] : set.idle[Math.floor(p.animT) % 4], fl = p.dir === 2 && p.flip;
-      ctx.globalAlpha = 0.45; ctx.drawImage(fl ? spr.xf : spr.xc, Math.round(p.x) - (fl ? spr.w - spr.ox : spr.ox), Math.round(p.y) - spr.oy); ctx.globalAlpha = 1;
-    }
-  }
   // projectiles (bodies)
   for (const b of G.proj) drawProj(ctx, b);
   // non-emissive particles
   for (const q of G.parts) {
-    if (q.em) continue;
+    if (q.em || !inView(q.x, q.y - q.z, 8)) continue;
     const x = Math.round(q.x), y = Math.round(q.y - q.z);
     if (q.kind === 'bill') { drawSpr(ctx, ATLAS.fx.bill[Math.floor(q.flutter) % 2], x, y); continue; }
     if (q.kind === 'debris') { drawSpr(ctx, q.spr, x, y); continue; }
@@ -388,7 +408,7 @@ function render(alpha) {
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(LIT, 0, 0);
   if (DAYLIFT > 0.02) { // daylight: lift the night-painted palette toward a bright, slightly hazy day
     const ash = Weather.kind === 'storm' && stormOf().style === 'ash', snow = World.stage.id === 'us';
-    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = DAYLIFT * 0.35; ctx.fillStyle = ash ? 'rgb(104,70,48)' : snow ? 'rgb(96,102,114)' : 'rgb(92,86,72)'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = DAYLIFT * 0.18; ctx.fillStyle = ash ? 'rgb(104,70,48)' : snow ? 'rgb(96,102,114)' : 'rgb(92,86,72)'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
   }
   ctx.globalCompositeOperation = 'source-over';
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
@@ -398,39 +418,33 @@ function render(alpha) {
   for (const s of World.signs) { const f = signFlicker(s, t); if (f < 1) { ctx.globalAlpha = 1 - f; ctx.fillStyle = PAL[C.K]; ctx.fillRect(s.x - 18, s.y - 7, 36, 13); ctx.globalAlpha = 1; } }
   for (const d of L) if (d.efn) d.efn(ctx);
   for (const r of World.roofs) { ctx.globalAlpha = r.alpha; if (r.spr.e) ctx.drawImage(r.spr.e, r.x, r.y - r.H); ctx.globalAlpha = 1; }
+  Visual.neon(ctx, t, camX, camY);
   drawSkills(ctx, t);
   drawTelegraphs(ctx, t);
-  for (const b of G.proj) drawProjGlow(ctx, b);
+  for (const b of G.proj) if (b.owner !== 'e' && inView(b.x, b.y - b.z, 16)) drawProjGlow(ctx, b);
   for (const q of G.parts) {
-    if (!q.em) continue; ctx.fillStyle = PAL[q.col];
+    if (!q.em || !inView(q.x, q.y - q.z, 8)) continue;
+    ctx.fillStyle = PAL[q.col];
     if (q.kind === 'smoke') { ctx.globalAlpha = clamp(q.life / q.max, 0, 1); ctx.fillRect(Math.round(q.x) - 1, Math.round(q.y - q.z) - 1, q.size, q.size); ctx.globalAlpha = 1; }
     else ctx.fillRect(Math.round(q.x), Math.round(q.y - q.z), q.size, q.size);
   }
-  // lightning arcs
-  for (const a of G.arcs) {
-    ctx.fillStyle = PAL[Math.random() > 0.5 ? C.CY2 : C.WHITE];
-    for (let i = 0; i < a.pts.length - 1; i++) pxLine(ctx, a.pts[i][0], a.pts[i][1], a.pts[i + 1][0], a.pts[i + 1][1]);
-    ctx.fillStyle = PAL[C.CY];
-    for (let i = 0; i < a.pts.length - 1; i++) pxLine(ctx, a.pts[i][0] + 1, a.pts[i][1], a.pts[i + 1][0] + 1, a.pts[i + 1][1]);
-  }
+  for (const a of G.arcs) Visual.bolt(ctx, a, camX, camY);
   for (const bm of G.beams) {
     const k = bm.life / bm.max, w = Math.max(1, Math.round(bm.w * (0.4 + k)));
     const c1 = bm.col === 'rd' ? C.RD : bm.col === 'mg' ? C.MAG : C.CY, c2 = bm.col === 'rd' ? C.RD2 : bm.col === 'mg' ? C.PNK : C.CY2;
     ctx.fillStyle = PAL[c1]; pxLine(ctx, bm.x0, bm.y0 - Math.floor(w / 2), bm.x1, bm.y1 - Math.floor(w / 2), w + 1);
     ctx.fillStyle = PAL[k > 0.5 ? C.WHITE : c2]; pxLine(ctx, bm.x0, bm.y0, bm.x1, bm.y1, Math.max(1, w - 1));
   }
-  // melee swing arc
-  for (const s of G.swings) {
-    const k = 1 - s.life / 0.14; ctx.fillStyle = PAL[k < 0.5 ? C.CY2 : C.CY];
-    for (let i = -6; i <= 6; i++) { const a = s.a + i * 0.15 * (0.6 + k * 0.6), rr = 18 + k * 6; ctx.fillRect(Math.round(s.x + Math.cos(a) * rr), Math.round(s.y + Math.sin(a) * rr * 0.8), 1, 1); if (Math.abs(i) < 4) ctx.fillRect(Math.round(s.x + Math.cos(a) * (rr - 2)), Math.round(s.y + Math.sin(a) * (rr - 2) * 0.8), 1, 1); }
-  }
+  for (const s of G.swings) Visual.swing(ctx, s);
   // rings
   for (const r of G.rings) {
     const k = r.t / r.life; ctx.fillStyle = PAL[k < 0.4 ? C.WHITE : r.col];
     pxRing(ctx, r.x, r.y, r.max * easeOut(k), 0.62, k > 0.6 ? 2 : 0);
   }
+  Visual.operator(ctx, p, t);
   // muzzle flash
   if (p.muzzle > 0 && p.dead <= 0) { const [mx, my] = muzzlePos(p); drawSpr(ctx, ATLAS.fx.flash[WEAPONS[p.weapon].fx][Math.floor(t * 60) % 2], mx, my); }
+  for (const b of G.proj) if (b.owner === 'e' && inView(b.x, b.y - b.z, 16)) drawProjGlow(ctx, b);
   // enemy hp bars (visor HUD)
   if (p.helmet) for (const e of G.enemies) {
     if (e.hp >= e.maxhp || e.boss) continue; const z = e.type === 'drone' ? e.z : 0, w = e.type === 'enforcer' ? 20 : 12, top = e.y - z - (e.type === 'enforcer' ? 38 : e.type === 'drone' ? 14 : 28);
@@ -439,14 +453,20 @@ function render(alpha) {
     ctx.fillStyle = PAL[C.CY]; ctx.fillRect(Math.round(e.x - w / 2), Math.round(top), Math.max(0, Math.round(w * e.hp / e.maxhp)), 2);
   }
   // pickups magnet glints & damage pops
-  for (const f of G.pops) text(ctx, f.txt, f.x, f.y, f.life < 0.2 && Math.floor(t * 30) % 2 ? C.SL5 : f.col, 'c');
+  Visual.pops(ctx, camX, camY);
   // ---- rain (screen space)
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  Visual.atmosphere(ctx, camX, camY, t);
   drawRain(ctx, camX, camY, t);
   ctx.drawImage(VIG, 0, 0);
   // halving tint / hurt flash
   if (G.halvingFx > 0) { ctx.globalAlpha = G.halvingFx * 0.35 * (0.6 + 0.4 * Math.sin(t * 14)); ctx.fillStyle = PAL[C.RD1]; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
-  if (G.hurtFx > 0) { ctx.globalAlpha = G.hurtFx; ctx.fillStyle = PAL[C.RD]; for (let i = 0; i < VW; i++) { if (bayer(i, 0) < 0.5) continue; ctx.fillRect(i, 0, 1, 3); ctx.fillRect(i, VH - 3, 1, 3); } for (let j = 0; j < VH; j++) { ctx.fillRect(0, j, 3, 1); ctx.fillRect(VW - 3, j, 3, 1); } ctx.globalAlpha = 1; }
+  if (G.hurtFx > 0) {
+    ctx.globalAlpha = G.hurtFx; ctx.fillStyle = PAL[C.RD];
+    ctx.fillRect(0, 0, VW, 2); ctx.fillRect(0, VH - 2, VW, 2);
+    ctx.fillRect(0, 2, 3, VH - 4); ctx.fillRect(VW - 3, 2, 3, VH - 4);
+    ctx.globalAlpha = 1;
+  }
   // ---- UI
   if (G.state === 'title') drawTitle(ctx, t);
   else if (G.state === 'vault') { drawTitle(ctx, t); drawVault(ctx, t); }
@@ -472,24 +492,22 @@ function drawCursor(ctx) { const x = Math.round(Input.vx), y = Math.round(Input.
 
 function lampFlicker(L, t) {
   const n = Math.sin(t * 13 + L.ph * 7) + Math.sin(t * 31 + L.ph) * 0.6;
-  if (L.ph < 3) return (n > 1.2 || (Math.sin(t * 0.7 + L.ph) > 0.85 && Math.random() < 0.5)) ? 0.15 : 1; // two bad lamps
+  if (L.ph < 3) return (n > 1.2 || (Math.sin(t * 0.7 + L.ph) > 0.85 && hash2(Math.floor(t * 24), 1, L.ph * 100) < 0.5)) ? 0.15 : 1; // two bad lamps
   return 0.92 + 0.08 * Math.sin(t * 50 + L.ph);
 }
-function signFlicker(s, t) { return (Math.sin(t * 2.3 + s.flick * 20) > 0.96 && Math.random() < 0.6) ? 0.2 : 1; }
+function signFlicker(s, t) { return (Math.sin(t * 2.3 + s.flick * 20) > 0.96 && hash2(Math.floor(t * 24), s.x, s.y) < 0.6) ? 0.2 : 1; }
 
 function drawPlayer(g, p, em) {
-  const set = ATLAS.player[p.helmet * 2 + p.armor][p.dir];
-  const spr = p.moving ? set.run[Math.floor(p.animT) % 6] : set.idle[Math.floor(p.animT) % 4];
-  const flip = p.dir === 2 ? p.flip : false;
+  const spr = playerFrame(p), flip = p.flip;
   const white = p.flash > 0;
   const W = ATLAS.weapons[p.meleeT > 0 ? 'baton' : p.weapon];
   let ang = p.aim; if (p.meleeT > 0) ang = p.aim + (1 - p.meleeT / 0.18) * 2.2 - 1.1;
   const ws = W.frames[rotIndex(ang)];
-  const gx = p.x + (p.dir === 2 ? (p.flip ? -2 : 2) : (p.dir === 0 ? 4 : -4)) - Math.round(Math.cos(p.aim) * p.recoil), gy = p.y - 11 - Math.round(Math.sin(p.aim) * p.recoil * 0.5);
+  const gx = p.x + gripOffset(p) - Math.round(Math.cos(p.aim) * p.recoil), gy = p.y - 11 - Math.round(Math.sin(p.aim) * p.recoil * 0.5);
   const bodyKick = p.recoil > 1.5 ? -Math.sign(Math.cos(p.aim)) : 0;
   const dw = () => em ? drawSprE(g, ws, gx, gy) : drawSpr(g, ws, gx, gy, false, white);
   const db = () => em ? drawSprE(g, spr, p.x + bodyKick, p.y, flip) : drawSpr(g, spr, p.x + bodyKick, p.y, flip, white);
-  if (p.dir === 1) { dw(); db(); } else { db(); dw(); }
+  if (p.dir === 1 || p.dir === 4) { dw(); db(); } else { db(); dw(); }
 }
 function enemySprite(e) {
   const s2 = enemySprite2(e); if (s2) return s2;
@@ -505,6 +523,11 @@ function enemySprite(e) {
 function drawProj(ctx, b) { /* bodies are drawn in emissive pass; ground shadow dot here */ ctx.fillStyle = PAL[C.K]; ctx.globalAlpha = 0.4; ctx.fillRect(Math.round(b.x), Math.round(b.y), 2, 1); ctx.globalAlpha = 1; }
 function drawProjGlow(ctx, b) {
   const x = Math.round(b.x), y = Math.round(b.y - b.z), sp = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / sp, dy = b.vy / sp;
+  if (b.owner === 'e') {
+    ctx.fillStyle = PAL[C.K]; ctx.fillRect(x - 3, y - 2, 7, 5); ctx.fillRect(x - 2, y - 3, 5, 7);
+    ctx.fillStyle = PAL[b.kind === 'bolt' ? C.RD2 : b.kind === 'qbit' ? C.MAG : C.RD];
+    ctx.fillRect(x - 2, y - 1, 5, 3); ctx.fillRect(x - 1, y - 2, 3, 5);
+  }
   if (drawProj2(ctx, b, x, y)) { }
   else if (b.kind === 'pulse') { ctx.fillStyle = PAL[C.CY]; pxLine(ctx, x - dx * 7, y - dy * 7, x, y); ctx.fillStyle = PAL[C.CY2]; pxLine(ctx, x - dx * 3, y - dy * 3, x, y); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
   else if (b.kind === 'spark') { ctx.fillStyle = PAL[C.OR2]; pxLine(ctx, x - dx * 5, y - dy * 5, x, y); ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); }
@@ -522,8 +545,14 @@ function drawTelegraphs(ctx, t) {
       const sx = e.x, sy = e.y - e.z + 2, a = Math.atan2(e.lockY - sy, e.lockX - sx), L = 240;
       const late = e.st < 0.3;
       ctx.fillStyle = PAL[late ? C.RD2 : C.RD];
-      if (!late && Math.floor(t * 30) % 3 === 0) continue;
-      pxLine(ctx, sx, sy, sx + Math.cos(a) * L, sy + Math.sin(a) * L, 1, late ? 0 : 3, Math.floor(t * 40));
+      if (late) {
+        ctx.fillStyle = PAL[C.RD0]; ctx.globalAlpha = 0.72;
+        pxLine(ctx, sx - 1, sy - 1, sx + Math.cos(a) * L - 1, sy + Math.sin(a) * L - 1, 3);
+      }
+      ctx.globalAlpha = late ? 1 : 0.72;
+      ctx.fillStyle = late ? '#ff9999' : '#ff495d';
+      pxRing(ctx, e.lockX, e.lockY, late ? 5 : 8, 1, 2);
+      pxLine(ctx, sx, sy, sx + Math.cos(a) * L, sy + Math.sin(a) * L, 1, late ? 0 : 3, Math.floor(t * 40)); ctx.globalAlpha = 1;
       ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(Math.round(e.lockX) - 1, Math.round(e.lockY), 3, 1); ctx.fillRect(Math.round(e.lockX), Math.round(e.lockY) - 1, 1, 3);
     }
     if (e.type === 'cbdc' && (e.state === 'beam' && !e.fired || e.state === 'dash' && !e.dashing)) {
@@ -555,15 +584,16 @@ function drawReflections(camX, camY) {
     const refl = (spr, x, y, flip, e = false) => { rx.save(); rx.translate(0, Math.round(y) * 2 + 1); rx.scale(1, -1); (e ? drawSprE : drawSpr)(rx, spr, x, Math.round(y), flip); rx.restore(); };
     for (const pr of World.props) if (pr.spr && !pr.off && near(pr.x, pr.y)) { refl(pr.spr, pr.x, pr.y, pr.flip); if (pr.type === 'lamp' || (pr.type === 'node' && pr.spr === ATLAS.props.node)) refl(pr.spr, pr.x, pr.y, pr.flip, true); }
     for (const e of G.enemies) if (near(e.x, e.y)) refl(enemySprite(e), e.x, e.y - (e.fly ? -e.z : 0), e.flip);
-    if (p.dead <= 0 && near(p.x, p.y)) { const set = ATLAS.player[p.helmet * 2 + p.armor][p.dir]; refl(p.moving ? set.run[Math.floor(p.animT) % 6] : set.idle[Math.floor(p.animT) % 4], p.x, p.y, p.dir === 2 && p.flip); }
+    if (p.dead <= 0 && near(p.x, p.y)) refl(playerFrame(p), p.x, p.y, p.flip);
   }
   if (!any) return;
-  // ripple: shift a few rows sideways (integer px)
+  // Limit the mirrored layer to the current district's puddles.
   rx.setTransform(1, 0, 0, 1, 0, 0);
   rx.globalCompositeOperation = 'destination-in';
   rx.drawImage(PMASK, camX, camY, VW, VH, 0, 0, VW, VH);
   rx.globalCompositeOperation = 'source-over';
-  SX.globalAlpha = 0.32; SX.drawImage(REF, camX, camY); SX.globalAlpha = 1;
+  SX.globalAlpha = 0.32 + Weather.k * 0.12;
+  SX.drawImage(REF, camX, camY); SX.globalAlpha = 1;
 }
 
 let DAYLIFT = 0;
@@ -584,16 +614,18 @@ function drawLighting(camX, camY) {
   const SA = World.stage.amb, wk = 1 - 0.2 * Weather.k, fl = Weather.flash * Weather.flash * 150;
   const dl = G.state === 'play' || G.state === 'over' ? DayNight.day() : 0, gold = G.state === 'play' ? DayNight.golden() : 0, ov = 1 - 0.38 * Weather.k * (Weather.kind === 'storm' && stormOf().style === 'ash' ? 1.4 : 1);
   DAYLIFT = dl * (1 - 0.45 * Weather.k);
-  const DAY = [250, 244, 232], GOLD = [60, 18, -40], HV = G.epoch > 0 ? [1.06, 0.9, 0.82] : [1, 1, 1];
+  const DAY = [213, 240, 255], GOLD = [60, 18, -40], HV = G.epoch > 0 ? [1.06, 0.9, 0.82] : [1, 1, 1];
   const amb = [0, 1, 2].map(i => clamp(Math.round(lerp(lerp(A[a0][i], A[a1][i], k) * SA[i] * wk, (DAY[i] * ov + GOLD[i] * gold) * HV[i] * lerp(1, SA[i], 0.25), dl) + gold * GOLD[i] * 0.4 * (1 - dl) + fl * (i === 2 ? 1.1 : 0.9)), 0, 255));
   const lampK = 1 - dl * 0.85;
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   g.fillStyle = `rgb(${amb[0]},${amb[1]},${amb[2]})`; g.fillRect(0, 0, VW, VH);
   g.globalCompositeOperation = 'lighter';
+  const soft = [32, 68, 110][Visual.level], hard = [68, 120, 200][Visual.level];
   let nL = 0; // light budget: past 110 lights, drop the small ones (pickups, sparks) first
   const L = (x, y, r, col, int = 1) => {
     const sx = Math.round(x - camX), sy = Math.round(y - camY); if (sx + r < 0 || sy + r < 0 || sx - r > VW || sy - r > VH) return;
-    if (++nL > 110 && r < 24) return; if (nL > 200) return;
+    if (nL >= hard || (nL >= soft && r < 24)) return;
+    nL++;
     const s = Light.spr(Math.round(r / 2) * 2, col);
     while (int > 0) { g.globalAlpha = Math.min(1, int); g.drawImage(s, sx - s.width / 2, sy - s.height / 2); int -= 1; }
   };
@@ -609,8 +641,11 @@ function drawLighting(camX, camY) {
   for (const pr of World.props) if (pr.type === 'landmark' || pr.type === 'flagpole' || pr.type === 'torii' || pr.type === 'vending') L(pr.x, pr.y - (pr.type === 'landmark' ? 40 : 20), pr.type === 'landmark' ? 120 : 40, pr.type === 'vending' ? 'cy' : 'or', pr.type === 'landmark' ? 0.55 : 0.3);
   if (p.dead <= 0 && G.state !== 'title') {
     L(p.x, p.y - 8, 44, 'wh', 0.75);
-    const cone = Light.coneSpr(rotIndex(p.aim), p.helmet), gx = Math.round(p.x - camX), gy = Math.round(p.y - 10 - camY);
-    g.globalAlpha = 1 - dl * 0.7; g.drawImage(cone, gx - cone.width / 2, gy - cone.height / 2); g.globalAlpha = 1;
+    const cone = Light.coneSpr(p.helmet);
+    g.save(); g.globalAlpha = 1 - dl * 0.7;
+    g.translate(Math.round(p.x - camX), Math.round(p.y - 10 - camY));
+    g.rotate(rotIndex(p.aim) * Math.PI / 16);
+    g.drawImage(cone, 0, -cone.height / 2); g.restore();
     if (p.helmet) { g.globalAlpha = 0.5; L(p.x, p.y - 14, 20, 'cy', 0.5); }
   }
   // dynamic lights
@@ -629,7 +664,7 @@ function drawLighting(camX, camY) {
   }
   skillLights(L);
   for (const k of G.picks) L(k.x, k.y - 3, k.type === 'coin' || k.type === 'xp' ? 12 : k.type === 'beacon' ? 30 : 18, k.type === 'coin' || k.type === 'beacon' ? 'or' : k.type === 'magnet' ? 'cy' : k.type === 'part' || k.type === 'xp' ? 'cy' : 'rd', 0.6);
-  for (const q of G.parts) if (q.em && q.kind === 'smoke') L(q.x, q.y - q.z, 12, 'or', 0.4 * q.life / q.max);
+  if (Visual.level === 2) for (const q of G.parts) if (q.em && q.kind === 'smoke') L(q.x, q.y - q.z, 12, 'or', 0.4 * q.life / q.max);
   for (const a of G.arcs) { const m = a.pts[a.pts.length >> 1]; L(m[0], m[1], 30, 'cy', 0.8); }
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
 }
@@ -640,10 +675,10 @@ for (let i = 0; i < 260; i++) RAIN.push({ x: Math.random() * (VW + 60), y: Math.
 const SPLASH = [], FOGC = {};
 function fogDither(ci) { if (FOGC[ci]) return FOGC[ci]; const [c, x] = mkCanvas(VW, VH); x.fillStyle = PAL[ci]; for (let y = 0; y < VH; y += 2) for (let i = (y >> 1) & 1; i < VW; i += 2) x.fillRect(i, y, 1, 1); return (FOGC[ci] = c); }
 function drawRain(ctx, camX, camY, t) {
-  const dt = 1 / 60;
+  const dt = Visual.dt;
   if (World.stage.weather !== 'rain' && drawWeather(ctx, camX, camY, t, World.stage.weather) && Weather.k < 0.5) return;
   const S = Weather.kind === 'storm' ? stormOf() : null, sty = S ? S.style : 'rain';
-  const nR = Math.round(RAIN.length * Weather.k), wind = S ? S.wind : 0.18, vs = sty === 'rain' ? 1 : sty === 'snow' ? 0.28 : 0.2;
+  const nR = Math.round([76, 150, RAIN.length][Visual.level] * Weather.k), wind = S ? S.wind : 0.18, vs = sty === 'rain' ? 1 : sty === 'snow' ? 0.28 : 0.2;
   if (sty !== 'rain') {
     for (let ri = 0; ri < nR; ri++) {
       const r = RAIN[ri];
@@ -665,7 +700,8 @@ function drawRain(ctx, camX, camY, t) {
     if (r.x < -4) r.x += VW + 60;
     ctx.fillStyle = PAL[r.z > 0.7 ? C.SL6 : C.SL5]; ctx.globalAlpha = r.z > 0.7 ? 0.55 : 0.3;
     const x = Math.round(r.x), y = Math.round(r.y);
-    for (let i = 0; i < r.l; i++) ctx.fillRect(x + Math.floor(i * 0.2), y - i, 1, 1);
+    ctx.fillRect(x, y - Math.min(r.l, 5) + 1, 1, Math.min(r.l, 5));
+    if (r.l > 5) ctx.fillRect(x + 1, y - r.l + 1, 1, r.l - 5);
   }
   ctx.globalAlpha = 0.6; ctx.fillStyle = PAL[C.SL6];
   for (const s of SPLASH) {
@@ -765,13 +801,23 @@ function drawHUD(ctx, t, camX, camY) {
     ctx.fillStyle = PAL[NI.hitFx > -0.5 && Math.floor(t * 8) % 2 ? C.RD2 : C.BTC]; for (let i = 0; i < 4; i++) ctx.fillRect(Math.round(ex + Math.cos(a) * (8 + i)), Math.round(ey + Math.sin(a) * (8 + i)), 1, 1);
   } }
   // toasts (right side)
-  const ty0 = G.boss ? (G.boss.type === 'quantum' ? 70 : 62) : 36; G.toasts.forEach((b, i) => { const a = Math.min(1, b.t * 3, (b.max - b.t) * 6); ctx.globalAlpha = a; text(ctx, b.msg, VW - 8, ty0 + i * 10, b.col, 'r'); ctx.globalAlpha = 1; });
+  if (!G.wave && G.state === 'play') Visual.tips(ctx);
+  else {
+    const ty0 = G.boss ? (G.boss.type === 'quantum' ? 70 : 62) : 36;
+    G.toasts.forEach((b, i) => {
+      ctx.globalAlpha = Math.min(1, b.t * 3, (b.max - b.t) * 6);
+      text(ctx, b.msg, VW - (Touch.on && ty0 + i * 10 >= 65 ? 34 : 8), ty0 + i * 10, b.col, 'r');
+      ctx.globalAlpha = 1;
+    });
+  }
   // banners
   for (const b of G.banners) {
     const k = 1 - b.t / b.max, a = Math.min(1, b.t * 2, k * 8);
-    const yy = 76 + Math.round((1 - Math.min(1, k * 6)) * -10);
-    ctx.globalAlpha = a * 0.75; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, yy - 6, VW, 36); ctx.globalAlpha = a;
-    ctx.fillStyle = PAL[b.col]; ctx.fillRect(0, yy - 6, VW, 1); ctx.fillRect(0, yy + 29, VW, 1);
+    const yy = (G.wave ? 75 : 85) + Math.round((1 - Math.min(1, k * 6)) * -10);
+    const bw = Math.min(VW, Math.max(196, textW(b.big, 2) + 42, textW(b.small) + 22));
+    const bx = Math.floor((VW - bw) / 2);
+    ctx.globalAlpha = a * 0.82; ctx.fillStyle = PAL[C.K]; ctx.fillRect(bx, yy - 6, bw, 36); ctx.globalAlpha = a;
+    ctx.fillStyle = PAL[b.col]; ctx.fillRect(bx, yy - 6, bw, 1); ctx.fillRect(bx, yy + 29, bw, 1);
     const glitch = b.big === 'HALVING' && Math.random() < 0.2 ? rndi(-2, 2) : 0;
     if (glitch) text(ctx, b.big, VW / 2 + glitch + 2, yy, C.RD, 'c', 2, -1);
     text(ctx, b.big, VW / 2 + glitch, yy, b.col, 'c', 2);
@@ -787,8 +833,8 @@ function drawTerminal(ctx, t) {
   ctx.fillStyle = 'rgba(31,209,224,0.05)'; for (let y = L.y + 2; y < L.y + L.h; y += 2) ctx.fillRect(L.x + 1, y, L.w - 2, 1);
   text(ctx, 'SOVEREIGN TERMINAL', L.x + 8, L.y + 7, C.CY2);
   text(ctx, fmtNum(G.sats) + ' SATS', L.x + L.w - 8, L.y + 7, C.OR2, 'r');
-  ctx.fillStyle = PAL[C.CY1]; ctx.fillRect(L.x + 6, L.y + 18, L.w - 12, 1);
-  text(ctx, 'BLK ' + fmtNum(G.height) + '  EPOCH ' + G.epoch + '  SUBSIDY ' + fmtSats(G.blockReward()), L.x + 8, L.y + 22, C.SL6);
+  ctx.fillStyle = PAL[C.CY1]; ctx.fillRect(L.x + 6, L.y + 16, L.w - 12, 1);
+  text(ctx, 'BLK ' + fmtNum(G.height) + '  EPOCH ' + G.epoch + '  SUBSIDY ' + fmtSats(G.blockReward()), L.x + 8, L.y + 19, C.SL6);
   SHOP.forEach((it, i) => {
     const y = L.y0 + i * L.rh, av = it.avail(p), cost = it.cost(), afford = G.sats >= cost, hov = G.hover === i;
     if (hov) { ctx.fillStyle = PAL[av ? C.CY0 : C.MID]; ctx.fillRect(L.x + 6, y - 3, L.w - 12, L.rh - 1); ctx.fillStyle = PAL[C.CY]; ctx.fillRect(L.x + 6, y - 3, 2, L.rh - 1); }
@@ -802,25 +848,39 @@ function drawTerminal(ctx, t) {
   const dy = L.y0 + SHOP.length * L.rh;
   ctx.fillStyle = PAL[C.CY1]; ctx.fillRect(L.x + 6, dy - 1, L.w - 12, 1);
   if (G.hover >= 0) text(ctx, SHOP[G.hover].desc, L.x + 8, dy + 4, C.CY2);
-  else text(ctx, Touch.on ? 'TAP AN ITEM TO BUY' : 'CLICK TO BUY  [1-4] WEAPONS  [Q] EMP', L.x + 8, dy + 4, C.SL5);
+  else text(ctx, Touch.on ? 'TAP AN ITEM TO BUY' : 'CLICK TO BUY  [1-7] WEAPONS  [Q] EMP', L.x + 8, dy + 4, C.SL5);
   const hd = inRect(Input.vx, Input.vy, L.deploy), hc = inRect(Input.vx, Input.vy, L.close);
   panel(ctx, L.deploy.x, L.deploy.y, L.deploy.w, L.deploy.h, hd ? C.OR3 : C.BTC, hd ? C.OR1 : C.BR1, 1);
   text(ctx, 'DEPLOY WAVE ' + (G.wave + 1), L.deploy.x + L.deploy.w / 2, L.deploy.y + 4, C.WHITE, 'c');
   panel(ctx, L.close.x, L.close.y, L.close.w, L.close.h, hc ? C.CY2 : C.CY1, C.K, 1);
   text(ctx, 'CLOSE', L.close.x + L.close.w / 2, L.close.y + 4, C.CY2, 'c');
-  text(ctx, 'AUTO ' + Math.ceil(Math.max(0, G.interT)) + 'S', L.x + L.w / 2 - 20, L.deploy.y + 4, C.SL5, 'c');
+  button(ctx, L.fx, Quality.label, false, C.CY);
+  text(ctx, 'AUTO ' + Math.ceil(Math.max(0, G.interT)) + 'S', L.x + L.w / 2, L.y + 7, C.PALE, 'c');
 }
 function drawTitle(ctx, t) {
   ctx.globalAlpha = 0.45; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.45); ctx.globalAlpha = 1;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  Visual.glow(ctx, VW / 2, 66, '#ff7624', 168, 0.22, 40); ctx.restore();
   const lx = Math.round((VW - LOGO.width) / 2), ly = 50 + Math.round(Math.sin(t * 1.5));
   if (Math.random() < 0.04) { ctx.globalAlpha = 0.6; ctx.drawImage(LOGO, lx + rndi(-3, 3), ly); ctx.globalAlpha = 1; }
   ctx.drawImage(LOGO, lx, ly);
+  ctx.globalAlpha = 0.76; ctx.fillStyle = PAL[C.K];
+  ctx.fillRect(VW / 2 - 91, ly + 36, 182, 16); ctx.globalAlpha = 1;
   text(ctx, 'A CYPHERPUNK NODE DEFENSE', VW / 2, ly + 40, C.CY2, 'c');
   if (DEMO_HELPER) { const H = HELPERS.find(h => h.id === DEMO_HELPER) || { name: 'AJARN TUM', col: C.OR2 }; text(ctx, 'FEATURING ' + H.name, VW / 2, ly - 12, H.col, 'c'); }
   ctx.fillStyle = PAL[C.BTC]; ctx.fillRect(VW / 2 - 90, ly + 52, 180, 1);
-  const lines = Touch.on ? [] : [['WASD', 'MOVE'], ['MOUSE', 'AIM'], ['LMB', 'FIRE'], ['RMB / SPACE', 'EMP BATON SHOVE'], ['R', 'RELOAD'], ['1-4 / WHEEL', 'WEAPONS'], ['Q', 'EMP GRENADE'], ['E / TAB', 'TERMINAL (BETWEEN WAVES)'], ['M', 'MUSIC ON/OFF']];
-  lines.forEach(([k, v], i) => { text(ctx, k, VW / 2 - 6, ly + 62 + i * 10, C.OR2, 'r'); text(ctx, v, VW / 2 + 6, ly + 62 + i * 10, C.PALE); });
+  const lines = Touch.on ? [] : [['WASD', 'MOVE'], ['MOUSE', 'AIM'], ['LMB', 'FIRE'], ['RMB / SPACE', 'EMP BATON SHOVE'], ['R', 'RELOAD'], ['1-7 / WHEEL', 'WEAPONS'], ['Q', 'EMP GRENADE'], ['E / TAB', 'SHOP BETWEEN WAVES'], ['M', 'MUSIC ON/OFF']];
+  if (lines.length) {
+    ctx.fillStyle = PAL[C.K]; ctx.globalAlpha = 0.64;
+    ctx.fillRect(VW / 2 - 112, 106, 224, 90); ctx.globalAlpha = 1;
+  }
+  lines.forEach(([k, v], i) => { text(ctx, k, VW / 2 - 40, 108 + i * 10, C.OR2, 'r'); text(ctx, v, VW / 2 - 30, 108 + i * 10, C.PALE); });
   if (G.state === 'title') { text(ctx, '(C) 2026 GUJABA. ALL RIGHTS RESERVED.', 6, 6, C.SL6); drawZapButton(ctx, t); }
+  if (G.state === 'title') {
+    button(ctx, TITLE_BTN.fx, Quality.label, false, C.CY);
+    text(ctx, 'V22 VISUAL REMASTER', VW / 2, 24, C.OR2, 'c');
+    if (Touch.on) Visual.titleArt(ctx, t);
+  }
   if (G.state === 'title') button(ctx, TITLE_BTN.lang, LANG === 'th' ? 'ภาษา: ไทย' : 'LANG: EN', false, C.CY1);
   if (G.state === 'title') { button(ctx, TITLE_BTN.start, 'BOOT NODE', Math.floor(t * 2) % 2 === 0); button(ctx, TITLE_BTN.vault, 'COLD VAULT', false, C.CY1); }
   text(ctx, 'VAULT ' + fmtNum(Meta.d.vault) + ' SATS   BEST WAVE ' + Meta.d.best, VW / 2, 226, C.OR2, 'c');
@@ -875,6 +935,7 @@ const MAX_ALIVE = 150; // keeps late-wave swarms smooth; extra hostiles queue at
 const STEP = 1 / 60; let acc = 0, lastT = 0; const PERF = { frames: 0, t0: 0, fps: 0, worst: 0 };
 function frame(now) {
   requestAnimationFrame(frame);
+  Quality.sample((now - lastT) / 1000);
   let dt = Math.min(0.1, (now - lastT) / 1000 || 0); lastT = now;
   PERF.frames++; PERF.worst = Math.max(PERF.worst, dt); if (now - PERF.t0 > 1000) { PERF.fps = PERF.frames * 1000 / (now - PERF.t0); PERF.frames = 0; PERF.t0 = now; }
   if (Touch.on) { const pr = innerHeight > innerWidth * 1.05; if (pr !== Touch.portrait) resize(); }
@@ -910,7 +971,7 @@ function boot() {
 
 // ---- headless QA hooks
 function setupAutotest() {
-  window.__sn = { G, World, PERF, ATLAS, Input };
+  window.__sn = { G, World, PERF, ATLAS, Input, Quality, Visual };
   window.__autobot = on => {
     window.__bot = on ? () => {
       const p = G.player; let best = null, bd = 1e9;
