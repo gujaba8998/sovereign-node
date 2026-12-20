@@ -16,14 +16,14 @@ const STORMS = {
   us: { name: 'BLIZZARD', short: 'BLIZZARD', style: 'snow', wind: 0.8, slow: 0.8, strike: 'ICE STORM', liq: 'FROZEN LIQUIDATOR', col: C.WHITE, pal: { [C.BLU0]: C.SL4, [C.CY0]: C.SL5, [C.BLU]: C.SL6, [C.CY1]: C.PALE, [C.SL2]: C.SL5, [C.SL3]: C.SL6, [C.SL4]: C.PALE, [C.SL5]: C.WHITE } },
 };
 const stormOf = () => STORMS[World.stage.id] || STORMS.th;
-// day / night: tod 0 = midnight, 0.25 dawn, 0.5 noon, 0.75 dusk. One full day = 6 minutes.
+// day / night: tod 0 = midnight, 0.25 dawn, 0.5 noon, 0.75 dusk. One full day = 10 minutes.
 const DayNight = {
   tod: 0.27, len: 600, // runs start at 06:30; dusk lands around wave 6, night after
   reset() { this.tod = 0.27; },
   update(dt) { this.tod = (this.tod + dt / this.len) % 1; },
   sun() { return Math.sin((this.tod - 0.25) * Math.PI * 2); },
   day() { return clamp(this.sun() * 1.8 + 0.3, 0, 1); },
-  golden() { return clamp(1 - Math.abs(this.sun() + 0.05) * 4, 0, 1); },
+  golden() { return clamp(1 - Math.abs(this.sun() - 0.08) * 2.8, 0, 1); },
   clock() { const m = Math.floor(this.tod * 1440); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); },
 };
 const Weather = {

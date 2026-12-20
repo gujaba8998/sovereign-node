@@ -31,7 +31,7 @@ const Meta = {
 Meta.load();
 
 // ---- title / vault UI
-const TITLE_BTN = { start: { x: VW / 2 - 104, y: 200, w: 100, h: 18 }, vault: { x: VW / 2 + 4, y: 200, w: 100, h: 18 }, lang: { x: VW - 116, y: 6, w: 82, h: 18 }, fx: { x: VW - 116, y: 28, w: 82, h: 18 } };
+const TITLE_BTN = { outfit: { x: VW - 98, y: 51, w: 90, h: 22 }, start: { x: VW / 2 - 104, y: 200, w: 100, h: 18 }, vault: { x: VW / 2 + 4, y: 200, w: 100, h: 18 }, lang: { x: VW - 116, y: 6, w: 82, h: 18 }, fx: { x: VW - 116, y: 28, w: 82, h: 18 } };
 function vaultLayout() { const w = 330, rh = 13, h = 44 + META_UPG.length * rh + 30, x = Math.round((VW - w) / 2), y = Math.round((VH - h) / 2); return { x, y, w, h, rh, y0: y + 34, back: { x: x + w / 2 - 40, y: y + h - 22, w: 80, h: 16 } }; }
 function updateTitle() {
   const I = Input;
@@ -50,7 +50,11 @@ function updateTitle() {
   }
   if (G.state === 'stages') { updateStages(); return; }
   if (G.state === 'crew') { updateCrewSel(); return; }
+  if (Outfit.draft) { Outfit.update(I); return; }
   if (G.state === 'title' && updateZap()) return;
+  if (I.pressed.KeyC || (I.clicked && inRect(I.vx, I.vy, TITLE_BTN.outfit))) {
+    Audio.init(); Audio.ui(); Outfit.open(); return;
+  }
   if ((I.clicked && inRect(I.vx, I.vy, TITLE_BTN.fx)) || I.pressed.KeyB) {
     Quality.cycle(); Audio.init(); Audio.ui(); return;
   }

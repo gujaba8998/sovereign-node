@@ -320,11 +320,13 @@ function render(alpha) {
   ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH);
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
   // ---- floor + decals
+  DAYLIFT = (G.state==='play' || G.state==='over') ? DayNight.day()*(1-0.45*Weather.k) : 0;
   ctx.drawImage(World.floor, camX, camY, VW, VH, camX, camY, VW, VH);
   if (DAYLIFT > 0.02) { ctx.globalAlpha = Math.min(1, DAYLIFT); ctx.drawImage(dayFloor(), camX, camY, VW, VH, camX, camY, VW, VH); ctx.globalAlpha = 1; }
   ctx.globalAlpha = 0.19;
   ctx.fillStyle = World.stage.id === 'sv' ? '#211633' : '#08163b';
   ctx.fillRect(camX, camY, VW, VH); ctx.globalAlpha = 1;
+  District.ground(ctx,camX,camY,t);
   ctx.drawImage(World.decal, camX, camY, VW, VH, camX, camY, VW, VH);
   if (G.state === 'play' || G.state === 'over') drawSlotZones(ctx, G.t);
   ctx.drawImage(World.facade, 0, 0);
@@ -444,6 +446,7 @@ function render(alpha) {
   for (const s of World.signs) { const f = signFlicker(s, t); if (f < 1) { ctx.globalAlpha = 1 - f; ctx.fillStyle = PAL[C.K]; ctx.fillRect(s.x - 18, s.y - 7, 36, 13); ctx.globalAlpha = 1; } }
   for (const d of L) if (d.efn) d.efn(ctx);
   for (const r of World.roofs) { ctx.globalAlpha = r.alpha; if (r.spr.e) ctx.drawImage(r.spr.e, r.x, r.y - r.H); ctx.globalAlpha = 1; }
+  District.luminance(ctx,camX,camY,t);
   Visual.neon(ctx, t, camX, camY);
   drawSkills(ctx, t);
   for (const b of G.proj) if (b.owner !== 'e' && inView(b.x, b.y - b.z, 24)) drawProjGlow(ctx, b);
@@ -489,6 +492,7 @@ function render(alpha) {
   Visual.pops(ctx, camX, camY);
   // ---- rain (screen space)
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (G.state==='play' || G.state==='over') District.sky(ctx,t);
   Visual.atmosphere(ctx, camX, camY, t);
   drawRain(ctx, camX, camY, t);
   ctx.drawImage(VIG, 0, 0);
@@ -608,8 +612,7 @@ function drawLighting(camX, camY) {
   const a0 = Math.floor(G.ambT), a1 = Math.min(3, a0 + 1), k = G.ambT - a0;
   const SA = World.stage.amb, wk = 1 - 0.2 * Weather.k, fl = Weather.flash * Weather.flash * 150;
   const dl = G.state === 'play' || G.state === 'over' ? DayNight.day() : 0, gold = G.state === 'play' ? DayNight.golden() : 0, ov = 1 - 0.38 * Weather.k * (Weather.kind === 'storm' && stormOf().style === 'ash' ? 1.4 : 1);
-  DAYLIFT = dl * (1 - 0.45 * Weather.k);
-  const DAY = [213, 240, 255], GOLD = [60, 18, -40], HV = G.epoch > 0 ? [1.06, 0.9, 0.82] : [1, 1, 1];
+  const DAY = [220, 241, 255], GOLD = DayNight.tod < 0.5 ? [60, 22, -43] : [100,-24,-51], HV = G.epoch > 0 ? [1.06, 0.9, 0.82] : [1, 1, 1];
   const amb = [0, 1, 2].map(i => clamp(Math.round(lerp(lerp(A[a0][i], A[a1][i], k) * SA[i] * wk, (DAY[i] * ov + GOLD[i] * gold) * HV[i] * lerp(1, SA[i], 0.25), dl) + gold * GOLD[i] * 0.4 * (1 - dl) + fl * (i === 2 ? 1.1 : 0.9)), 0, 255));
   const lampK = 1 - dl * 0.85;
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
@@ -627,6 +630,11 @@ function drawLighting(camX, camY) {
   nodeLights(L, t); tumLights(L); crewLights(L);
   L(World.terminal.x, World.terminal.y - 8, 40, 'cy', 0.8);
   for (const pr of World.props) if (pr.type === 'rack') L(pr.x, pr.y - 10, 28, 'gr', 0.35);
+  if (Visual.level) {
+    const color = {th:'or',jp:'mg',sv:'cy',us:'cy'}[World.stage.id];
+    L(OX+144,303,85,color,0.54*lampK);
+    L(OX+452,315,90,color,0.36*lampK);
+  }
   // street lamps
   for (const lp of World.lamps) { const f = lampFlicker(lp.light, t) * lampK; L(lp.light.x, lp.light.y - 4, 104, G.epoch > 0 && lp.light.col === 'or' ? 'am' : lp.light.col, f * 2); L(lp.light.head.x + 5, lp.light.head.y + 6, 18, lp.light.col, f * 0.8); }
   // neon signs spill onto the sidewalk
@@ -702,6 +710,12 @@ function drawRain(ctx, camX, camY, t) {
     if (r.x < -4) r.x += VW + 60;
     ctx.fillStyle = PAL[r.z > 0.7 ? C.SL6 : C.SL5]; ctx.globalAlpha = r.z > 0.7 ? 0.55 : 0.3;
     const x = Math.round(r.x), y = Math.round(r.y);
+    if (S && Visual.level && r.z>0.56) {
+      ctx.fillStyle = PAL[C.PALE]; ctx.globalAlpha = 0.46;
+      const dx = S.wind>1 ? 3 : 1;
+      for(let i=0;i<3;i++) ctx.fillRect(x+i*dx,y-3*i,dx,3);
+      continue;
+    }
     ctx.fillRect(x, y - Math.min(r.l, 5) + 1, 1, Math.min(r.l, 5));
     if (r.l > 5) ctx.fillRect(x + 1, y - r.l + 1, 1, r.l - 5);
   }
@@ -868,6 +882,7 @@ function drawTerminal(ctx, t) {
   text(ctx, 'AUTO ' + Math.ceil(Math.max(0, G.interT)) + 'S', L.x + L.w / 2, L.y + 7, C.PALE, 'c');
 }
 function drawTitle(ctx, t) {
+  if (Outfit.draft) { Outfit.draw(ctx, t); return; }
   ctx.globalAlpha = 0.45; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.45); ctx.globalAlpha = 1;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   Visual.glow(ctx, VW / 2, 66, '#ff7624', 168, 0.22, 40); ctx.restore();
@@ -888,7 +903,8 @@ function drawTitle(ctx, t) {
   if (G.state === 'title') { text(ctx, '(C) 2026 GUJABA. ALL RIGHTS RESERVED.', 6, 6, C.SL6); drawZapButton(ctx, t); }
   if (G.state === 'title') {
     button(ctx, TITLE_BTN.fx, Quality.label, false, C.CY);
-    text(ctx, 'V24 NEMESIS RISING', VW / 2, 24, C.OR2, 'c');
+    button(ctx, TITLE_BTN.outfit, Touch.on ? 'CUSTOMIZE' : '[C] CUSTOMIZE', false, C.OR2);
+    text(ctx, 'V25 LIVING DISTRICTS', VW / 2, 24, C.OR2, 'c');
     if (Touch.on) Visual.titleArt(ctx, t);
   }
   if (G.state === 'title') button(ctx, TITLE_BTN.lang, LANG === 'th' ? 'ภาษา: ไทย' : 'LANG: EN', false, C.CY1);
@@ -966,7 +982,7 @@ function frame(now) {
 
 function boot() {
   DISP = document.getElementById('game'); DX = DISP.getContext('2d');
-  bakeAtlas(); bakeRadar(); Combat.bake(); Threat.bake(); World.build(); initRender();
+  Outfit.init(); bakeAtlas(); bakeRadar(); Combat.bake(); Threat.bake(); World.build(); initRender();
   G.reset(); G.state = 'title';
   // title camera: drift around node
   G.cam.x = World.node.x - VW / 2; G.cam.y = World.node.y - VH / 2 - 30;

@@ -142,7 +142,7 @@ const ATLAS = {};
 // PLAYER — layered modular character (legs + torso/jacket + head/helmet)
 // dirs: 0 down(front) 1 up(back) 2 side(right; flipped for left)
 // ----------------------------------------------------------------------------
-function paintPlayer(dir, frame, running, helmet, armor) {
+function paintPlayer(dir, frame, running, helmet, armor, style = Outfit.saved) {
   const W = 22, H = 28, cx = 11, foot = 25, p = new Pnt(W, H);
   const bob = running ? (frame % 3 === 1 ? -1 : 0) : (frame >= 2 ? 1 : 0);
   const hip = foot - 8, tTop = hip - 8 + bob, hy = tTop - 4;
@@ -254,12 +254,13 @@ function paintPlayer(dir, frame, running, helmet, armor) {
   p.line(cx - 2, collar, cx, collar, C.OR3);
   p.line(cx - 3, collar + 1, cx - 1, collar + 1, C.OR1);
   p.glow = false;
+  Outfit.paint(p, style, dir, hy, helmet);
   return p.outline(C.K);
 }
 
 // A travelling fold with a fixed knot, increasing amplitude and a split hem.
 // One transparent sheet for both speeds and both facings, shared by all outfits.
-function bakeMantle() {
+function bakeMantle(style) {
   const [sheet, g] = mkCanvas(12 * 20, 4 * 18);
   for (let speed = 0; speed < 2; speed++) for (let f = 0; f < 12; f++) {
     const p = new Pnt(20,18), length = speed ? 15 : 13, phase = f * Math.PI/6;
@@ -285,21 +286,22 @@ function bakeMantle() {
     // Leave the knot open to the amber collar, across the cyan player outline.
     for(let y=0;y<p.h;y++) for(let x=14;x<p.w;x++) if(p.get(x,y)===C.K) p.clear(x,y);
     p.set(15,6,C.OR2); p.set(14,6,C.BTC);
+    if (style.cape) p.swap(Outfit.dyes[style.cape]);
     g.drawImage(p.toCanvas(),20*f,speed*18);
     g.drawImage(p.flipH().toCanvas(),20*f,(speed+2)*18);
   }
-  ATLAS.mantle = sheet;
+  return sheet;
 }
-function drawMantle(g, x, y, anim, clock, moving, flip) {
+function drawMantle(g, x, y, anim, clock, moving, flip, sheet = ATLAS.mantle) {
   const frame = Math.floor(anim);
   const bob = moving ? (frame%3 === 1 ? -1 : 0) : frame%4 >= 2 ? 1 : 0;
   const row = (moving ? 1 : 0) + (flip ? 2 : 0);
-  g.drawImage(ATLAS.mantle, Math.floor(clock)%12*20, row*18, 20,18,
+  g.drawImage(sheet, Math.floor(clock)%12*20, row*18, 20,18,
     Math.round(x) - (flip ? 2 : 17), Math.round(y)-22+bob, 20,18);
 }
 
 function bakePlayer() {
-  bakeMantle();
+  ATLAS.mantle = bakeMantle(Outfit.saved);
   const out = {};
   for (let hm = 0; hm < 2; hm++) for (let ar = 0; ar < 2; ar++) {
     const set = []; // [dir][anim]

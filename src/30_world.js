@@ -20,10 +20,12 @@ const World = {
     this.puddles = this.puddles.map(q => Object.assign({}, q, { x: q.x + OX })).concat(this.stage.id === 'sv' ? [] : [{ x: 50, y: 300, rx: 20, ry: 7 }, { x: 760, y: 380, rx: 26, ry: 8 }, { x: 300, y: 700, rx: 30, ry: 9 }, { x: 560, y: 760, rx: 22, ry: 7 }, { x: 700, y: 640, rx: 18, ry: 6 }]);
     this.bakeFloor(rng);
     if (this.layout && this.layout.after) this.layout.after(this.floor.getContext('2d'));
+    District.bake(this.floor.getContext('2d'),this.stage.id);
     paintSlotPlates(this.floor.getContext('2d'));
     this.bakeFacade(rng);
     [this.decal, this.decalX] = mkCanvas(WORLD, WORLD);
     this.placeProps();
+    District.casters = this.props.filter(p => p.spr && ['landmark','tree','lamp','flagpole','torii'].includes(p.type));
     this.buildFlow();
   },
 
