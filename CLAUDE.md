@@ -1,0 +1,90 @@
+# CLAUDE.md — read this first
+
+Instructions for any AI agent (Claude, Codex, Cursor, Gemini, …) working on **SOVEREIGN NODE**.
+`AGENTS.md` points here. History, design reasons and open work are in [`HANDOFF.md`](HANDOFF.md).
+
+- Play: https://gujaba8998.github.io/sovereign-node/ (GitHub Pages serves the root `index.html`)
+- Owner: Gujaba (GitHub `gujaba8998`). The owner writes in Thai; reply in Thai unless asked otherwise.
+- Planning notes (roadmap, real-person character table with consent dates, playtest log, promotion plan) live in Notion:
+  https://app.notion.com/p/43ca8d5b184f814ebd91f396e4035afa — only reachable if a Notion connector is attached.
+  **This repo is the source of truth.** If Notion and the repo disagree on a rule, the repo wins.
+
+## Hard rules (do not break, do not "clean up")
+
+1. **Real-person characters.** Ajarn Tum, P'Ped, Jakk GD, Piranya, P'Chit and Mor Ek are real people (Piranya is a personal mascot). Each agreed to appear.
+   - Nicknames only. **Never** add real names, surnames, Facebook/page names, company or channel logos (e.g. no "Bitcoin Addict" logo for Ajarn Tum).
+   - Never put words in their mouth that read as real quotes. Current lines are generic or echo their public talk titles.
+   - **A new real-person character needs the owner's explicit confirmation of consent before it ships.** Until then keep it on a branch or mark it "pending consent".
+   - Every real-person character must be listed by name in `LICENSE` section 2 and in the README license paragraph.
+2. **Ajarn Tum is not selectable.** He arrives by himself in a crisis (a node below 30% or the player below 25% HP, once per wave, cooldown). Do not add him to `HELPERS` or Helper Beacon choices. `?helper=tum` is only a demo.
+3. **License is all rights reserved © 2026 Gujaba.** Keep `LICENSE`, the title-screen credit `(C) 2026 GUJABA. ALL RIGHTS RESERVED.` and the share-card credit. Do not relicense to MIT/GPL or add an open-source license. The Chakra Petch font stays under its own SIL OFL notice.
+4. **No external assets at runtime.** All sprites are painted procedurally at boot, all sound is Web Audio. The build is one self-contained HTML file. No CDN, no image files for sprites, no network calls (the Zap QR is baked at build time).
+5. **Scam coins are fictional parodies** ($RUG, $HYPE, $PONZI). Never name a real token, exchange or company as an enemy.
+6. **Zap the creator** is a voluntary tip (`asgard@walletofsatoshi.com`) and unlocks nothing. Do not add paid unlocks without a server and the owner's OK (Thai legal check needed).
+7. **Thai text.** Every new player-facing UI string needs a Thai entry in `src/02_th.js` (`TH_DICT` exact match, or a `TH_PAT` regex for strings with numbers). Weapon, skill and boss names stay in English on purpose.
+
+## Build and deploy
+
+```bash
+node build.js && cp dist/index.html index.html
+```
+
+`build.js` concatenates every `src/*.js` **in filename order** into `index.tpl.html` at `/*__JS__*/`. Commit both `src/` and the rebuilt root `index.html`; Pages deploys from `main` root. `dist/` is ignored.
+
+There is no bundler, no npm dependencies, no modules: every file shares one global scope, so load order matters (see the map below). A new file must sort after everything it uses, e.g. `41_arsenal.js` must load after `40_entities.js`.
+
+## Code map (`src/`)
+
+| File | What it holds |
+|---|---|
+| `00_core.js` | Constants (virtual screen 480x270, `VW/VH`, scale), palette `PAL`/`C`, math helpers, `mkCanvas` (keep `willReadFrequently`: thousands of sprite canvases must stay CPU-backed or mobile Chrome crashes), `Pnt` pixel painter |
+| `01_i18n.js`, `02_th.js` | Language toggle (L key, localStorage `sovereign-node-lang`). Thai is queued and drawn at native resolution in `present()`; dictionary + regex patterns |
+| `10_atlas.js`, `15_atlas_boss.js` | Procedural sprite baking (`ATLAS`). `bakeAtlas()` at the bottom of `10_atlas.js` lists every bake call |
+| `20_audio.js`, `21_music.js` | Web Audio SFX and procedural music (M toggles) |
+| `30_world.js` | Map (52x52 tiles, 832 px; old 576 px district offset by `OX=128`), props, collision, spatial grid |
+| `35_stages.js`, `36_layouts.js` | 4 countries (TH, JP, SV, US): landmarks, flags, enemy mix, bosses; per-country district layouts |
+| `37_nodes.js` | Main node + buildable node plates, wrecks, shelter/danger zones |
+| `38_weather.js` | Weather per wave, country storms, day/night |
+| `40_entities.js` | Player, enemies, bullets, pickups |
+| `41_arsenal.js` | Weapons 5-7, FINAL SURGE |
+| `42_ajarn.js` | Ajarn Tum crisis rescuer |
+| `43_crew.js` | Shared helper engine (`CREW`, `CREW_ORDER`, `bakeCrew`) + P'Ped, Jakk GD, Piranya |
+| `44_helpers.js` | `HELPERS` roster, `helperFor(wave)` rotation, (old) select screen |
+| `44b_chit.js`, `44c_ek.js` | P'Chit and Mor Ek, one file per newer helper |
+| `45_bosses.js`, `46_enemies2.js` | Bosses (Money Printer, CBDC Leviathan, AGI Overmind, Q-Breaker), scam coins, hackers |
+| `45_radar.js` | Edge radar arrows |
+| `47_skills.js` | XP, level-up cards, auto-skills, passives, evolutions |
+| `48_meta_mobile.js` | Cold Vault meta (localStorage `sovereign-node-meta-v1`), touch controls, fullscreen |
+| `49_stage_ui.js`, `49_zap.js`, `49b_share.js`, `49c_progress.js` | Stage select, Zap tip, share card + `?helper=` cameo links, Helper Beacon / Lightning Magnet / wave-21 victory / stars / endless |
+| `50_game.js` | `G` game state machine, main loop, HUD, shop, `setupAutotest()` |
+
+## Adding a helper character (most common task)
+
+Copy `src/44c_ek.js` as `src/44d_<id>.js` and change:
+1. `CREW.<id> = { name, col, lines, bye }` and `CREW_ORDER.push('<id>')`.
+2. A `paint<Id>(f, walk)` sprite function + `bake<Id>()`; add `bake<Id>()` to `bakeAtlas()` at the end of `src/10_atlas.js`.
+3. `HELPERS.push({ id, name, col, role: [two short lines], port, idle })`.
+4. A `<id>Help(K, dt)` behaviour and a dispatch line in the helper update in `src/43_crew.js` (search `K.id === 'ek'`).
+5. Thai strings for the lines and role text in `src/02_th.js`.
+6. The name in `LICENSE` section 2, README license line and a README version section.
+7. Cameo link works automatically: `?helper=<id>`.
+Remember hard rule 1: consent first, nickname only.
+
+## Testing
+
+```bash
+node build.js
+NODE_PATH=$(npm root -g) node qa/smoke.js 60 0          # 60 s, stage 0 (TH)
+NODE_PATH=$(npm root -g) node qa/smoke.js 60 2 ek       # El Salvador with Mor Ek cameo
+```
+Needs Playwright with a Chromium (`npm i -g playwright && npx playwright install chromium`, or set `CHROME=/path/to/chrome`). `?autotest` exposes `window.__sn` (`G`, `World`, `PERF`, `ATLAS`, `Input`) and `window.__autobot(true)` (aim-bot with god-mode). The script fails on any page error.
+
+The bot is dumb and the headless loop is harsher than real play, so it is a crash/regression check, **not** a balance gauge. Balance comes from human playtests (see HANDOFF.md).
+
+Mobile matters: the owner plays on Android Chrome (Xiaomi) and Windows. Test touch with Playwright `hasTouch` / CDP `Input.dispatchTouchEvent`, and watch memory on mobile.
+
+## Conventions
+
+- Commit messages: short imperative summary, version tag for shipped releases (`v21: …`). Add a `## vNN` section to README for player-visible changes and a line to HANDOFF.md version history.
+- Keep the pixel grid: draw at 480x270 virtual resolution, nearest-neighbour upscale. Only Thai text is drawn at native resolution.
+- localStorage keys in use: `sovereign-node-meta-v1`, `sovereign-node-lang`, `sovereign-node-helpers`. Don't rename them (players lose progress).
