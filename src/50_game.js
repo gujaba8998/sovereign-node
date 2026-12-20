@@ -321,7 +321,7 @@ function render(alpha) {
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
   // ---- floor + decals
   DAYLIFT = (G.state==='play' || G.state==='over') ? DayNight.day()*(1-0.45*Weather.k) : 0;
-  ctx.drawImage(World.floor, camX, camY, VW, VH, camX, camY, VW, VH);
+  if (DAYLIFT<1) ctx.drawImage(World.floor, camX, camY, VW, VH, camX, camY, VW, VH);
   if (DAYLIFT > 0.02) { ctx.globalAlpha = Math.min(1, DAYLIFT); ctx.drawImage(dayFloor(), camX, camY, VW, VH, camX, camY, VW, VH); ctx.globalAlpha = 1; }
   ctx.globalAlpha = 0.19;
   ctx.fillStyle = World.stage.id === 'sv' ? '#211633' : '#08163b';
@@ -436,7 +436,11 @@ function render(alpha) {
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(LIT, 0, 0);
   if (DAYLIFT > 0.02) { // daylight: lift the night-painted palette toward a bright, slightly hazy day
     const ash = Weather.kind === 'storm' && stormOf().style === 'ash', snow = World.stage.id === 'us';
-    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = DAYLIFT * 0.18; ctx.fillStyle = ash ? 'rgb(104,70,48)' : snow ? 'rgb(96,102,114)' : 'rgb(92,86,72)'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
+    // A low-opacity daylight wash avoids another full-screen blend pass on mobile.
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = DAYLIFT * (ash ? 0.073 : snow ? 0.08 : 0.065);
+    ctx.fillStyle = ash ? '#ffab76' : snow ? '#d7e4ff' : '#ffefc8';
+    ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
   }
   ctx.globalCompositeOperation = 'source-over';
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);

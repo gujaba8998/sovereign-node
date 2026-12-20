@@ -320,9 +320,8 @@ const District = {
       for (const pr of this.casters) {
         if (pr.x<cx-112 || pr.x>cx+VW+112 || pr.y<cy-60 || pr.y>cy+VH+8) continue;
         const sp = pr.spr;
-        if (!sp.shade) spriteMask(sp,'shade',sp.c,C.K);
         g.setTransform(1,0,-tilt,-0.18-0.21*Math.abs(tilt),pr.x-cx,pr.y-cy);
-        g.drawImage(sp.shade,-sp.ox,-sp.oy);
+        g.drawImage(spriteShade(sp),-sp.ox,-sp.oy);
       }
       g.restore();
     }
@@ -348,8 +347,8 @@ const District = {
     const wet = Weather.k*(Weather.storming() && stormOf().style!=='rain' ? 0 : 1);
     for (const a of this.lights) {
       if (a.x<cx-30 || a.x>cx+VW+30 || a.y<cy-50 || a.y>cy+VH+30) continue;
-      const k = night*(0.63+0.08*Math.sin(t*3+a.x*5));
-      Visual.glow(g,a.x,a.y,a.c,a.r,k);
+      const k = tier ? night*(0.63+0.08*Math.sin(t*3+a.x*5)) : night*0.67;
+      if (tier || a.r>=23) Visual.glow(g,a.x,a.y,a.c,a.r,k);
       if (a.r<23) {
         g.fillStyle = '#ffeda6'; g.globalAlpha = k;
         g.fillRect(a.x-1,a.y-1,2,3);
@@ -369,7 +368,7 @@ const District = {
     if (tier && gold>0.03) {
       g.globalCompositeOperation = 'lighter';
       const edge = dawn ? 0 : VW, sun = dawn ? this.theme.air : '#ff5a43';
-      Visual.glow(g,edge,15,sun,Math.round(VW*0.72),gold*0.47,300);
+      Visual.glow(g,edge,15,sun,Math.round(VW*(tier===2?0.72:0.47)),gold*0.47,tier===2?300:210);
       if (tier===2) {
         g.globalAlpha = gold*0.044; g.fillStyle = sun;
         for (let j=0;j<4;j++) {
@@ -405,7 +404,7 @@ const District = {
           g.fillRect(x-2,y,5,1); g.fillRect(x,y-2,1,5);
           if (tier) g.fillRect(x+5,y-1,10,1);
         } else if (id==='sv') {
-          Visual.glow(g,x,y,'#ff5318',9,k*0.55);
+          if (tier) Visual.glow(g,x,y,'#ff5318',9,k*0.55);
           g.fillStyle = '#ffb537'; g.fillRect(x,y,2,3); g.fillRect(x+1,y+3,1,2);
         } else {
           g.fillRect(x,y,1,4); g.fillRect(x+1,y-4,1,4); g.fillRect(x+2,y-8,1,4);

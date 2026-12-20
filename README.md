@@ -131,7 +131,16 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - The orange mantle has a longer split hem. Its wave travels from collar to tip and speeds up when the operator moves.
 - Ground markers show the reach of slams and the Leviathan's laser follows its damage path. Elite drones warn of all three shot directions. Enemy fire stays in front of the player at every quality setting.
 - New sheets for enemy shots, radar arrows and fabric use CPU-backed canvases. Damage, attack timing, hitboxes, movement and save keys are unchanged.
-- Run `node qa/threats.js` after building. For a touch stress test, run `node qa/render-bench.js dist/index.html auto minigun quantum`. The final argument can be `printer`, `cbdc`, `ai` or `quantum`. This injects a boss into waves 1 and 18 for measurement only.
+- Run `node qa/threats.js` after building. For a touch stress test, run `node qa/render-bench.js dist/index.html auto minigun quantum`. The boss argument can be `printer`, `cbdc`, `ai` or `quantum`. This injects a boss into waves 1 and 18 for measurement only.
 
 ## v24.1 — Depth fix
 - Walking behind a statue, building or node hides the operator again and shows a cyan x-ray silhouette instead of drawing it on top.
+
+## v25 — Living Districts
+
+- Bangkok has gold lanterns, a pavilion and lotus paving. Tokyo has flowering cherry trees and strings of paper lanterns. San Salvador has palms, festival flags and rolling surf. New York has subway stairs, rooftops and snow along the curb.
+- Sunlight moves across the plaza from dawn to dusk. Lanterns and wet reflections brighten at night. Watch for monsoon rain, typhoon gusts, volcanic cinders and blizzard ice. The existing ten-minute day, storm hazards and collision map are unchanged.
+- Tap **Customize** on the title screen or press **C**. Choose headwear, suit, cape and eye color, then **Turn** to see the outfit from eight angles. Select **Apply** to keep it. **Cancel** discards edits. **Default** restores the original orange cape and hood in the preview.
+- On a keyboard, use the arrow keys to edit, **R** to turn, **Enter** to apply and **Esc** to cancel. All 625 combinations are cosmetic. Your selection stays in this browser under `sovereign-node-outfit-v1`. Helmet and armor purchases still work independently.
+- Scenery is painted into the existing floor once per district. Low skips projected scenery shadows, reflected lantern streaks and large weather glows. Auto reduces effects as frame times rise or the crowd grows.
+- Run `node qa/districts.js` with Playwright after building. Set `SHOTS=1` to save previews under `dist/`. The optional last argument in `node qa/render-bench.js dist/index.html auto minigun quantum 3` selects Thailand (0), Japan (1), El Salvador (2) or the USA (3).

@@ -148,7 +148,7 @@ const Visual = {
   // The nearest lamp takes over after dusk. Keep contact shadows in all modes.
   castShadow(g, p) {
     if (p.dead > 0 || G.state !== 'play' || !this.level) return;
-    let dx = -Math.cos(DayNight.tod * Math.PI * 2) * 12, dy = 6, near = 125 * 125;
+    let dx = Math.cos(DayNight.tod * Math.PI) * 24, dy = 5 + Math.abs(dx)*0.2, near = 125 * 125;
     if (DAYLIFT < 0.6) for (const lp of World.lamps) {
       const x = p.x - lp.light.x, y = p.y - lp.light.y;
       if (x * x + y * y < near) { near = x * x + y * y; dx = x * 0.16; dy = y * 0.09; }

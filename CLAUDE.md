@@ -59,6 +59,8 @@ There is no bundler, no npm dependencies, no modules: every file shares one glob
 | `49d_visual.js` | V22 quality selection, adaptive budgets, lighting, player outline, storm effects, cached touch controls |
 | `49e_combat.js` | V23 weapon art, baked combat frames, impact pool, rail beam, skill rings and aura |
 | `49f_threats.js` | V24 enemy projectile atlas, attack warnings, boss effects and decoy rendering |
+| `49g_districts.js` | V25 baked district art, daylight shadows, lamp halos, water and storm details |
+| `49h_outfit.js` | Operator wardrobe, preview, atlas dyes and independent cosmetic save |
 | `50_game.js` | `G` game state machine, main loop, HUD, shop, `setupAutotest()` |
 
 ## Adding a helper character (most common task)
@@ -82,6 +84,7 @@ NODE_PATH=$(npm root -g) node qa/smoke.js 60 2 ek       # El Salvador with Mor E
 NODE_PATH=$(npm root -g) node qa/visual.js             # keyboard, touch, rotation, quality, directions and all stages
 NODE_PATH=$(npm root -g) node qa/combat.js             # all seven weapons, touch auto-aim, effects and hit budgets
 NODE_PATH=$(npm root -g) node qa/threats.js           # enemy attacks, boss phases, radar and mantle
+NODE_PATH=$(npm root -g) node qa/districts.js         # wardrobe controls and saves, four districts, daylight and weather
 NODE_PATH=$(npm root -g) node qa/render-bench.js       # synthetic touch workload, median and p95 in ms
 ```
 Needs Playwright with a Chromium (`npm i -g playwright && npx playwright install chromium`, or set `CHROME=/path/to/chrome`). `?autotest` exposes `window.__sn` (`G`, `World`, `PERF`, `ATLAS`, `Input`) and `window.__autobot(true)` (aim-bot with god-mode). The script fails on any page error.

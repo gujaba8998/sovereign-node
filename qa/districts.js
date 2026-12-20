@@ -90,6 +90,16 @@ const assert = require('node:assert/strict');
       for (const key of Object.keys(Audio)) if (typeof Audio[key]==='function') Audio[key]=()=>{};
       Quality.mode='auto';
     });
+    const combinations = await page.evaluate(()=>{
+      const frames = new Set();
+      for (let head=0;head<5;head++) for (let suit=0;suit<5;suit++)
+        for(let cape=0;cape<5;cape++) for(let eyes=0;eyes<5;eyes++) {
+          frames.add(paintPlayer(3,0,false,0,0,{head,suit,cape,eyes}).d.join(','));
+        }
+      return frames.size;
+    });
+    assert.equal(combinations,625);
+    console.log('Distinct operator combinations',combinations);
     const samples = new Set();
     for(let i=0;i<4;i++) {
       const stats = await page.evaluate(stage=>{
@@ -117,6 +127,20 @@ const assert = require('node:assert/strict');
         samples.add(frame);
         if(process.env.SHOTS) fs.writeFileSync('dist/v25-'+i+'-'+label+'.png',Buffer.from(frame,'base64'));
       }
+      await page.evaluate(()=>{
+        for (const mode of ['low','medium','high']) {
+          Quality.mode=mode;
+          for (const [x,y] of [[0,355],[WORLD-VW,WORLD-VH],[0,0]]) {
+            G.cam.x=x; G.cam.y=y;
+            for(const kind of ['drizzle','rain','storm']) {
+              Weather.kind=kind; Weather.k=Weather.target=WEATHER[kind].k;
+              DayNight.tod=0.27;
+              TXQ.length=0; render(); present();
+            }
+          }
+        }
+        Quality.mode='auto';
+      });
       console.log('district OK',stats);
     }
     assert.equal(samples.size,20);

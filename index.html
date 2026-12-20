@@ -5723,7 +5723,7 @@ const Visual = {
   // The nearest lamp takes over after dusk. Keep contact shadows in all modes.
   castShadow(g, p) {
     if (p.dead > 0 || G.state !== 'play' || !this.level) return;
-    let dx = -Math.cos(DayNight.tod * Math.PI * 2) * 12, dy = 6, near = 125 * 125;
+    let dx = Math.cos(DayNight.tod * Math.PI) * 24, dy = 5 + Math.abs(dx)*0.2, near = 125 * 125;
     if (DAYLIFT < 0.6) for (const lp of World.lamps) {
       const x = p.x - lp.light.x, y = p.y - lp.light.y;
       if (x * x + y * y < near) { near = x * x + y * y; dx = x * 0.16; dy = y * 0.09; }
@@ -6869,9 +6869,8 @@ const District = {
       for (const pr of this.casters) {
         if (pr.x<cx-112 || pr.x>cx+VW+112 || pr.y<cy-60 || pr.y>cy+VH+8) continue;
         const sp = pr.spr;
-        if (!sp.shade) spriteMask(sp,'shade',sp.c,C.K);
         g.setTransform(1,0,-tilt,-0.18-0.21*Math.abs(tilt),pr.x-cx,pr.y-cy);
-        g.drawImage(sp.shade,-sp.ox,-sp.oy);
+        g.drawImage(spriteShade(sp),-sp.ox,-sp.oy);
       }
       g.restore();
     }
@@ -6897,8 +6896,8 @@ const District = {
     const wet = Weather.k*(Weather.storming() && stormOf().style!=='rain' ? 0 : 1);
     for (const a of this.lights) {
       if (a.x<cx-30 || a.x>cx+VW+30 || a.y<cy-50 || a.y>cy+VH+30) continue;
-      const k = night*(0.63+0.08*Math.sin(t*3+a.x*5));
-      Visual.glow(g,a.x,a.y,a.c,a.r,k);
+      const k = tier ? night*(0.63+0.08*Math.sin(t*3+a.x*5)) : night*0.67;
+      if (tier || a.r>=23) Visual.glow(g,a.x,a.y,a.c,a.r,k);
       if (a.r<23) {
         g.fillStyle = '#ffeda6'; g.globalAlpha = k;
         g.fillRect(a.x-1,a.y-1,2,3);
@@ -6918,7 +6917,7 @@ const District = {
     if (tier && gold>0.03) {
       g.globalCompositeOperation = 'lighter';
       const edge = dawn ? 0 : VW, sun = dawn ? this.theme.air : '#ff5a43';
-      Visual.glow(g,edge,15,sun,Math.round(VW*0.72),gold*0.47,300);
+      Visual.glow(g,edge,15,sun,Math.round(VW*(tier===2?0.72:0.47)),gold*0.47,tier===2?300:210);
       if (tier===2) {
         g.globalAlpha = gold*0.044; g.fillStyle = sun;
         for (let j=0;j<4;j++) {
@@ -6954,7 +6953,7 @@ const District = {
           g.fillRect(x-2,y,5,1); g.fillRect(x,y-2,1,5);
           if (tier) g.fillRect(x+5,y-1,10,1);
         } else if (id==='sv') {
-          Visual.glow(g,x,y,'#ff5318',9,k*0.55);
+          if (tier) Visual.glow(g,x,y,'#ff5318',9,k*0.55);
           g.fillStyle = '#ffb537'; g.fillRect(x,y,2,3); g.fillRect(x+1,y+3,1,2);
         } else {
           g.fillRect(x,y,1,4); g.fillRect(x+1,y-4,1,4); g.fillRect(x+2,y-8,1,4);
@@ -7463,7 +7462,7 @@ function render(alpha) {
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
   // ---- floor + decals
   DAYLIFT = (G.state==='play' || G.state==='over') ? DayNight.day()*(1-0.45*Weather.k) : 0;
-  ctx.drawImage(World.floor, camX, camY, VW, VH, camX, camY, VW, VH);
+  if (DAYLIFT<1) ctx.drawImage(World.floor, camX, camY, VW, VH, camX, camY, VW, VH);
   if (DAYLIFT > 0.02) { ctx.globalAlpha = Math.min(1, DAYLIFT); ctx.drawImage(dayFloor(), camX, camY, VW, VH, camX, camY, VW, VH); ctx.globalAlpha = 1; }
   ctx.globalAlpha = 0.19;
   ctx.fillStyle = World.stage.id === 'sv' ? '#211633' : '#08163b';
@@ -7578,7 +7577,11 @@ function render(alpha) {
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(LIT, 0, 0);
   if (DAYLIFT > 0.02) { // daylight: lift the night-painted palette toward a bright, slightly hazy day
     const ash = Weather.kind === 'storm' && stormOf().style === 'ash', snow = World.stage.id === 'us';
-    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = DAYLIFT * 0.18; ctx.fillStyle = ash ? 'rgb(104,70,48)' : snow ? 'rgb(96,102,114)' : 'rgb(92,86,72)'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
+    // A low-opacity daylight wash avoids another full-screen blend pass on mobile.
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = DAYLIFT * (ash ? 0.073 : snow ? 0.08 : 0.065);
+    ctx.fillStyle = ash ? '#ffab76' : snow ? '#d7e4ff' : '#ffefc8';
+    ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
   }
   ctx.globalCompositeOperation = 'source-over';
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
