@@ -17,11 +17,34 @@ function paintPrinter(f, pose) {
   const crouch = pose === 2 ? 3 : 0, top = 6 + crouch;
   // main chassis (oblique block)
   p.block(5, top, 38, 7, 26, [C.SL4, C.SL5, C.SL6, C.PALE], body);
+  // Twin hydraulic side pods, knurled brass rollers and green pressure gauges.
+  for (const s of [-1,1]) {
+    const x = cx+s*18;
+    p.boxH(x-3,top+4,6,24,R.metal);
+    p.boxV(x-3,top+6,6,5,R.slate);
+    p.rect(x-2,top+12,4,11,C.K);
+    p.glow = true;
+    for(let j=0;j<5;j++) p.rect(x-1,top+13+j*2,2,1, j+f<4 && pose!==2 ? C.GR : C.OR2);
+    p.glow = false;
+    p.rect(x-3,top+25,6,1,C.BTC);
+    const route = cx+s*12;
+    p.line(route,top+12,route,top+23,C.K);
+    p.line(route,top+12,cx+s*9,top+15,C.OR2);
+    for(let j=0;j<4;j++) p.rect(route-1,top+15+j*2,3,1,C.SL6);
+  }
   // paper tray on top
   p.boxV(12, top - 4, 24, 5, [C.SL5, C.SL6, C.PALE, C.WHITE], 1, 0.6);
   for (let i = 0; i < 4; i++) { p.rect(14 + i * 5, top - 6 - (i % 2), 4, 3, C.GR); p.set(15 + i * 5, top - 6 - (i % 2), C.GR2); }
   // exhaust stacks
   p.boxH(7, top - 8, 3, 9, R.slate); p.boxH(38, top - 6, 3, 7, R.slate);
+  for (let j=0;j<5;j++) {
+    const x=13+j*4, y=top-5+((j+f)%3);
+    p.rect(x,y,5,5,C.GR0); p.rect(x,y,4,4,C.GR);
+    p.set(x+2,y+1,C.GR2); p.line(x,y+3,x+3,y+3,C.GR1);
+  }
+  p.rect(11,top,26,2,C.SL2); p.rect(12,top,24,1,C.GR2);
+  p.ell(cx+0.5,top+17,9.5,8.5,[C.BR1,C.OR1,C.BTC,C.OR3],0.25);
+  p.rect(cx-9,top+7,19,3,C.K);
   // front: big dollar seal (glows fiat green)
   p.ell(cx + 0.5, top + 17, 7.5, 7, [C.GR0, C.GR1, C.GR1], 0.2);
   p.glow = true;
@@ -38,6 +61,11 @@ function paintPrinter(f, pose) {
   p.rect(10, top + 27, 28, 3, C.K);
   const n = pose === 1 ? 6 : 2 + (f % 2);
   for (let i = 0; i < n; i++) { const bx = 12 + i * 4 + (f % 2), by = top + 28 + (i % 2); p.rect(bx, by, 4, 2, C.GR); p.set(bx + 1, by, C.GR2); }
+  if (pose === 1) for (let i=0;i<3;i++) {
+    const x=11+i*9, y=top+28+((f+i)%3);
+    p.rect(x,y,8,4,C.GR); p.rect(x+1,y+1,6,2,C.GR1);
+    p.set(x+4,y+1,C.GR2,true); p.set(x+5,y+1,C.GR2,true);
+  }
   // rivets + hazard stripe
   for (let x = 6; x < 42; x += 2) p.set(x, top + 31, ((x >> 1) & 1) ? C.BTC : C.K);
   return p.outline(C.K);
@@ -63,6 +91,22 @@ function paintCBDC(f, phase) {
     if (Math.sin(a) > 0) continue;
     p.ell(x, y, 5, 4, back, 0.2);
   }
+  // Segmented wing armour opens to expose more emitters in later phases.
+  for (const s of [-1,1]) {
+    for (let j=0;j<phase+1;j++) {
+      const x=cx+s*(19+j*4), y=cy-8+j*6, tip=y-13+(f%2);
+      for(let i=0;i<5;i++) p.line(x-s*i,y+4,x+s*(6-i),tip+i,armor[Math.max(0,armor.length-1-i)]);
+      p.line(x,y+4,x+s*6,tip,C.SL6);
+      p.glow=true; p.line(x,y+1,x+s*4,tip+4,phase===3?C.OR2:C.RD);
+      p.set(x+s*6,tip,C.RD2); p.glow=false;
+    }
+    for (let j=0;j<3;j++) {
+      const x=cx+s*(13+j*5), y=cy+21+j*4;
+      p.thick(cx+s*(10+j*3),cy+8,x,y,C.SL4,C.SL1);
+      p.thick(x,y,x+s*(2+f%2),y+5,C.SL5,C.SL2);
+      p.set(x+s*(2+f%2),y+6,C.RD2,true);
+    }
+  }
   // core sphere
   p.ell(cx + 0.5, cy, 18, 17, armor, 0.1);
   // seams
@@ -74,6 +118,12 @@ function paintCBDC(f, phase) {
   p.ell(cx + 0.5, cy + 1, 7.5, 7, iris, 0.2);
   p.ell(cx + 0.5 + (f % 2), cy + 1, 3, 3.5, [C.K, C.K], 0);
   p.set(cx - 3, cy - 3, C.WHITE); p.set(cx - 2, cy - 3, C.RD2);
+  for (let i=0;i<48;i++) {
+    const a=(i+f*0.5)*Math.PI/24, x=Math.cos(a), y=Math.sin(a);
+    if(i%4!==0) p.set(cx+0.5+x*12,cy+1+y*10, i%3 ? C.RD : C.RD2);
+    if(i%6===0) p.line(cx+x*12,cy+1+y*11,cx+x*15,cy+1+y*14,C.RD2);
+  }
+  p.line(cx,cy-4,cx,cy+6,C.RD); p.line(cx,cy-1,cx,cy+3,C.OR3);
   // surveillance lenses on the rim
   for (let i = 0; i < 5; i++) { const a = -Math.PI * 0.9 + i * 0.45; p.set(cx + Math.cos(a) * 15, cy + Math.sin(a) * 14, (i + f) % 2 ? C.RD2 : C.RD); }
   p.glow = false;
@@ -82,6 +132,11 @@ function paintCBDC(f, phase) {
     const a = i / 8 * Math.PI * 2 + f * 0.2, x = cx + Math.cos(a) * 27, y = cy + Math.sin(a) * 15;
     if (Math.sin(a) <= 0) continue;
     p.ell(x, y, 6, 4.5, armor, 0.15); p.glow = true; p.set(x, y, C.RD); p.glow = false;
+  }
+  for (const s of [-1,1]) {
+    for(let j=0;j<3;j++) p.line(cx+s*(7+j),cy-14,cx+s*14,cy-23-phase,armor[armor.length-1-j]);
+    p.line(cx+s*8,cy-15,cx+s*14,cy-23-phase,C.RD);
+    p.set(cx+s*14,cy-24-phase,C.RD2,true);
   }
   // crown antenna
   p.line(cx, cy - 17, cx, cy - 26, C.SL5); p.line(cx - 6, cy - 15, cx - 9, cy - 22, C.SL4); p.line(cx + 6, cy - 15, cx + 9, cy - 22, C.SL4);
@@ -120,7 +175,7 @@ function paintBuddy(f) {
 function paintNade() { const p = new Pnt(6, 6); p.ell(3, 3, 2.5, 2.5, R.slateL, 0.2); p.glow = true; p.set(3, 2, C.CY2); p.glow = false; return p.outline(C.K); }
 
 function bakeBosses() {
-  ATLAS.printer = { walk: [0, 1, 2, 3].map(f => mkSpr(paintPrinter(f, 0), 24, 49)), print: mkSpr(paintPrinter(0, 1), 24, 49), slam: mkSpr(paintPrinter(1, 2), 24, 49) };
+  ATLAS.printer = { walk: [0, 1, 2, 3].map(f => mkSpr(paintPrinter(f, 0), 24, 49)), print: [0,1,2,3].map(f => mkSpr(paintPrinter(f,1),24,49)), slam: mkSpr(paintPrinter(1, 2), 24, 49) };
   ATLAS.cbdc = [1, 2, 3].map(ph => [0, 1, 2, 3].map(f => mkSpr(paintCBDC(f, ph), 38, 66)));
   ATLAS.turret = mkSpr(paintTurretBase(), 9, 17);
   ATLAS.buddy = [0, 1, 2, 3].map(f => mkSpr(paintBuddy(f), 12, 12));

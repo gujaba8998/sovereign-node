@@ -27,7 +27,7 @@ const FX = {
   flash(x, y, r, col, life = 0.08, int = 1) { G.flashes.push({ x, y, r, col, life, max: life, int }); },
   shake(t, dx = 0, dy = 0) { G.cam.trauma = Math.min(1, G.cam.trauma + t); G.cam.kx += dx; G.cam.ky += dy; },
   pop(x, y, txt, col = C.WHITE) { G.pops.push({ x, y, txt: String(txt), col, life: 0.7 }); },
-  ring(x, y, max, col, life = 0.35) { G.rings.push({ x, y, max, col, life, t: 0 }); },
+  ring(x, y, max, col, life = 0.35, style = '') { G.rings.push({ x, y, max, col, life, style, t: 0 }); },
   explode(x, y, big = 1) {
     this.flash(x, y - 6, 70 * big, 'or', 0.25, 1.2);
     this.sparks(x, y, 8, 26 * big, [C.OR3, C.OR2, C.BTC, C.WHITE], 150 * big);
@@ -38,11 +38,11 @@ const FX = {
     Audio.boom(big, clamp((x - G.cam.x - VW / 2) / VW * 2, -1, 1));
     this.shake(0.35 * big);
   },
-  arc(x0, y0, x1, y1) { // jagged lightning polyline
+  arc(x0, y0, x1, y1, violet = false) { // jagged lightning polyline
     const pts = [[x0, y0]], n = Math.max(3, Math.round(Math.hypot(x1 - x0, y1 - y0) / 7));
     const nx = -(y1 - y0), ny = x1 - x0, nl = Math.hypot(nx, ny) || 1;
     for (let i = 1; i < n; i++) { const t = i / n, o = rnd(-5, 5); pts.push([x0 + (x1 - x0) * t + nx / nl * o, y0 + (y1 - y0) * t + ny / nl * o]); }
-    pts.push([x1, y1]); G.arcs.push({ pts, life: 0.11 });
+    pts.push([x1, y1]); G.arcs.push({ pts, life: 0.11, violet });
   },
 };
 
@@ -52,7 +52,7 @@ const FX = {
 function makePlayer() {
   const p = {
     x: World.node.x, y: World.node.y + 46, vx: 0, vy: 0, r: 5, hp: 100, maxhp: 100, aim: 0, dir: 0, flip: false,
-    animT: 0, moving: false, weapon: 'pistol', owned: { pistol: true }, ammo: { pistol: 12, smg: 40, shotgun: 6, rail: 4, launcher: 4, flamer: 70, minigun: 140 }, spin: 0, emp: 1,
+    animT: 0, clothT: 0, moving: false, weapon: 'pistol', owned: { pistol: true }, ammo: { pistol: 12, smg: 40, shotgun: 6, rail: 4, launcher: 4, flamer: 70, minigun: 140 }, spin: 0, emp: 1,
     reloading: 0, reloadMax: 1, cd: 0, meleeCd: 0, meleeT: 0, recoil: 0, inv: 0, dead: 0, flash: 0,
     helmet: 0, armor: 0, dmgMult: 1, magMult: 1, muzzle: 0, step: 0,
   };
@@ -78,6 +78,7 @@ function updatePlayer(p, dt) {
   const pc = World.PCLAMP; p.x = clamp(p.x, pc.x0, pc.x1); p.y = clamp(p.y, pc.y0, pc.y1);
   p.moving = Math.hypot(p.vx, p.vy) > 18;
   p.animT += dt * (p.moving ? 11 : 3);
+  p.clothT = (p.clothT + dt * (10 + Math.min(1, Math.hypot(p.vx,p.vy)/86)*10)) % 12;
   if (p.moving) { p.step -= dt; if (p.step <= 0) { p.step = 0.3; if (Math.random() < 0.5) FX.part({ x: p.x + rnd(-3, 3), y: p.y, z: 1, vx: rnd(-10, 10), vy: rnd(-5, 5), vz: 20, g: 200, life: 0.25, max: 0.25, col: C.SL4 }); } }
   // aim
   const gx = p.x, gy = p.y - 11;
@@ -128,13 +129,15 @@ function fireWeapon(p, W) {
   const wn = p.weapon, bon = wBonus(p, wn), dm = wDmg(p, wn);
   p.cd = (wn === 'minigun' ? lerp(0.22, W.rate, p.spin) : W.rate) * wRate(p, wn); p.ammo[p.weapon]--; p.recoil = W.recoil; p.muzzle = 0.05;
   const [mx, my] = muzzlePos(p);
+  p.lastShot = wn;
+  if (wn === 'minigun') p.barrel = ((p.barrel || 0) + 1) % 3;
   if (W.hitscan) railShot(p, mx, my);
   else for (let i = 0, np = W.pellets + (wn === 'shotgun' ? bon * 3 : wn === 'pistol' ? bon : wn === 'flamer' ? 1 + bon : 0); i < np; i++) {
     const a = wn === 'pistol' && np > 1 ? p.aim + (i - (np - 1) / 2) * 0.09 : p.aim + rnd(-W.spread, W.spread);
     const sp = W.spd * (W.pellets > 1 ? rnd(0.85, 1.1) : 1);
-    G.proj.push({ x: mx, y: my + 11, z: 11, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: W.life * (W.pellets > 1 ? rnd(0.8, 1.1) : 1), dmg: W.dmg * p.dmgMult * dm, kb: W.kb, owner: 'p', kind: W.proj, wpn: p.weapon, chain: W.chain ? W.chain + (wn === 'smg' ? bon : 0) : 0, px: mx, py: my + 11 , bon: bon});
+    G.proj.push({ x: mx, y: my + 11, z: 11, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: W.life * (W.pellets > 1 ? rnd(0.8, 1.1) : 1), dmg: W.dmg * p.dmgMult * dm, kb: W.kb, owner: 'p', kind: W.proj, wpn: p.weapon, angle: a, chain: W.chain ? W.chain + (wn === 'smg' ? bon : 0) : 0, px: mx, py: my + 11 , bon: bon});
   }
-  FX.flash(mx, my + 11, p.weapon === 'shotgun' || p.weapon === 'rail' ? 70 : 46, p.weapon === 'pistol' || p.weapon === 'rail' ? 'cy' : 'or', 0.06, 1.2);
+  FX.flash(mx, my + 11, p.weapon === 'shotgun' || p.weapon === 'rail' ? 70 : 46, GUN_ART[wn].light, 0.06, 1.2);
   FX.shake(W.kick * 0.04, -Math.cos(p.aim) * W.kick, -Math.sin(p.aim) * W.kick);
   // ejected casing (brass for SG/SMG, energy cell for pistol)
   const ea = p.aim + (Math.cos(p.aim) > 0 ? -Math.PI / 2 : Math.PI / 2) + rnd(-0.4, 0.4);
@@ -293,7 +296,7 @@ function updateEnemy(e, dt) {
       if (e.st <= 0) {
         const shots = e.elite ? [-0.18, 0, 0.18] : [0];
         const a0 = Math.atan2(e.lockY - (e.y - e.z + 4), e.lockX - e.x);
-        for (const da of shots) G.proj.push({ x: e.x, y: e.y, z: e.z - 4, vx: Math.cos(a0 + da) * 175, vy: Math.sin(a0 + da) * 175, life: 1.6, dmg: 11, kb: 0, owner: 'e', kind: 'bolt', px: e.x, py: e.y });
+        for (const da of shots) G.proj.push({ x: e.x, y: e.y, z: e.z - 4, vx: Math.cos(a0 + da) * 175, vy: Math.sin(a0 + da) * 175, life: 1.6, dmg: 11, kb: 0, owner: 'e', kind: 'bolt', heading: Math.round((a0+da)*8/Math.PI)&15, px: e.x, py: e.y });
         FX.flash(e.x, e.y, 34, 'rd', 0.08); Audio.enemyShot();
         e.state = 'move'; e.st = rnd(1.8, 2.6) - G.epoch * 0.25;
       }
@@ -314,7 +317,7 @@ function updateEnemy(e, dt) {
       if (e.st <= 0) {
         e.state = 'slam'; e.st = 0.35;
         const R = e.elite ? 60 : 48;
-        Audio.slam(); FX.shake(0.55, 0, 5); FX.ring(e.x, e.y, R, C.RD2, 0.35); FX.ring(e.x, e.y, R * 0.6, C.OR2, 0.25);
+        Audio.slam(); FX.shake(0.55, 0, 5); FX.ring(e.x, e.y, R, C.RD2, 0.35, 'slam'); FX.ring(e.x, e.y, R * 0.6, C.OR2, 0.25);
         FX.sparks(e.x, e.y, 2, 24, [C.SL5, C.SL6, C.OR2], 140); FX.smoke(e.x, e.y, 2, 10, C.SL3);
         World.stamp('crater', e.x, e.y);
         if (alive && Math.hypot(p.x - e.x, (p.y - e.y) / 0.62) < R) hurtPlayer(p, e.elite ? 30 : 22, (p.x - e.x) / (pd || 1), (p.y - e.y) / (pd || 1));
@@ -356,6 +359,7 @@ function updateProj(b, dt) {
     const blk = World.pointBlocked(b.x, b.y);
     if (blk && !(b.owner === 'e' && blk.type === 'node') && !(b.owner === 'p' && blk.friendly)) {
       if (b.kind === 'shell') { b.x = b.px; b.y = b.py; shellBoom(b); return; }
+      if (b.owner === 'p') Combat.hit(b.wpn, b.x, b.y - b.z, b.angle);
       if (b.kind === 'flame') { b.life = 0; return; }
       FX.sparks(b.x, b.y, b.z, 5, b.owner === 'e' ? [C.RD, C.RD2] : [C.OR2, C.WHITE, C.CY2], 80, Math.atan2(-b.vy, -b.vx), 1);
       FX.flash(b.x, b.y, 18, b.owner === 'e' ? 'rd' : 'or', 0.05); Audio.clink();
@@ -367,10 +371,11 @@ function updateProj(b, dt) {
         if (enemyHit(e, b.x, b.y, b.kind === 'pellet' || b.kind === 'flame' ? 3 : 1)) {
           if (b.kind === 'shell') { shellBoom(b); return; }
           if (b.kind === 'flame') { flameHit(b, e); continue; }
+          Combat.hit(b.wpn, b.x, b.y - b.z, b.angle);
           const sp = Math.hypot(b.vx, b.vy) || 1;
           hurtEnemy(e, b.dmg, b.vx / sp, b.vy / sp, b.kb, b.wpn);
-          FX.sparks(b.x, b.y, b.z, b.kind === 'pellet' ? 3 : 5, b.kind === 'pulse' ? [C.CY, C.CY2, C.WHITE] : [C.OR2, C.OR3, C.WHITE], 90, Math.atan2(b.vy, b.vx), 0.6);
-          if (b.chain) chainArc(e, b.dmg * 0.6, b.chain);
+          FX.sparks(b.x, b.y, b.z, b.kind === 'pellet' ? 3 : 5, b.kind === 'pulse' || b.kind === 'pellet' ? [C.CY, C.CY2, C.WHITE] : b.wpn === 'smg' ? [C.MAG, C.PNK, C.WHITE] : [C.OR2, C.OR3, C.WHITE], 90, Math.atan2(b.vy, b.vx), 0.6);
+          if (b.chain) chainArc(e, b.dmg * 0.6, b.chain, true);
           b.life = 0; return;
         }
       }
@@ -382,18 +387,18 @@ function updateProj(b, dt) {
   }
   b.life -= dt;
   if (b.kind === 'shell' && b.life <= 0) shellBoom(b);
-  if (b.kind === 'spark' && Math.random() < 0.4) FX.part({ x: b.x, y: b.y, z: b.z, vx: rnd(-20, 20), vy: rnd(-20, 20), vz: 0, life: 0.12, max: 0.12, col: pick([C.CY2, C.OR3]), em: true });
+  if (b.kind === 'spark' && Math.random() < 0.4) FX.part({ x: b.x, y: b.y, z: b.z, vx: rnd(-20, 20), vy: rnd(-20, 20), vz: 0, life: 0.12, max: 0.12, col: pick(b.wpn === 'smg' ? [C.PNK, C.MAG] : [C.CY2, C.OR3]), em: true });
 }
-function chainArc(src, dmg, n) {
+function chainArc(src, dmg, n, violet = false) {
   let cur = src; const hit = new Set([src]);
   for (let k = 0; k < n; k++) {
     let best = null, bd = 56 * 56;
     for (const e of G.enemies) { if (e.dead || hit.has(e)) continue; const d = dist2(cur.x, cur.y, e.x, e.y); if (d < bd) { bd = d; best = e; } }
     if (!best) break;
-    FX.arc(cur.x, cur.y - 10 - (cur.z || 0), best.x, best.y - 10 - (best.z || 0));
+    FX.arc(cur.x, cur.y - 10 - (cur.z || 0), best.x, best.y - 10 - (best.z || 0), violet);
     hit.add(best); const dx = best.x - cur.x, dy = best.y - cur.y, d = Math.hypot(dx, dy) || 1;
     hurtEnemy(best, dmg, dx / d, dy / d, 40, 'arc'); best.stun = Math.max(best.stun, 0.15);
-    FX.flash(best.x, best.y - 8, 26, 'cy', 0.06);
+    FX.flash(best.x, best.y - 8, 26, violet ? 'vi' : 'cy', 0.06);
     cur = best;
   }
   if (hit.size > 1) Audio.zap();

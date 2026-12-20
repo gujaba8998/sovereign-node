@@ -1,7 +1,7 @@
 # HANDOFF — Sovereign Node
 
 Context for whoever (human or AI) picks this up next. Rules and how-to are in [`CLAUDE.md`](CLAUDE.md); this file is the
-*why*: what was asked, what was decided, and what is still open. Last updated 2026-12-20 (state: v22).
+*why*: what was asked, what was decided, and what is still open. Last updated 2026-12-20 (state: v24).
 
 ## What the game is
 
@@ -57,8 +57,10 @@ Notes that are easy to get wrong:
 | v19 | 0718c7b, 002006a | Smaller node foot boxes (player got snagged), edge radar. Owner approved: helpers picked mid-run from Helper Beacons (pre-run select removed), Lightning Magnet, win at wave 21, stars, true ending, endless. Trailer tools in `tools/trailer`. |
 | v20 | 9444633 | Owner beat wave 21 first try (too easy, helpers carried) and saw stutter with many enemies + lightning + melee on Windows. Spatial hashing, max 150 alive, max 3 sim steps/frame, light budget, XP merge. Waves 15-21 harder, final boss 2.8x HP, helpers only odd waves for 16 s, nerfed P'Ped/P'Chit, Tum cooldown 150 s. |
 | v21 | c6be378 | Mor Ek (armour drill). |
-| v22 | Visual Remaster | Eight facings, rotor drone, dynamic lighting, clearer telegraphs, cached mobile controls, Auto / High / Medium / Low in the title and terminal. |
-| v22.1 | Depth fix | The operator is drawn after lighting for readability, so props in front now cut it out and show a cyan x-ray silhouette (v21 behaviour restored). `qa/visual.js` exits fullscreen before the rotation check and asserts occlusion. |
+| v22 | 28227e8 | Visual Remaster. Eight facings, rotor drone, dynamic lighting, clearer telegraphs, cached mobile controls, Auto / High / Medium / Low in the title and terminal. |
+| v23 | aa136b8 | Combat Effects. Seven distinct weapon effects, improved skill visuals and segmented ammo gauges. One CPU-backed atlas and a bounded impact pool. See `qa/combat.js` for mobile auto-aim coverage. |
+| v24 | Nemesis Rising | Updated all hostile sprites and boss phases, added regional storm armour, longer moving orange mantle, cached hostile shots and radar, ground markers and attack effects. Run `qa/threats.js` for controlled attack scenarios. |
+| v24.1 | Depth fix | The operator is drawn after lighting for readability, so props and nodes in front now cut it out and show a cyan x-ray silhouette (v21 behaviour restored). `qa/visual.js` exits fullscreen before the rotation check and asserts occlusion. |
 
 Systems that were removed on purpose (don't bring back without asking): pre-run helper select screen (replaced by Helper
 Beacons; `openCrewSel` now just starts the run), Tum on a fixed even-wave schedule, bleeped P'Chit catchphrase.
@@ -67,7 +69,7 @@ Beacons; `openCrewSel` now just starts the run), Tum on a fixed even-wave schedu
 
 1. **No outside playtest yet.** All difficulty feedback is from the owner, who knows the game. Get 3-5 other players before more balance changes.
 2. **v20 stutter fix not confirmed** on the owner's Windows machine.
-3. Run v22 on physical Android devices for a full run. Compare Auto and Low during waves 15–21 and check touch, heat, stability and Thai text. The desktop touch simulation does not measure device thermals.
+3. Run v24 on physical Android devices for a full run. Compare Auto and Low during waves 15–21 and check touch, heat, stability and Thai text. The desktop touch simulation does not measure device thermals.
 4. QA bot (`qa/smoke.js`) is dumb; use it for crash checks only. Earlier sessions also used a fast `G.update` loop sim and a CDP CPU-throttled profiler; those scripts were never committed, so rebuild them if needed.
 5. Paid unlocks via Lightning would need a server (LNbits/BTCPay) and a Thai legal check.
 6. itch.io release not done. LICENSE names GitHub Pages as the only official link; add itch.io there if it ships.

@@ -34,6 +34,27 @@ function paintScam(v, size, f) {
   }
   const my = ey + 3 + size;
   for (let x = -2 - size; x <= 2 + size; x++) { p.set(cx + x, my + (Math.abs(x) > 1 + size ? -1 : 0), C.K); if (Math.abs(x) <= size && x % 2 === 0) p.set(cx + x, my - 1, C.WHITE); }
+  // The three parodies retain distinct silhouettes even at the smallest size.
+  for (const s of [-1,1]) {
+    const x = Math.round(cx+s*rx), top = Math.round(cy+oy-ry);
+    if (v === 0) {
+      const ear = cx+s*(r-1);
+      p.line(ear,top-3,ear,top+3,C.PNK);
+      p.line(ear,top-3,ear-4*s,top+1,C.PNK);
+      p.line(ear-s,top,ear-s,top+1,C.WHITE);
+      p.line(x-s,ey+2,x+2*s,ey+1,C.PNK);
+    } else if (v === 1) {
+      p.line(x,ey,x+3*s,ey-3+oy,C.MAG);
+      p.line(x+3*s,ey-3+oy,x+2*s,ey+1,C.PNK);
+      p.line(x,ey,x+s,ey+3,C.MAG);
+    } else {
+      p.line(cx,top-4,cx+s*4,top+1,C.OR2);
+      p.line(cx,top-2,cx+s*2,top+1,C.BTC);
+      p.set(x+2*s,cy+r,C.OR2,true);
+    }
+    p.set(x-s,cy+oy,ramp[3],true);
+    p.set(cx+s*2,ey,C.WHITE,true);
+  }
   return p.outline(C.K);
 }
 function paintHacker(f, pose) {
@@ -53,6 +74,24 @@ function paintHacker(f, pose) {
     p.rect(cx - 5, 15, 11, 2, C.SL3); p.rect(cx - 5, 11, 11, 4, C.SL1); p.rect(cx - 4, 11, 9, 1, C.SL4);
     p.glow = true; for (let i = 0; i < 4; i++) p.set(cx - 4 + ((i * 3 + f * 2) % 9), 12 + (i % 2) * 2, i % 2 ? C.GR : C.GR2); p.glow = false;
   }
+  // Sharp plum hood, lime scan visor and an illuminated folding terminal.
+  p.line(cx-6,8,cx-2,1,C.PU1); p.line(cx-2,1,cx+4,4,C.MAG);
+  p.line(cx-5,8,cx-2,2,C.MAG); p.line(cx+4,4,cx+5,10,C.PU1);
+  p.rect(cx-3,6,7,4,C.K);
+  p.glow = true; p.line(cx-2,7,cx+2,7,C.GR);
+  p.set(cx-2+f,7,C.GR2); p.set(cx+2,8,C.GR2); p.glow = false;
+  for (const s of [-1,1]) {
+    p.line(cx+s*4,11,cx+s*7,19+s*(f%2),C.PU1);
+    p.line(cx+s*6,18,cx+s*4,17,C.MAG);
+  }
+  if (walk) {
+    p.line(cx-3,12,cx+2,16,C.SL5); p.set(cx+4,14,C.GR2,true);
+    p.rect(cx-6,12,2,5,C.SL3); p.set(cx-6,13,C.GR,true);
+  } else {
+    p.line(cx-5,16,cx+5,16,C.GR);
+    p.rect(cx-5,17,11,1,C.K);
+    p.set(cx+2,14,C.GR2,true); p.set(cx-4+f,13,C.WHITE,true);
+  }
   return p.outline(C.K);
 }
 function paintAI(f, ph) {
@@ -65,6 +104,17 @@ function paintAI(f, ph) {
   // network edges + rear nodes
   for (let i = 0; i < 10; i++) { const [x, y, z] = pts[i], [x2, y2] = pts[(i + 1) % 10]; p.line(x, y, x2, y2, z < 0 ? C.MID : col[0]); if (z < 0) p.line(x, y, cx, cy, C.MID); }
   for (const [x, y, z] of pts) if (z < 0) p.ell(x, y, 2, 2, [C.MID, C.SL1, col[0]], 0.2);
+  // Suspended server blades fan out from the mainframe. Ports light in sequence.
+  for (const s of [-1,1]) for(let j=0;j<ph+2;j++) {
+    const x=cx+s*(18+j*4), y=cy-13+j*3+Math.round(2*Math.sin(f*Math.PI/2+j));
+    const tip=x+5*s;
+    for(let i=0;i<4;i++) p.line(x+i*s,y+14,tip+i*s,y-5,i===0 ? C.SL6 : C.SL2);
+    p.glow=true;
+    p.line(x+s,y+13,tip+s,y-4,col[1]);
+    p.line(x+s,y+10,tip-s,y+4,col[2]);
+    p.set(tip+s,y-4,(j+f)%3 ? col[2] : C.WHITE);
+    p.glow=false;
+  }
   // obsidian head
   p.boxV(cx - 15, cy - 14, 30, 27, [C.K, C.MID, C.SL1, C.SL2, C.SL3], 0.85, 0.15);
   for (const [x, y] of [[cx - 15, cy - 14], [cx + 14, cy - 14], [cx - 15, cy + 12], [cx + 14, cy + 12]]) p.clear(x, y);
@@ -76,6 +126,30 @@ function paintAI(f, ph) {
   for (let i = 0; i < 8; i++) p.set(cx - 11 + ((i * 7 + f * 5) % 22), cy - 10 + ((i * 5 + f * 3) % 18), col[0]);
   for (let a = 0; a < 32; a++) { const t = a / 32 * Math.PI * 2; if (Math.sin(t) < 0.2) p.set(cx + Math.cos(t) * 13, cy - 20 + Math.sin(t) * 3, col[2]); }
   p.glow = false;
+  // A faceted lower mask and an angular crown replace the square monitor silhouette.
+  for (const s of [-1,1]) {
+    for(let i=0;i<4;i++) {
+      p.line(cx+s*(14-i),cy+5,cx+s*(6-i),cy+15,C.SL4-i);
+      p.line(cx+s*(9+i),cy-13,cx+s*17,cy-24,C.SL5-i);
+    }
+    p.glow=true;
+    p.line(cx+s*14,cy+6,cx+s*5,cy+16,col[2]);
+    p.line(cx+s*10,cy-14,cx+s*17,cy-24,col[2]);
+    p.line(cx+s*3,cy-4,cx+s*10,cy-7,col[2]);
+    if(ph>1) p.line(cx+s*4,cy-1,cx+s*9,cy-3,col[1]);
+    p.glow=false;
+  }
+  for(let i=-3;i<=3;i++) {
+    const x=cx+i*3, h=3+((f+i+6)%4)+ph;
+    p.line(x,cy-17,x,cy-17-h,C.SL4);
+    p.set(x,cy-17-h,col[3],true);
+  }
+  p.glow=true;
+  for(let j=0;j<ph;j++) {
+    const y=cy-30-j*2;
+    p.line(cx-5+j,y,cx+5-j,y,j===0 ? col[2] : col[1]);
+  }
+  p.set(cx,cy-30,C.WHITE); p.glow=false;
   // front nodes
   for (const [x, y, z] of pts) if (z >= 0) { p.line(x, y, cx + (x - cx) * 0.4, cy + (y - cy) * 0.4, col[1]); p.glow = true; p.ell(x, y, 2.5, 2.5, [col[1], col[2], col[3]], 0.3); p.glow = false; }
   return p.outline(C.K);
@@ -99,9 +173,43 @@ function paintQuantum(f, ph) {
       if (k % 3 === 1) { const ym = Math.round((y0 + y1) / 2), xm = cx + (-1 + 2 * u) * lerp(r0 - 3, r1 - 3, 0.5); for (let a = 0; a < 8; a++) p.set(xm + Math.cos(a / 8 * 6.28) * 2, ym + Math.sin(a / 8 * 6.28) * 1.5, C.OR2); }
     }
   }
+  // Articulated gold suspension forks and a moving two-strand plasma core.
+  for (const s of [-1,1]) {
+    p.thick(cx+s*26,9,cx+s*23,32,C.BR2,C.OR2);
+    p.thick(cx+s*23,32,cx+s*18,49,C.SL5,C.BTC);
+    p.thick(cx+s*18,49,cx+s*12,69,C.OR1,C.OR2);
+    for(let i=0;i<ph;i++) {
+      const y=17+i*19, x=cx+s*(25-i*5);
+      p.ell(x,y,4,5,GOLD,0.15);
+      p.ell(x,y,2,3,[C.K],0);
+      p.set(x-1,y,core[1],true); p.set(x,y-1,core[2],true);
+    }
+  }
+  p.rect(cx-5,10,10,55,C.K);
+  p.glow=true;
+  for(let i=0;i<54;i++) {
+    const y=11+i, k=Math.round(4*Math.sin(i*0.34+f*Math.PI/2));
+    if(i%4===0) p.line(cx-k,y,cx+k,y,core[0]);
+    p.set(cx+k,y,core[2]); p.set(cx-k,y,core[1]);
+  }
+  p.glow=false;
   // converge to the chip housing
   for (let k = 0; k < 4; k++) p.line(cx - 6 + k * 4, 69, cx - 3 + k * 2, 76, k % 2 ? C.BTC : C.SL5);
   for (const [y, r] of plates) { p.ell(cx, y, r, 3.4, GOLD, 0.25); for (let x = -r + 2; x <= r - 2; x++) p.set(cx + x, y + 3, C.BR1); }
+  // Travelling lights on the tier edges and flanking containment arcs.
+  for (const [y,r] of plates) {
+    for(let i=-r+2;i<r-2;i+=3) {
+      p.set(cx+i,y+2,(i+f+30)%4 ? C.OR2 : core[3],true);
+    }
+  }
+  for(const s of [-1,1]) {
+    for(let j=0;j<3;j++) {
+      p.line(cx+s*(10-j),67,cx+s*(15-j),79,C.OR2-j);
+      p.line(cx+s*(15-j),79,cx+s*9,90,C.BTC-j);
+    }
+    p.glow=true; p.line(cx+s*12,80,cx+s*9,86,core[1]);
+    p.set(cx+s*9,89,core[3]); p.glow=false;
+  }
   p.boxH(cx - 6, 76, 12, 9, [C.SL3, C.SL4, C.SL5, C.PALE]); p.rect(cx - 7, 84, 14, 1, C.SL2);
   p.glow = true;
   p.ell(cx, 90, 4.5, 4.5, core, 0.35);
@@ -200,7 +308,7 @@ function updateEnemy2(e, dt) {
 function rugPull(e) {
   const p = G.player, sz = Math.min(2, Math.floor(e.pump)), R = 34 + sz * 8, pd = dist(e.x, e.y, p.x, p.y);
   e.dead = true;
-  FX.ring(e.x, e.y, R, C.GR2, 0.35); FX.ring(e.x, e.y, R * 0.6, C.PNK, 0.25);
+  FX.ring(e.x, e.y, R, C.GR2, 0.35, 'rug'); FX.ring(e.x, e.y, R * 0.6, C.PNK, 0.25);
   FX.sparks(e.x, e.y, 6, 26, [C.GR, C.GR2, C.PNK, C.MAG], 130); FX.flash(e.x, e.y - 6, 70, 'gr', 0.15, 1);
   World.stamp('ecto', e.x, e.y, false); Audio.boom(0.7); FX.shake(0.3);
   if (p.dead <= 0 && Math.hypot(p.x - e.x, (p.y - e.y) / 0.62) < R) hurtPlayer(p, 14 + sz * 6, (p.x - e.x) / (pd || 1), (p.y - e.y) / (pd || 1));
@@ -227,12 +335,12 @@ function updateHazards(dt) {
     h.t += dt;
     if (h.t >= h.max) {
       if (h.kind === 'bolt') {
-        h.done = true; FX.arc(h.x + rnd(-8, 8), h.y - 150, h.x, h.y); FX.arc(h.x + rnd(-8, 8), h.y - 150, h.x, h.y); FX.ring(h.x, h.y, h.r, C.CY2, 0.25);
+        h.done = true; FX.arc(h.x + rnd(-8, 8), h.y - 150, h.x, h.y); FX.arc(h.x + rnd(-8, 8), h.y - 150, h.x, h.y); FX.ring(h.x, h.y, h.r, C.CY2, 0.25, 'storm');
         FX.flash(h.x, h.y, 60, 'cy', 0.12, 1.3); FX.sparks(h.x, h.y, 2, 12, [C.CY2, C.WHITE], 110); World.stamp('scorch', h.x, h.y); Audio.zap();
         if (p.dead <= 0 && Math.hypot(p.x - h.x, (p.y - h.y) / 0.62) < h.r) hurtPlayer(p, h.dmg, 0, 0);
         continue;
       }
-      h.done = true; FX.ring(h.x, h.y, h.r, C.GR2, 0.3); FX.sparks(h.x, h.y, 2, 14, [C.GR, C.GR2, C.WHITE], 110); FX.flash(h.x, h.y, 50, 'gr', 0.12); Audio.boom(0.35);
+      h.done = true; FX.ring(h.x, h.y, h.r, C.GR2, 0.3, 'hack'); FX.sparks(h.x, h.y, 2, 14, [C.GR, C.GR2, C.WHITE], 110); FX.flash(h.x, h.y, 50, 'gr', 0.12); Audio.boom(0.35);
       if (p.dead <= 0 && Math.hypot(p.x - h.x, (p.y - h.y) / 0.62) < h.r) hurtPlayer(p, h.dmg, (p.x - h.x) / 10, (p.y - h.y) / 10);
     }
   }
@@ -314,7 +422,7 @@ function updateBoss2(e, dt) {
       if (e.st <= 0) {
         let a = e.anchor; while (a === e.anchor) a = rndi(0, 4); e.anchor = a;
         e.x = clamp(C0.x + AN[a][0], 40, WORLD - 40); e.y = clamp(C0.y + AN[a][1], 120, WORLD - 40);
-        FX.sparks(e.x, e.y - e.z - 30, 10, 24, [C.CY, C.MAG, C.WHITE], 100); FX.ring(e.x, e.y, 40, C.CY2, 0.3);
+        FX.sparks(e.x, e.y - e.z - 30, 10, 24, [C.CY, C.MAG, C.WHITE], 100); FX.ring(e.x, e.y, 40, C.CY2, 0.3, 'grid');
         for (let i = 0; i < 10 + ph * 2; i++) bossProj(e, e.x, e.y, i / (10 + ph * 2) * Math.PI * 2, 90, 'pred', 10);
         e.state = 'idle'; e.st = 0.9;
       }
@@ -346,7 +454,7 @@ function updateBoss2(e, dt) {
       if (e.st <= 0) {
         const fire = (off, spd) => { const n = 20 + ph * 4, a0 = Math.atan2(T.y - e.y, T.x - e.x) + off; for (let i = 0; i < n; i++) { const a = a0 + i / n * Math.PI * 2; if (i < 3 || i > n - 3) continue; bossProj(e, e.x, e.y, a, spd, 'qbit', 12); } Audio.enemyShot(); };
         fire(Math.PI, 90); if (ph >= 2) G.timers.push({ t: 0.35, fn: () => { if (!e.dead) fire(Math.PI + 0.5, 110); } });
-        FX.ring(e.x, e.y, 40, C.MAG, 0.3); FX.flash(e.x, e.y - 40, 90, 'mg', 0.15); Audio.boom(0.5);
+        FX.ring(e.x, e.y, 40, C.MAG, 0.3, 'warp'); FX.flash(e.x, e.y - 40, 90, 'mg', 0.15); Audio.boom(0.5);
         e.state = 'idle'; e.st = rnd(1.0, 1.5) - ph * 0.15;
       }
     } else if (e.state === 'entangle') {
@@ -357,7 +465,7 @@ function updateBoss2(e, dt) {
       if (e.st <= 0) {
         FX.sparks(e.x, e.y - e.z - 40, 10, 24, [C.MAG, C.CY, C.WHITE], 100);
         e.x = e.ghost.x; e.y = e.ghost.y; e.ghost = null;
-        FX.ring(e.x, e.y, 50, C.MAG, 0.35); FX.flash(e.x, e.y - 40, 100, 'mg', 0.2);
+        FX.ring(e.x, e.y, 50, C.MAG, 0.35, 'warp'); FX.flash(e.x, e.y - 40, 100, 'mg', 0.2);
         for (let i = 0; i < 14; i++) bossProj(e, e.x, e.y, i / 14 * Math.PI * 2, 85, 'qbit', 11);
         Audio.boom(0.7); e.state = 'idle'; e.st = 1.1;
       }
@@ -387,37 +495,6 @@ function enemySprite2(e) {
   if (e.type === 'ai' || e.type === 'aidecoy') return ATLAS.ai[(e.phase || 1) - 1][Math.floor(e.t * 5) % 4];
   if (e.type === 'quantum') return ATLAS.quantum[(e.phase || 1) - 1][Math.floor(e.t * 6) % 4];
   return null;
-}
-function drawTelegraphs2(ctx, t) {
-  for (const h of G.hazards) {
-    if (h.t < 0) continue;
-    const k = h.t / h.max, bolt = h.kind === 'bolt';
-    ctx.fillStyle = PAL[bolt ? C.CY0 : C.GR1]; pxRing(ctx, h.x, h.y, h.r, 0.62, 3);
-    ctx.fillStyle = PAL[Math.floor(t * 20) % 2 ? (bolt ? C.CY2 : C.GR2) : (bolt ? C.WHITE : C.RD2)]; pxRing(ctx, h.x, h.y, h.r * k, 0.62);
-    ctx.fillRect(Math.round(h.x) - 1, Math.round(h.y) - 1, 3, 2);
-  }
-  for (const e of G.enemies) {
-    if (e.type === 'hacker' && e.state === 'hack' && e.hackN) {
-      const N = e.hackN; ctx.fillStyle = PAL[Math.floor(t * 12) % 2 ? C.GR2 : C.GR];
-      pxLine(ctx, e.x, e.y - 12, N.x, N.y - 14, 1, 3, Math.floor(t * 30));
-    }
-    if (e.type === 'scam' && e.state === 'rug') {
-      const sz = Math.min(2, Math.floor(e.pump)), R = 34 + sz * 8, k = 1 - e.st / 1.05;
-      ctx.fillStyle = PAL[C.GR1]; pxRing(ctx, e.x, e.y, R, 0.62, 2);
-      ctx.fillStyle = PAL[Math.floor(t * 20) % 2 ? C.GR2 : C.RD2]; pxRing(ctx, e.x, e.y, R * k, 0.62);
-    }
-    if (e.type === 'ai' && e.state === 'lattice' && e.lines) {
-      const late = e.st < 0.35; if (!late && Math.floor(t * 20) % 3 === 0) continue;
-      ctx.fillStyle = PAL[late ? (e.phase === 1 ? C.CY2 : e.phase === 2 ? C.PNK : C.RD2) : (e.phase === 1 ? C.CY1 : e.phase === 2 ? C.PU1 : C.RD1)];
-      for (const [x0, y0, x1, y1] of e.lines) pxLine(ctx, x0, y0, x1, y1, 1, late ? 0 : 4, Math.floor(t * 40));
-    }
-    if (e.type === 'quantum' && e.ghost) {
-      const s = enemySprite2(e), gx = Math.round(e.ghost.x), gy = Math.round(e.ghost.y - e.z);
-      if (Math.floor(t * 16) % 2) { ctx.globalAlpha = 0.45; ctx.drawImage(e.flip ? s.xf : s.xc, gx - (e.flip ? s.w - s.ox : s.ox), gy - s.oy); ctx.globalAlpha = 1; }
-      ctx.fillStyle = PAL[C.MAG]; pxRing(ctx, e.ghost.x, e.ghost.y, 26, 0.62, 2);
-    }
-    if (e.type === 'quantum' && e.state === 'qring' && Math.floor(t * 16) % 2) { ctx.fillStyle = PAL[C.MAG]; pxRing(ctx, e.x, e.y, 30 * (1 - e.st / 0.7) + 6, 0.62); }
-  }
 }
 function enemyLights2(e, L) {
   if (e.type === 'liquidator') { L(e.x, e.y - 24, 50, World.stage.id === 'sv' ? 'or' : World.stage.id === 'us' ? 'wh' : 'cy', e.state === 'slam' ? 1 : 0.55 + Math.random() * 0.2); return true; }

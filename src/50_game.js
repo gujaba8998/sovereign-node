@@ -26,7 +26,7 @@ const SHOP = [
 
 const G = {
   state: 'title', t: 0, cam: { x: 0, y: 0, tx: 0, ty: 0, trauma: 0, kx: 0, ky: 0 }, hitstop: 0,
-  reset() { this.caps = []; this.pint = null; this.beerT = 0; this.pShield = null; this.crew = null; this.crewCall = 0; this.crewTalk = null; this.webs = []; this.dharmaT = 0; this.tum = null; this.gift = null; this.lasers = []; this.hodlT = 0; this.tumCall = 0; this.tumTalk = null; Weather.reset();
+  reset() { Combat.reset(); this.caps = []; this.pint = null; this.beerT = 0; this.pShield = null; this.crew = null; this.crewCall = 0; this.crewTalk = null; this.webs = []; this.dharmaT = 0; this.tum = null; this.gift = null; this.lasers = []; this.hodlT = 0; this.tumCall = 0; this.tumTalk = null; Weather.reset();
     this.enemies = []; this.proj = []; this.parts = []; this.picks = []; this.flashes = []; this.pops = []; this.rings = []; this.arcs = []; this.swings = [];
     this.player = makePlayer(); this.upg = {}; this.turrets = []; this.buddy = null; this.nades = []; this.beams = []; this.timers = []; this.boss = null; this.cards = null; this.pendingLv = 0; this.sats = 40; this.hashParts = 0; this.epoch = 0; this.wave = 0;
     this.hazards = []; this.buildHint = null; makeNodes();
@@ -175,6 +175,7 @@ const G = {
     for (const f of this.pops) { f.life -= dt; f.y -= 22 * dt; } this.pops = this.pops.filter(f => f.life > 0);
     for (const r of this.rings) r.t += dt; this.rings = this.rings.filter(r => r.t < r.life);
     for (const a of this.arcs) a.life -= dt; this.arcs = this.arcs.filter(a => a.life > 0);
+    Combat.update(dt);
     for (const s of this.swings) s.life -= dt; this.swings = this.swings.filter(s => s.life > 0);
     Music.mode = this.state !== 'play' ? 'calm' : this.boss && !this.boss.dead ? 'boss' : this.phase === 'wave' ? 'wave' : 'calm'; Music.epoch = this.epoch;
     if (Input.pressed.KeyM) Music.toggle();
@@ -232,7 +233,7 @@ function termLayout() {
 // ============================================================================
 // Lighting — dithered, banded light sprites on a 480x270 light buffer
 // ============================================================================
-const LCOL = { or: [255, 150, 45], cy: [50, 215, 235], rd: [235, 40, 60], wh: [255, 238, 205], mg: [205, 70, 225], gr: [120, 210, 95], am: [255, 120, 40] };
+const LCOL = { vi: [162, 74, 255], ice: [110, 173, 255], mint: [90, 255, 180], fire: [255, 78, 16], or: [255, 150, 45], cy: [50, 215, 235], rd: [235, 40, 60], wh: [255, 238, 205], mg: [205, 70, 225], gr: [120, 210, 95], am: [255, 120, 40] };
 const Light = {
   cache: {}, cone: {},
   spr(r, col) {
@@ -366,13 +367,24 @@ function render(alpha) {
     if (G.state !== 'play') addDraw(p.y, g => drawPlayer(g, p, false), g => drawPlayer(g, p, true), true);
   }
   for (const e of G.enemies) {
-    if (!inView(e.x, e.y)) continue;
+    if (!inView(e.x, e.y, e.boss ? 104 : 64)) continue;
     const s = enemySprite(e), z = e.type === 'wraith' ? 3 + Math.round(Math.sin(e.t * 4) * 1.5) : e.fly ? Math.round(e.z) : e.hz ? Math.round(e.hz) : 0;
-    if (e.type === 'aidecoy') { if (Math.floor(t * 12 + e.orbit * 3) % 4 === 0) continue; shadows.push([e.x, e.y, 12]); addDraw(e.y, g => { g.globalAlpha = 0.75; g.drawImage(e.flip ? s.xf : s.xc, Math.round(e.x) - (e.flip ? s.w - s.ox : s.ox), Math.round(e.y - z) - s.oy); g.globalAlpha = 1; }, g => drawSprE(g, s, e.x, e.y - z, e.flip), false); continue; }
-    if (e.type === 'scam' && e.state === 'rug' && Math.floor(t * 16) % 2) { addDraw(e.y, g => drawSpr(g, s, e.x, e.y - z, e.flip, true), null, false); continue; }
+    if (e.type === 'aidecoy') {
+      shadows.push([e.x,e.y,12]);
+      addDraw(e.y, () => {}, g => Threat.decoy(g,e,s,z), false);
+      continue;
+    }
     const jx = (e.type === 'enforcer' || e.type === 'printer') && (e.state === 'wind' || e.state === 'print') ? (Math.floor(t * 30) % 2 ? 1 : -1) : 0;
     shadows.push([e.x, e.y, e.boss ? 24 : e.type === 'enforcer' ? 11 : e.type === 'scam' ? 4 + Math.floor(e.pump) * 2 : 6]);
-    addDraw(e.fly ? e.y + z + 40 : e.y, g => drawSpr(g, s, e.x + jx, e.y - z, e.flip, e.flash > 0), g => drawSprE(g, s, e.x + jx, e.y - z, e.flip), true);
+    addDraw(e.fly ? e.y + z + 40 : e.y, g => {
+      drawSpr(g, s, e.x + jx, e.y - z, e.flip);
+      // Keep the original silhouette and attack pose readable through sustained fire.
+      if (e.flash > 0 || e.state === 'rug') {
+        g.globalAlpha = e.state === 'rug' ? 0.24 + Math.sin(t*15)*0.17 : e.burn > 0 ? 0.24 : e.flash === 1 ? 0.32 : 0.58;
+        drawSpr(g, s, e.x + jx, e.y - z, e.flip, true);
+        g.globalAlpha = 1;
+      }
+    }, g => drawSprE(g, s, e.x + jx, e.y - z, e.flip), true);
   }
   for (const tu of G.turrets) {
     shadows.push([tu.x, tu.y, 6]);
@@ -400,7 +412,7 @@ function render(alpha) {
   L.sort((a, b) => a.y - b.y);
   for (const d of L) d.fn(ctx);
   // projectiles (bodies)
-  for (const b of G.proj) drawProj(ctx, b);
+  for (const b of G.proj) if (b.kind !== 'flame' && inView(b.x,b.y,4)) drawProj(ctx, b);
   // non-emissive particles
   for (const q of G.parts) {
     if (q.em || !inView(q.x, q.y - q.z, 8)) continue;
@@ -434,8 +446,7 @@ function render(alpha) {
   for (const r of World.roofs) { ctx.globalAlpha = r.alpha; if (r.spr.e) ctx.drawImage(r.spr.e, r.x, r.y - r.H); ctx.globalAlpha = 1; }
   Visual.neon(ctx, t, camX, camY);
   drawSkills(ctx, t);
-  drawTelegraphs(ctx, t);
-  for (const b of G.proj) if (b.owner !== 'e' && inView(b.x, b.y - b.z, 16)) drawProjGlow(ctx, b);
+  for (const b of G.proj) if (b.owner !== 'e' && inView(b.x, b.y - b.z, 24)) drawProjGlow(ctx, b);
   for (const q of G.parts) {
     if (!q.em || !inView(q.x, q.y - q.z, 8)) continue;
     ctx.fillStyle = PAL[q.col];
@@ -443,21 +454,29 @@ function render(alpha) {
     else ctx.fillRect(Math.round(q.x), Math.round(q.y - q.z), q.size, q.size);
   }
   for (const a of G.arcs) Visual.bolt(ctx, a, camX, camY);
+  Combat.impacts(ctx, camX, camY);
   for (const bm of G.beams) {
-    const k = bm.life / bm.max, w = Math.max(1, Math.round(bm.w * (0.4 + k)));
-    const c1 = bm.col === 'rd' ? C.RD : bm.col === 'mg' ? C.MAG : C.CY, c2 = bm.col === 'rd' ? C.RD2 : bm.col === 'mg' ? C.PNK : C.CY2;
-    ctx.fillStyle = PAL[c1]; pxLine(ctx, bm.x0, bm.y0 - Math.floor(w / 2), bm.x1, bm.y1 - Math.floor(w / 2), w + 1);
-    ctx.fillStyle = PAL[k > 0.5 ? C.WHITE : c2]; pxLine(ctx, bm.x0, bm.y0, bm.x1, bm.y1, Math.max(1, w - 1));
+    if (bm.rail) { Combat.rail(ctx, bm); continue; }
+    Threat.beam(ctx,bm,t);
   }
   for (const s of G.swings) Visual.swing(ctx, s);
   // rings
   for (const r of G.rings) {
+    if (r.style) {
+      if (inView(r.x,r.y,r.max+24)) {
+        if (r.style === 'emp' || r.style === 'blast' || r.style === 'nova') Combat.ring(ctx, r);
+        else Threat.burst(ctx,r);
+      }
+      continue;
+    }
     const k = r.t / r.life; ctx.fillStyle = PAL[k < 0.4 ? C.WHITE : r.col];
     pxRing(ctx, r.x, r.y, r.max * easeOut(k), 0.62, k > 0.6 ? 2 : 0);
   }
+  // Keep hostile warnings above decorative blasts, and incoming shots above the operator.
+  Threat.warnings(ctx,t,inView);
   Visual.operator(ctx, p, t, occ);
   // muzzle flash
-  if (p.muzzle > 0 && p.dead <= 0) { const [mx, my] = muzzlePos(p); drawSpr(ctx, ATLAS.fx.flash[WEAPONS[p.weapon].fx][Math.floor(t * 60) % 2], mx, my); }
+  Combat.muzzle(ctx, p);
   for (const b of G.proj) if (b.owner === 'e' && inView(b.x, b.y - b.z, 16)) drawProjGlow(ctx, b);
   // enemy hp bars (visor HUD)
   if (p.helmet) for (const e of G.enemies) {
@@ -520,7 +539,11 @@ function drawPlayer(g, p, em) {
   const gx = p.x + gripOffset(p) - Math.round(Math.cos(p.aim) * p.recoil), gy = p.y - 11 - Math.round(Math.sin(p.aim) * p.recoil * 0.5);
   const bodyKick = p.recoil > 1.5 ? -Math.sign(Math.cos(p.aim)) : 0;
   const dw = () => em ? drawSprE(g, ws, gx, gy) : drawSpr(g, ws, gx, gy, false, white);
-  const db = () => em ? drawSprE(g, spr, p.x + bodyKick, p.y, flip) : drawSpr(g, spr, p.x + bodyKick, p.y, flip, white);
+  const db = () => {
+    if (!em) return drawSpr(g,spr,p.x+bodyKick,p.y,flip,white);
+    drawSprE(g,spr,p.x+bodyKick,p.y,flip);
+    drawMantle(g,p.x+bodyKick,p.y,p.animT,p.clothT,p.moving,flip);
+  };
   if (p.dir === 1 || p.dir === 4) { dw(); db(); } else { db(); dw(); }
 }
 function enemySprite(e) {
@@ -528,7 +551,7 @@ function enemySprite(e) {
   const el = e.elite ? 1 : 0;
   if (e.type === 'wraith') return ATLAS.wraith[el][Math.floor(e.t * 7) % 4];
   if (e.type === 'drone') return ATLAS.drone[el][Math.floor(e.t * 24) % 2];
-  if (e.type === 'printer') { const A = ATLAS.printer; return e.state === 'print' ? A.print : (e.state === 'wind' || e.state === 'slam') ? A.slam : A.walk[Math.floor(e.t * 4) % 4]; }
+  if (e.type === 'printer') { const A = ATLAS.printer; return e.state === 'print' ? A.print[Math.floor(e.t*10)%4] : (e.state === 'wind' || e.state === 'slam') ? A.slam : A.walk[Math.floor(e.t * 4) % 4]; }
   if (e.type === 'cbdc') return ATLAS.cbdc[(e.phase || 1) - 1][Math.floor(e.t * 6) % 4];
   const A = ATLAS.enforcer[el];
   if (e.state === 'wind') return A.wind; if (e.state === 'slam') return A.slam;
@@ -536,54 +559,12 @@ function enemySprite(e) {
 }
 function drawProj(ctx, b) { /* bodies are drawn in emissive pass; ground shadow dot here */ ctx.fillStyle = PAL[C.K]; ctx.globalAlpha = 0.4; ctx.fillRect(Math.round(b.x), Math.round(b.y), 2, 1); ctx.globalAlpha = 1; }
 function drawProjGlow(ctx, b) {
-  const x = Math.round(b.x), y = Math.round(b.y - b.z), sp = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / sp, dy = b.vy / sp;
-  if (b.owner === 'e') {
-    ctx.fillStyle = PAL[C.K]; ctx.fillRect(x - 3, y - 2, 7, 5); ctx.fillRect(x - 2, y - 3, 5, 7);
-    ctx.fillStyle = PAL[b.kind === 'bolt' ? C.RD2 : b.kind === 'qbit' ? C.MAG : C.RD];
-    ctx.fillRect(x - 2, y - 1, 5, 3); ctx.fillRect(x - 1, y - 2, 3, 5);
-  }
-  if (drawProj2(ctx, b, x, y)) { }
-  else if (b.kind === 'pulse') { ctx.fillStyle = PAL[C.CY]; pxLine(ctx, x - dx * 7, y - dy * 7, x, y); ctx.fillStyle = PAL[C.CY2]; pxLine(ctx, x - dx * 3, y - dy * 3, x, y); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
+  const x = Math.round(b.x), y = Math.round(b.y - b.z);
+  if (b.owner === 'e') { Threat.projectile(ctx,b,x,y); return; }
+  if (GUN_ART[b.wpn]) { Combat.projectile(ctx,b,x,y); return; }
+  const sp = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / sp, dy = b.vy / sp;
+  if (b.kind === 'pulse') { ctx.fillStyle = PAL[C.CY]; pxLine(ctx, x - dx * 7, y - dy * 7, x, y); ctx.fillStyle = PAL[C.CY2]; pxLine(ctx, x - dx * 3, y - dy * 3, x, y); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
   else if (b.kind === 'spark') { ctx.fillStyle = PAL[C.OR2]; pxLine(ctx, x - dx * 5, y - dy * 5, x, y); ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); }
-  else if (b.kind === 'pellet') { ctx.fillStyle = PAL[C.BTC]; pxLine(ctx, x - dx * 3, y - dy * 3, x, y); ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); }
-  else if (b.kind === 'bill') { ctx.fillStyle = PAL[C.GR1]; ctx.fillRect(x - 2, y - 1, 5, 3); ctx.fillStyle = PAL[C.GR]; ctx.fillRect(x - 1, y - 1, 3, 2); ctx.fillStyle = PAL[C.GR2]; ctx.fillRect(x, y - 1, 1, 1); }
-  else if (b.kind === 'qbit') { const c = Math.floor(G.t * 20 + b.x) % 2; ctx.fillStyle = PAL[c ? C.PU1 : C.CY1]; ctx.fillRect(x - 2, y - 1, 5, 3); ctx.fillRect(x - 1, y - 2, 3, 5); ctx.fillStyle = PAL[c ? C.MAG : C.CY]; ctx.fillRect(x - 1, y - 1, 3, 3); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
-  else if (b.kind === 'pred') { ctx.fillStyle = PAL[C.CY1]; pxLine(ctx, x - dx * 6, y - dy * 6, x, y); ctx.fillStyle = PAL[C.CY2]; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
-  else if (b.kind === 'orb') { ctx.fillStyle = PAL[C.RD1]; ctx.fillRect(x - 2, y - 1, 5, 3); ctx.fillRect(x - 1, y - 2, 3, 5); ctx.fillStyle = PAL[C.RD2]; ctx.fillRect(x - 1, y - 1, 3, 3); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
-  else { ctx.fillStyle = PAL[C.RD]; pxLine(ctx, x - dx * 6, y - dy * 6, x, y); ctx.fillStyle = PAL[C.RD2]; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
-}
-function drawTelegraphs(ctx, t) {
-  drawTelegraphs2(ctx, t);
-  for (const e of G.enemies) {
-    if (e.type === 'drone' && e.state === 'lock') {
-      const sx = e.x, sy = e.y - e.z + 2, a = Math.atan2(e.lockY - sy, e.lockX - sx), L = 240;
-      const late = e.st < 0.3;
-      ctx.fillStyle = PAL[late ? C.RD2 : C.RD];
-      if (late) {
-        ctx.fillStyle = PAL[C.RD0]; ctx.globalAlpha = 0.72;
-        pxLine(ctx, sx - 1, sy - 1, sx + Math.cos(a) * L - 1, sy + Math.sin(a) * L - 1, 3);
-      }
-      ctx.globalAlpha = late ? 1 : 0.72;
-      ctx.fillStyle = late ? '#ff9999' : '#ff495d';
-      pxRing(ctx, e.lockX, e.lockY, late ? 5 : 8, 1, 2);
-      pxLine(ctx, sx, sy, sx + Math.cos(a) * L, sy + Math.sin(a) * L, 1, late ? 0 : 3, Math.floor(t * 40)); ctx.globalAlpha = 1;
-      ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(Math.round(e.lockX) - 1, Math.round(e.lockY), 3, 1); ctx.fillRect(Math.round(e.lockX), Math.round(e.lockY) - 1, 1, 3);
-    }
-    if (e.type === 'cbdc' && (e.state === 'beam' && !e.fired || e.state === 'dash' && !e.dashing)) {
-      const sx = e.x, sy = e.y, a = Math.atan2(e.lockY - sy, e.lockX - sx), L = e.state === 'beam' ? 420 : dist(sx, sy, e.lockX, e.lockY);
-      ctx.fillStyle = PAL[e.st < 0.4 ? C.RD2 : C.RD1]; if (e.st < 0.4 || Math.floor(t * 20) % 2) pxLine(ctx, sx, sy, sx + Math.cos(a) * L, sy + Math.sin(a) * L, e.st < 0.4 ? 2 : 1, e.st < 0.4 ? 0 : 4, Math.floor(t * 40));
-      ctx.fillStyle = PAL[C.RD2]; pxLine(ctx, sx, sy - e.z - 30, sx, sy, 1, 2);
-    }
-    if (e.type === 'cbdc' && e.state === 'ring' && Math.floor(t * 16) % 2) { ctx.fillStyle = PAL[C.RD2]; pxRing(ctx, e.x, e.y, 30 * (1 - e.st / 0.7) + 6, 0.62); }
-    if (e.type === 'printer' && e.state === 'wind') { const k = 1 - e.st / 0.9; ctx.fillStyle = PAL[C.GR1]; pxRing(ctx, e.x, e.y, 64, 0.62, 2); ctx.fillStyle = PAL[Math.floor(t * 20) % 2 ? C.GR2 : C.RD2]; pxRing(ctx, e.x, e.y, 64 * k, 0.62); }
-    if (e.type === 'printer' && e.state === 'print') { ctx.fillStyle = PAL[C.GR2]; pxRing(ctx, e.x, e.y, 22 + Math.sin(t * 20) * 3, 0.62, 2); }
-    if (e.type === 'enforcer' && e.state === 'wind') {
-      const R = e.elite ? 60 : 48, k = 1 - e.st / 1.05;
-      ctx.fillStyle = PAL[C.RD1]; pxRing(ctx, e.x, e.y, R, 0.62, 2);
-      ctx.fillStyle = PAL[Math.floor(t * 20) % 2 ? C.RD2 : C.RD]; pxRing(ctx, e.x, e.y, R * k, 0.62);
-      if (k > 0.5) { ctx.fillStyle = PAL[C.RD]; pxRing(ctx, e.x, e.y, R * k - 2, 0.62); }
-    }
-  }
 }
 
 function drawReflections(camX, camY) {
@@ -664,7 +645,14 @@ function drawLighting(camX, camY) {
   }
   // dynamic lights
   for (const f of G.flashes) L(f.x, f.y, f.r, f.col, f.int * (f.life / f.max));
-  for (const b of G.proj) L(b.x, b.y - b.z, b.kind === 'pellet' || b.kind === 'flame' ? 14 : b.kind === 'shell' ? 18 : 22, b.kind === 'bill' ? 'gr' : b.kind === 'qbit' ? 'mg' : b.kind === 'pred' ? 'cy' : b.owner === 'e' ? 'rd' : b.kind === 'pulse' ? 'cy' : 'or', 0.7);
+  // A stream shares lights. Its individual flames still render at every quality level.
+  let flameLights = 0;
+  for (const b of G.proj) {
+    if (b.kind === 'flame' && flameLights++ % (Visual.level === 2 ? 2 : 4)) continue;
+    const light = GUN_ART[b.wpn]?.light || (b.kind === 'bill' ? 'gr' : b.kind === 'qbit' ? 'mg' : b.kind === 'pred' ? 'cy' : b.owner === 'e' ? 'rd' : b.kind === 'pulse' ? 'cy' : 'or');
+    const radius = b.kind === 'pellet' ? 14 : b.kind === 'shell' || b.kind === 'flame' ? 18 : 22;
+    L(b.x, b.y - b.z, radius, light, 0.7);
+  }
   for (const bm of G.beams) { const n = 6; for (let i = 0; i <= n; i++) L(lerp(bm.x0, bm.x1, i / n), lerp(bm.y0, bm.y1, i / n), 34, bm.col, bm.life / bm.max); }
   for (const tu of G.turrets) L(tu.x, tu.y - 8, 26, 'cy', 0.45);
   if (G.buddy && p.dead <= 0) L(G.buddy.x, G.buddy.y - 16, 26, 'or', 0.5);
@@ -679,7 +667,7 @@ function drawLighting(camX, camY) {
   skillLights(L);
   for (const k of G.picks) L(k.x, k.y - 3, k.type === 'coin' || k.type === 'xp' ? 12 : k.type === 'beacon' ? 30 : 18, k.type === 'coin' || k.type === 'beacon' ? 'or' : k.type === 'magnet' ? 'cy' : k.type === 'part' || k.type === 'xp' ? 'cy' : 'rd', 0.6);
   if (Visual.level === 2) for (const q of G.parts) if (q.em && q.kind === 'smoke') L(q.x, q.y - q.z, 12, 'or', 0.4 * q.life / q.max);
-  for (const a of G.arcs) { const m = a.pts[a.pts.length >> 1]; L(m[0], m[1], 30, 'cy', 0.8); }
+  for (const a of G.arcs) { const m = a.pts[a.pts.length >> 1]; L(m[0], m[1], 30, a.violet ? 'vi' : 'cy', 0.8); }
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
 }
 
@@ -756,8 +744,16 @@ function drawHUD(ctx, t, camX, camY) {
   const mag = playerMag(p, p.weapon), am = p.ammo[p.weapon];
   if (p.reloading > 0) { text(ctx, 'RELOADING', 9, 29, Math.floor(t * 8) % 2 ? C.OR2 : C.BTC); bar(ctx, 66, 31, 52, 3, 1 - p.reloading / p.reloadMax, C.CY, C.SL1); }
   else {
-    const pw = Math.min(2, Math.floor(108 / mag) - 1) || 1, gap = pw + 1;
-    for (let i = 0; i < mag; i++) { const x = 9 + (i % Math.floor(110 / gap)) * gap, y = 29 + Math.floor(i / Math.floor(110 / gap)) * 5; ctx.fillStyle = PAL[i < am ? (am / mag < 0.25 ? C.RD2 : C.OR2) : C.SL2]; ctx.fillRect(x, y, pw, 4); }
+    // A segmented gauge keeps 140+ rounds readable without per-round draws.
+    const ink = am / mag < 0.25 ? PAL[C.RD2] : GUN_ART[p.weapon].hot;
+    const cells = Math.min(18, mag), pitch = Math.floor(108 / cells);
+    for (let i = 0; i < cells; i++) {
+      const x = 9 + i * pitch, fill = clamp(am * cells / mag - i, 0, 1);
+      ctx.fillStyle = PAL[C.SL2]; ctx.fillRect(x, 30, pitch - 1, 4);
+      if (fill > 0) {
+        ctx.fillStyle = ink; ctx.fillRect(x, 30, Math.ceil((pitch - 1) * fill), 4);
+      }
+    }
   }
   // weapon slots
   WEAPON_ORDER.forEach((w, i) => { const x = 4 + i * 10, y = 45; panel(ctx, x, y, 9, 10, p.weapon === w ? C.BTC : C.SL3, C.K, 0.7); text(ctx, String(i + 1), x + 3, y + 2, p.owned[w] ? (p.weapon === w ? C.OR3 : C.PALE) : C.SL3, 'l', 1, -1); });
@@ -892,7 +888,7 @@ function drawTitle(ctx, t) {
   if (G.state === 'title') { text(ctx, '(C) 2026 GUJABA. ALL RIGHTS RESERVED.', 6, 6, C.SL6); drawZapButton(ctx, t); }
   if (G.state === 'title') {
     button(ctx, TITLE_BTN.fx, Quality.label, false, C.CY);
-    text(ctx, 'V22 VISUAL REMASTER', VW / 2, 24, C.OR2, 'c');
+    text(ctx, 'V24 NEMESIS RISING', VW / 2, 24, C.OR2, 'c');
     if (Touch.on) Visual.titleArt(ctx, t);
   }
   if (G.state === 'title') button(ctx, TITLE_BTN.lang, LANG === 'th' ? 'ภาษา: ไทย' : 'LANG: EN', false, C.CY1);
@@ -970,7 +966,7 @@ function frame(now) {
 
 function boot() {
   DISP = document.getElementById('game'); DX = DISP.getContext('2d');
-  bakeAtlas(); World.build(); initRender();
+  bakeAtlas(); bakeRadar(); Combat.bake(); Threat.bake(); World.build(); initRender();
   G.reset(); G.state = 'title';
   // title camera: drift around node
   G.cam.x = World.node.x - VW / 2; G.cam.y = World.node.y - VH / 2 - 30;
@@ -985,7 +981,7 @@ function boot() {
 
 // ---- headless QA hooks
 function setupAutotest() {
-  window.__sn = { G, World, PERF, ATLAS, Input, Quality, Visual };
+  window.__sn = { G, World, PERF, ATLAS, Input, Quality, Visual, Combat, Threat };
   window.__autobot = on => {
     window.__bot = on ? () => {
       const p = G.player; let best = null, bd = 1e9;

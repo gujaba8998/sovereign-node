@@ -12,7 +12,7 @@ function enemyHit(e, x, y, pad = 1) {
   return dist2(x, y, e.x, ey) < rr * rr * (e.type === 'enforcer' || e.type === 'hacker' ? 2.2 : e.type === 'scam' ? 2 : 1.6);
 }
 function bossProj(e, x, y, a, spd, kind, dmg) {
-  G.proj.push({ x, y, z: 10, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 3, dmg, kb: 0, owner: 'e', kind, px: x, py: y });
+  G.proj.push({ x, y, z: 10, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 3, dmg, kb: 0, owner: 'e', kind, heading: Math.round(a*8/Math.PI)&15, px: x, py: y });
 }
 function bossTarget(e) { const p = G.player; if (p.dead <= 0) return { x: p.x, y: p.y }; const N = World.nearNode(e.x, e.y) || World.node; return { x: N.x, y: N.y - 6 }; }
 
@@ -46,7 +46,7 @@ function updateBoss(e, dt) {
       e.st -= dt;
       if (e.st <= 0) {
         const R = 64; e.state = 'slam'; e.st = 0.4; e.slamT = 4;
-        Audio.slam(); FX.shake(0.6, 0, 5); FX.ring(e.x, e.y, R, C.GR2, 0.35); FX.ring(e.x, e.y, R * 0.6, C.WHITE, 0.25); World.stamp('crater', e.x, e.y);
+        Audio.slam(); FX.shake(0.6, 0, 5); FX.ring(e.x, e.y, R, C.GR2, 0.35, 'press'); FX.ring(e.x, e.y, R * 0.6, C.WHITE, 0.25); World.stamp('crater', e.x, e.y);
         FX.sparks(e.x, e.y, 2, 24, [C.SL5, C.GR, C.OR2], 150);
         if (alive && Math.hypot(p.x - e.x, (p.y - e.y) / 0.62) < R) hurtPlayer(p, 24, (p.x - e.x) / (pd || 1), (p.y - e.y) / (pd || 1));
         if (nd < R * 0.7) damageNode(20, e.x, e.y - 10);
@@ -75,7 +75,7 @@ function updateBoss(e, dt) {
       if (e.st <= 0) {
         const n = 14 + ph * 2;
         for (let w = 0; w < (ph >= 2 ? 2 : 1); w++) for (let i = 0; i < n; i++) bossProj(e, e.x, e.y, i / n * Math.PI * 2 + w * Math.PI / n, 95 + w * 30, 'orb', 12);
-        FX.ring(e.x, e.y, 40, C.RD2, 0.3); FX.flash(e.x, e.y - 40, 90, 'rd', 0.15); Audio.enemyShot(); Audio.boom(0.5);
+        FX.ring(e.x, e.y, 40, C.RD2, 0.3, 'eye'); FX.flash(e.x, e.y - 40, 90, 'rd', 0.15); Audio.enemyShot(); Audio.boom(0.5);
         e.state = 'idle'; e.st = rnd(1.0, 1.6) - ph * 0.15;
       }
     } else if (e.state === 'beam') {
@@ -83,7 +83,7 @@ function updateBoss(e, dt) {
       if (e.st <= 0 && !e.fired) {
         e.fired = true; e.k = 0.5;
         const sx = e.x, sy = e.y, a = Math.atan2(e.lockY - sy, e.lockX - sx), L = 420, ex = sx + Math.cos(a) * L, ey = sy + Math.sin(a) * L;
-        G.beams.push({ x0: sx, y0: sy - e.z - 30, x1: ex, y1: ey, gx0: sx, gy0: sy, life: 0.45, max: 0.45, col: 'rd', w: 3 });
+        G.beams.push({ x0: sx, y0: sy - e.z - 35, x1: ex, y1: ey, gx0: sx, gy0: sy, life: 0.45, max: 0.45, col: 'rd', w: 3 });
         Audio.boom(0.6); Audio.osc('sawtooth', 220, 60, 0.5, 0.3); FX.shake(0.4);
         // damage along the ground line
         for (let s = 0; s < L; s += 4) {
@@ -111,7 +111,7 @@ function updateBoss(e, dt) {
         if (World.distToNode(e.x, e.y) < 20 && !e.hitNode) { e.hitNode = true; damageNode(40, e.x, e.y); }
         if (e.st <= 0) {
           e.dashing = false; e.hitNode = false; e.state = 'idle'; e.st = 1.3;
-          Audio.slam(); FX.shake(0.6); FX.ring(e.x, e.y, 64, C.RD2, 0.35); World.stamp('crater', e.x, e.y);
+          Audio.slam(); FX.shake(0.6); FX.ring(e.x, e.y, 64, C.RD2, 0.35, 'slam'); World.stamp('crater', e.x, e.y);
           if (alive && Math.hypot(p.x - e.x, (p.y - e.y) / 0.62) < 64) hurtPlayer(p, 18, (p.x - e.x) / (pd || 1), (p.y - e.y) / (pd || 1));
         }
       }
@@ -124,7 +124,7 @@ function killBoss(e) {
   G.hitstop = 0.12; FX.shake(1);
   const n = big ? 8 : 4;
   for (let i = 0; i < n; i++) G.timers.push({ t: i * 0.18, fn: () => FX.explode(e.x + rnd(-24, 24), e.y + rnd(-10, 10) - (big ? 20 : 8), 1.3) });
-  G.timers.push({ t: n * 0.18 + 0.1, fn: () => { FX.explode(e.x, e.y - 10, 2.2); World.stamp('crater', e.x, e.y); FX.ring(e.x, e.y, 120, C.OR3, 0.6); } });
+  G.timers.push({ t: n * 0.18 + 0.1, fn: () => { FX.explode(e.x, e.y - 10, 2.2); World.stamp('crater', e.x, e.y); FX.ring(e.x, e.y, 120, C.OR3, 0.6, 'fall'); } });
   const sats = big ? 400 : 150;
   for (let i = 0; i < 16; i++) dropPickup('coin', e.x, e.y, Math.round(sats / 16));
   for (let i = 0; i < (big ? 4 : 2); i++) dropPickup('part', e.x, e.y);
@@ -191,7 +191,7 @@ function throwNade(p) {
 }
 function empBlast(x, y) {
   const R = 58;
-  FX.ring(x, y, R, C.CY2, 0.4); FX.ring(x, y, R * 0.6, C.WHITE, 0.25); FX.flash(x, y, 110, 'cy', 0.35, 1.3);
+  FX.ring(x, y, R, C.CY2, 0.4, 'emp'); FX.ring(x, y, R * 0.6, C.WHITE, 0.25); FX.flash(x, y, 110, 'cy', 0.35, 1.3);
   FX.sparks(x, y, 4, 30, [C.CY, C.CY2, C.WHITE], 160); FX.shake(0.35);
   Audio.boom(0.7); Audio.osc('sawtooth', 2400, 80, 0.5, 0.12);
   for (const e of G.enemies) {
@@ -209,11 +209,15 @@ function railShot(p, mx, my) {
   for (let s = 0; s < L; s += 2) {
     const x = mx + Math.cos(a) * s, y = my + 11 + Math.sin(a) * s;
     const blk = World.pointBlocked(x, y);
-    if (blk && !blk.friendly) { ex = x; ey = y - 11; FX.sparks(x, y, 11, 10, [C.CY2, C.WHITE], 110, a + Math.PI, 1); break; }
+    if (blk && !blk.friendly) { ex = x; ey = y - 11; Combat.hit('rail', ex, ey, a); FX.sparks(x, y, 11, 10, [C.CY2, C.WHITE], 110, a + Math.PI, 1); break; }
     for (const e of G.enemies) if (!e.dead && !hit.has(e) && enemyHit(e, x, y, 3 + wBonus(p, 'rail') * 3)) hit.add(e);
   }
-  for (const e of hit) { hurtEnemy(e, WEAPONS.rail.dmg * p.dmgMult * wDmg(p, 'rail'), Math.cos(a), Math.sin(a), WEAPONS.rail.kb, 'rail'); FX.sparks(e.x, e.y, 12, 10, [C.CY, C.CY2, C.WHITE], 120, a, 0.6); }
-  G.beams.push({ x0: mx, y0: my, x1: ex, y1: ey, life: 0.16, max: 0.16, col: 'cy', w: 2 + wBonus(p, 'rail') * 2 });
+  for (const e of hit) { Combat.hit('rail', e.x, e.y - 11, a); hurtEnemy(e, WEAPONS.rail.dmg * p.dmgMult * wDmg(p, 'rail'), Math.cos(a), Math.sin(a), WEAPONS.rail.kb, 'rail'); FX.sparks(e.x, e.y, 12, 10, [C.CY, C.CY2, C.WHITE], 120, a, 0.6); }
+  // Leave a translucent residue along the exact, unobstructed shot path.
+  const g = World.decalX;
+  g.save(); g.globalAlpha = 0.32; g.fillStyle = PAL[C.K];
+  pxLine(g, mx, my + 11, ex, ey + 11, 2, 5); g.restore();
+  G.beams.push({ rail: true, x0: mx, y0: my, x1: ex, y1: ey, life: 0.16, max: 0.16, col: 'mint', w: 2 + wBonus(p, 'rail') * 2 });
   if (hit.size >= 2) { G.hitstop = Math.max(G.hitstop, 0.045); FX.pop(p.x, p.y - 34, 'PIERCE x' + hit.size, C.CY2); }
   Audio.boom(0.4); Audio.osc('sawtooth', 3000, 200, 0.25, 0.12); Audio.osc('sine', 90, 40, 0.3, 0.4);
 }

@@ -46,7 +46,8 @@ function bakeArsenal() {
 function shellBoom(b) {
   if (b.boomed) return; b.boomed = true; b.life = 0;
   const R = 34 + (b.bon || 0) * 8;
-  FX.explode(b.x, b.y, 1.1); FX.ring(b.x, b.y, R, C.OR2, 0.3); World.stamp('scorch', b.x, b.y); Audio.boom(0.6); FX.shake(0.22);
+  Combat.hit('launcher', b.x, b.y - 6);
+  FX.explode(b.x, b.y, 1.1); FX.ring(b.x, b.y, R, C.OR2, 0.3, 'blast'); World.stamp('scorch', b.x, b.y); Audio.boom(0.6); FX.shake(0.22);
   for (const e of G.enemies) {
     if (e.dead) continue;
     const d = Math.hypot(e.x - b.x, (e.y - b.y) / 0.7); if (d > R + (e.r || 6)) continue;
@@ -58,6 +59,7 @@ function shellBoom(b) {
 // Fee Burner: flames pierce, set enemies burning
 function flameHit(b, e) {
   b.hit = b.hit || new Set(); if (b.hit.has(e)) return; b.hit.add(e);
+  Combat.hit('flamer', b.x, b.y - b.z);
   const sp = Math.hypot(b.vx, b.vy) || 1; hurtEnemy(e, b.dmg, b.vx / sp, b.vy / sp, b.kb, 'flamer');
   e.burn = Math.max(e.burn || 0, 1.6 + (b.bon || 0) * 0.5); e.burnD = 7 * G.player.dmgMult * (1 + (b.bon || 0) * 0.3);
 }
@@ -70,17 +72,6 @@ function updateBurn(e, dt) {
 function flameStep(b, dt) {
   const d = Math.pow(0.06, dt); b.vx *= d; b.vy *= d; b.age = (b.age || 0) + dt;
 }
-function drawProj2(ctx, b, x, y) {
-  if (b.kind === 'shell') { ctx.fillStyle = PAL[C.K]; ctx.fillRect(x - 2, y - 1, 4, 3); ctx.fillStyle = PAL[C.SL5]; ctx.fillRect(x - 1, y - 1, 3, 2); ctx.fillStyle = PAL[C.BTC]; ctx.fillRect(x, y, 1, 1); return true; }
-  if (b.kind === 'flame') {
-    const k = clamp((b.age || 0) / 0.34, 0, 1), s = 2 + Math.floor(k * 4);
-    ctx.globalAlpha = 0.9 - k * 0.5; ctx.fillStyle = PAL[k < 0.25 ? C.OR3 : k < 0.5 ? C.OR2 : k < 0.75 ? C.BTC : C.RD1];
-    ctx.fillRect(x - (s >> 1), y - (s >> 1), s, s); if (k < 0.6) { ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); } ctx.globalAlpha = 1; return true;
-  }
-  if (b.kind === 'slug') { const sp = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / sp, dy = b.vy / sp; ctx.fillStyle = PAL[C.BTC]; pxLine(ctx, x - dx * 6, y - dy * 6, x, y); ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); return true; }
-  return false;
-}
-
 // FINAL SURGE: from wave 3, when most of the wave is out the gates burst open
 function maybeSurge(G) {
   if (G.wave < 3 || G.surged || !G.queueTotal || G.bossPending || G.boss) return;

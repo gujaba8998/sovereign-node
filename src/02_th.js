@@ -5,7 +5,7 @@ TH_DICT = {
   // title / menus
   'FX: AUTO': 'ภาพ: อัตโนมัติ', 'FX: HIGH': 'ภาพ: สูง',
   'FX: MEDIUM': 'ภาพ: กลาง', 'FX: LOW': 'ภาพ: ประหยัด',
-  'V22 VISUAL REMASTER': 'V22 ปรับโฉมภาพ',
+  'V24 NEMESIS RISING': 'V24 ศัตรูและบอสโฉมใหม่',
   'SHOP BETWEEN WAVES': 'ร้านค้าช่วงพักเวฟ',
   'A CYPHERPUNK NODE DEFENSE': 'เกมป้องกันโหนดสายไซเฟอร์พังก์',
   'DEFEND THE HASHRATE. STACK SATS. SURVIVE THE HALVING.': 'ปกป้องแฮชเรต เก็บ sats ให้รอดผ่าน Halving',

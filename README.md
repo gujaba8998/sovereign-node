@@ -117,4 +117,21 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - On the title screen or in the shop, tap **FX** or press **B** to cycle **Auto → High → Medium → Low**. This preference is saved locally under `sovereign-node-quality`. Existing Cold Vault saves keep their keys.
 - Auto starts at Medium on touch and High on desktop. Frame times and swarm size adjust cosmetic effects. Low keeps danger markers, incoming shots and the player outline while cutting decorative particles, reflections and lights.
 - For QA, run `node build.js` then `node qa/visual.js` and `node qa/render-bench.js` with the same Playwright setup as the smoke test. The benchmark reports simulation and drawing times in headless Chrome. Physical phone performance must be checked separately.
+
+## v23 — Combat Effects
+- Each gun has its own muzzle flash, flight path artwork, hit animation and ammo gauge color. Pulse Pistol leaves twin cyan trails. Lightning SMG fires violet forks that chain between enemies. Cold-Storage SG scatters ice shards. Hash Railgun draws mint coils along its piercing beam.
+- Block Bomber shells trail smoke and burst into square fragments. Fee Burner has a blue pilot flame and rolling orange fire. Hash Cannon cycles three barrels and fires gold tracers.
+- EMP sends out a segmented wave. Cold Storage Nova raises ice spikes, Genesis Ring glints and Mempool Inferno throws sparks. Incoming shots stay above the player. Damage, fire rates and save keys are unchanged.
+- A single 768 × 256 sprite sheet holds 124 frames. Up to 24 recent impacts are stored, with 5, 12 or 19 visible at once on Low, Medium or High.
+- Run `node qa/combat.js` after building to exercise touch auto-aim and save a comparison to `dist/arsenal.png`. Use `node qa/render-bench.js dist/index.html auto flamer` to benchmark a specific weapon.
+
+## v24 — Nemesis Rising
+- Enemy silhouettes now show torn wraith shrouds, tracking drone lenses, striped Enforcer rams, distinct scam coin emblems and the Hacker's lit console. The Liquidator has separate monsoon, typhoon, volcanic and blizzard armour.
+- Money Printer feeds a moving tray of notes. CBDC Leviathan opens more armour blades as its health falls. A.G.I. Overmind deploys scan-line holograms and a laser lattice. Q-Breaker's gold coils surround a travelling helix and it fires diamond-shaped rounds.
+- The orange mantle has a longer split hem. Its wave travels from collar to tip and speeds up when the operator moves.
+- Ground markers show the reach of slams and the Leviathan's laser follows its damage path. Elite drones warn of all three shot directions. Enemy fire stays in front of the player at every quality setting.
+- New sheets for enemy shots, radar arrows and fabric use CPU-backed canvases. Damage, attack timing, hitboxes, movement and save keys are unchanged.
+- Run `node qa/threats.js` after building. For a touch stress test, run `node qa/render-bench.js dist/index.html auto minigun quantum`. The final argument can be `printer`, `cbdc`, `ai` or `quantum`. This injects a boss into waves 1 and 18 for measurement only.
+
+## v24.1 — Depth fix
 - Walking behind a statue, building or node hides the operator again and shows a cyan x-ray silhouette instead of drawing it on top.
