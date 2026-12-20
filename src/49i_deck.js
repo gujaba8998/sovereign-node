@@ -89,11 +89,12 @@ const Deck = {
     drawZapButton(g,t);
     this.action(g,b.lang,LANG==='th'?'ภาษา: ไทย':'LANG: EN','',10);
     this.action(g,b.fx,Quality.label,'',10);
+    this.action(g,b.sound,'AUDIO','active',10);
     this.action(g,b.help,'CONTROLS','',10);
     g.drawImage(LOGO,m-Math.floor(LOGO.width/2),55);
     this.rect(g,m-101,94,202,16,'#091228');
     this.type(g,'A CYPHERPUNK NODE DEFENSE',m,102,10,this.cyan,'center',198);
-    this.type(g,'V26 COMMAND DECK',m,44,9,this.orange,'center');
+    this.type(g,'V27 DISTRICT BEATS',m,44,9,this.orange,'center');
     g.save(); g.globalCompositeOperation='lighter';
     Visual.glow(g,m,194,'#17cfec',89,0.58,30); g.restore();
     for(let i=0;i<4;i++) {
@@ -142,6 +143,7 @@ const Deck = {
       this.type(g,'FEATURING '+(H?H.name:'AJARN TUM'),m,227,10,this.orange,'center');
     }
     if (this.help) this.guide(g);
+    if (SoundRoom.open) SoundRoom.draw(g,t);
   },
   focus:0,help:false,
   guide(g) {

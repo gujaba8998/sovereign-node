@@ -44,7 +44,9 @@ const Weather = {
   update(dt) {
     this.k += clamp(this.target - this.k, -dt * 0.25, dt * 0.25);
     this.flash = Math.max(0, this.flash - dt * 2.2);
-    if (Audio.rain && Audio.ctx) Audio.rain.gain.setTargetAtTime(0.003 + 0.014 * this.k, Audio.t, 0.6);
+    if(Audio.rain && Math.abs((Audio.lastRain??-1)-this.k)>.025) {
+      Audio.lastRain=this.k; Audio.rain.gain.setTargetAtTime(.002+.012*this.k,Audio.t,.6);
+    }
     if (G.state === 'play') DayNight.update(dt);
     if (this.kind === 'storm' && G.state === 'play') {
       const S = stormOf();
@@ -173,11 +175,11 @@ function updateLiquidator(e, dt) {
       G.hazards.push({ x: clamp(p.x + p.vx * 0.5 + Math.cos(a) * d, 12, WORLD - 12), y: clamp(p.y + p.vy * 0.5 + Math.sin(a) * d * 0.7, 90, WORLD - 12), t: -i * 0.18, max: 1.1, r: 18, dmg: 18, kind: 'bolt' });
     }
     FX.arc(e.x - 6, e.y - 50, e.x - 10, e.y - 120); FX.arc(e.x + 6, e.y - 50, e.x + 12, e.y - 120);
-    FX.pop(e.x, e.y - 56, 'MARGIN CALL', C.CY2); Audio.laserCharge();
+    FX.pop(e.x, e.y - 56, 'MARGIN CALL', C.CY2); Audio.foe(e);
   }
   // close enough to something worth crushing → wind-up slam
   const nd = World.distToNode(e.x, e.y);
-  if ((alive && pd < 30) || nd < 26) { e.state = 'slam'; e.st = 0.6; Audio.slamWarn(); return; }
+  if ((alive && pd < 30) || nd < 26) { e.state = 'slam'; e.st = 0.6; Audio.foe(e,'liquidator',true,1.28); return; }
   // hunt the player when near, else wade toward the node
   if (alive && pd < 150) { enemyMove(e, p.x, p.y, e.spd * (e.elite ? 1.25 : 1), dt); }
   else { const [fx, fy] = World.flowDir(e.x, e.y); e.x += fx * e.spd * dt; e.y += fy * e.spd * dt; if (Math.abs(fx) > 0.2) e.flip = fx < 0; }

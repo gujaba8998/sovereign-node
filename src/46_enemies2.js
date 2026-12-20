@@ -254,7 +254,7 @@ function updateEnemy2(e, dt) {
       const before = Math.floor(e.pump);
       e.pump += dt / 5.5 * (World.distToNode(e.x, e.y) < 20 ? 1.5 : 1);
       if (Math.floor(e.pump) > before && e.pump < 3) { e.hp += e.base * 0.8; e.maxhp += e.base * 0.8; e.r = 5 + Math.floor(e.pump) * 1.5; FX.pop(e.x, e.y - 18 - e.r, 'PUMP!', C.GR2); Audio.osc('square', 500, 1100, 0.12, 0.05); }
-      if (e.pump >= 3) { e.state = 'rug'; e.st = 1.05; FX.pop(e.x, e.y - 30, 'RUG PULL!', C.RD2); Audio.slamWarn(); return; }
+      if (e.pump >= 3) { e.state = 'rug'; e.st = 1.05; FX.pop(e.x, e.y - 30, 'RUG PULL!', C.RD2); Audio.foe(e); return; }
     }
     if (!stunned) {
       e.hopT -= dt;
@@ -280,7 +280,7 @@ function updateEnemy2(e, dt) {
     if (e.state === 'move') {
       if (!stunned) {
         if (World.distToNode(e.x, e.y) > 92) { const [fx, fy] = World.flowDir(e.x, e.y); e.x += fx * e.spd * dt; e.y += fy * e.spd * dt; if (Math.abs(fx) > 0.2) e.flip = fx < 0; e.t += 0; }
-        else { e.state = 'hack'; e.st = 0; Audio.laserCharge(); }
+        else { e.state = 'hack'; e.st = 0; Audio.foe(e); }
       }
     } else {
       const N = World.nearNode(e.x, e.y);
@@ -291,7 +291,7 @@ function updateEnemy2(e, dt) {
         damageNode((e.elite ? 2.5 : 1.5) * dt * (e.st > 0.6 ? 1 : 0), N.x + rnd(-10, 10), N.y - 12, true);
         e.steal = (e.steal || 0) + dt;
         if (e.steal > 1.2 && G.sats > 0) { e.steal = 0; const s = Math.min(G.sats, 2 + Math.floor(G.wave / 3)); G.sats -= s; e.sats += s; FX.pop(N.x, N.y - 34, '-' + s + ' CRYPTOJACKED', C.GR2); }
-        if (Audio.ok('hack', 140)) Audio.osc('square', rnd(1600, 2600), 1400, 0.02, 0.025);
+        Audio.cue('hackTick','detail',210);
         if (Math.random() < dt * 10) FX.part({ x: e.x, y: e.y, z: 12, vx: (N.x - e.x) * 1.4, vy: (N.y - 12 - e.y) * 1.4, vz: 0, life: 0.6, max: 0.6, col: Math.random() > 0.5 ? C.GR2 : C.GR, em: true, drag: 1 });
       } else e.hackN = null;
     }
@@ -302,7 +302,7 @@ function updateEnemy2(e, dt) {
     const ox = T.x + Math.cos(e.orbit) * 120, oy = T.y + Math.sin(e.orbit) * 60;
     if (!stunned && dist(e.x, e.y, ox, oy) > 4) enemyMove(e, ox, clamp(oy, 110, WORLD - 30), e.spd, dt);
     e.st -= dt;
-    if (e.st <= 0 && alive && !stunned) { for (let i = 0; i < 3; i++) G.timers.push({ t: i * 0.15, fn: () => { if (!e.dead) aiPredictShot(e, 140, 9); } }); e.st = 2.4; }
+    if (e.st <= 0 && alive && !stunned) { Audio.foe(e); for (let i = 0; i < 3; i++) G.timers.push({ t: i * 0.15, fn: () => { if (!e.dead) aiPredictShot(e, 140, 9); } }); e.st = 2.4; }
   }
 }
 function rugPull(e) {
@@ -351,16 +351,16 @@ function killEnemy2(e, src, nx, ny) {
     const sz = Math.min(2, Math.floor(e.pump));
     FX.sparks(e.x, e.y, 6 + e.hz, 14 + sz * 6, [[C.PNK, C.WHITE], [C.MAG, C.PNK], [C.GR, C.GR2]][e.v], 90);
     FX.pop(e.x, e.y - 22 - sz * 3, SCAM_TICKERS[e.v] + ' REKT', [C.PNK, C.MAG, C.GR2][e.v]);
-    World.stamp('px', e.x, e.y, C.SL3); Audio.osc('square', 900, 200, 0.12, 0.06);
+    World.stamp('px', e.x, e.y, C.SL3);
     if (e.stolen) { const n = Math.min(6, e.stolen); for (let i = 0; i < n; i++) dropPickup('coin', e.x, e.y, Math.ceil(e.stolen / n)); FX.pop(e.x, e.y - 36, '+' + e.stolen + ' RECOVERED', C.OR2); }
     if (src === 'shotgun' || src === 'melee') G.hitstop = Math.max(G.hitstop, 0.02);
   } else if (e.type === 'hacker') {
     FX.sparks(e.x, e.y, 12, 16, [C.GR, C.GR2, C.PU1], 90); FX.smoke(e.x, e.y, 6, 4, C.PU0);
-    FX.pop(e.x, e.y - 32, 'DISCONNECTED', C.GR2); World.stamp('oil', e.x, e.y); Audio.osc('sawtooth', 1200, 80, 0.3, 0.07);
+    FX.pop(e.x, e.y - 32, 'DISCONNECTED', C.GR2); World.stamp('oil', e.x, e.y);
     G.hitstop = Math.max(G.hitstop, 0.03);
     if (Math.random() < 0.3) dropPickup('part', e.x, e.y);
   } else if (e.type === 'aidecoy') {
-    FX.sparks(e.x, e.y, 30, 22, [C.MAG, C.PNK, C.CY2], 110); FX.pop(e.x, e.y - 60, 'DEEPFAKE', C.MAG); Audio.osc('square', 2000, 100, 0.25, 0.06);
+    FX.sparks(e.x, e.y, 30, 22, [C.MAG, C.PNK, C.CY2], 110); FX.pop(e.x, e.y - 60, 'DEEPFAKE', C.MAG);
   }
 }
 
@@ -372,12 +372,12 @@ function aiPredictShot(e, spd, dmg) {
   const d = dist(sx, sy, p.x, p.y), lead = d / spd;
   const tx = p.x + p.vx * lead * rnd(0.8, 1.1), ty = p.y - 4 + p.vy * lead * rnd(0.8, 1.1);
   bossProj(e, sx, sy, Math.atan2(ty - sy, tx - sx), spd, 'pred', dmg);
-  Audio.enemyShot();
+  Audio.foe(e,'predict',false);
 }
 function segDist(px, py, x0, y0, x1, y1) { const dx = x1 - x0, dy = y1 - y0, l = dx * dx + dy * dy || 1, t = clamp(((px - x0) * dx + (py - y0) * dy) / l, 0, 1); return Math.hypot(px - x0 - dx * t, py - y0 - dy * t); }
 function bossPhase(e, a, b, msgs) {
   const ph = e.hp < e.maxhp * b ? 3 : e.hp < e.maxhp * a ? 2 : 1;
-  if (ph !== e.phase) { e.phase = ph; G.banner('PHASE ' + ph, msgs[ph - 2], BOSS_INFO[e.type].col, 2.2); Audio.siren(); FX.shake(0.5); FX.explode(e.x, e.y - 40, 1); }
+  if (ph !== e.phase) { e.phase = ph; G.banner('PHASE ' + ph, msgs[ph - 2], BOSS_INFO[e.type].col, 2.2); Audio.boss(e.type,ph); FX.shake(0.5); FX.explode(e.x, e.y - 40, 1); }
   return ph;
 }
 function updateBoss2(e, dt) {
@@ -399,10 +399,10 @@ function updateBoss2(e, dt) {
         const n = 2 + ph, cx = T.x, cy = T.y - 4;
         if (Math.random() < 0.5) { const a0 = rnd(0, Math.PI); for (let i = 0; i < n; i++) { const a = a0 + i * Math.PI / n; e.lines.push([cx - Math.cos(a) * 320, cy - Math.sin(a) * 320, cx + Math.cos(a) * 320, cy + Math.sin(a) * 320]); } }
         else { const vert = Math.random() < 0.5, off = rnd(-12, 12); for (let i = 0; i < n + 1; i++) { const o = (i - n / 2) * 34 + off; e.lines.push(vert ? [cx + o, cy - 260, cx + o, cy + 260] : [cx - 320, cy + o, cx + 320, cy + o]); } }
-        Audio.laserCharge();
+        Audio.foe(e,'lattice');
       } else if (e.state === 'predict') e.st = 0.4 + 0.12 * (5 + ph * 2);
       else if (e.state === 'tele') { e.st = 0.5; Audio.osc('square', 200, 2000, 0.3, 0.05); FX.sparks(e.x, e.y - e.z - 30, 10, 24, [C.CY, C.MAG, C.WHITE], 100); }
-      else { e.st = 0.8; Audio.slamWarn(); }
+      else { e.st = 0.8; Audio.foe(e,'lattice',true,1.42); }
     } else if (e.state === 'lattice') {
       if (e.st <= 0) {
         const col = ph === 1 ? 'cy' : ph === 2 ? 'mg' : 'rd';
@@ -448,18 +448,18 @@ function updateBoss2(e, dt) {
       const pool = ph === 1 ? ['qring', 'entangle', 'qring', 'entangle'] : ph === 2 ? ['qring', 'entangle', 'superpose', 'interfere'] : ['interfere', 'superpose', 'entangle', 'qring', 'superpose'];
       e.state = pick(pool); e.k = 0; e.n = 0;
       e.st = { qring: 0.7, entangle: 1.3, superpose: 0.95, interfere: 2.4 }[e.state];
-      if (e.state === 'superpose') { e.ghost = { x: clamp(2 * T.x - e.x, 40, WORLD - 40), y: clamp(2 * T.y - e.y, 200, WORLD - 40) }; Audio.laserCharge(); }
-      else Audio.slamWarn();
+      if (e.state === 'superpose') { e.ghost = { x: clamp(2 * T.x - e.x, 40, WORLD - 40), y: clamp(2 * T.y - e.y, 200, WORLD - 40) }; Audio.foe(e,'warp'); }
+      else Audio.foe(e,'warp',true,1.11);
     } else if (e.state === 'qring') {
       if (e.st <= 0) {
-        const fire = (off, spd) => { const n = 20 + ph * 4, a0 = Math.atan2(T.y - e.y, T.x - e.x) + off; for (let i = 0; i < n; i++) { const a = a0 + i / n * Math.PI * 2; if (i < 3 || i > n - 3) continue; bossProj(e, e.x, e.y, a, spd, 'qbit', 12); } Audio.enemyShot(); };
+        const fire = (off, spd) => { const n = 20 + ph * 4, a0 = Math.atan2(T.y - e.y, T.x - e.x) + off; for (let i = 0; i < n; i++) { const a = a0 + i / n * Math.PI * 2; if (i < 3 || i > n - 3) continue; bossProj(e, e.x, e.y, a, spd, 'qbit', 12); } Audio.foe(e,'qbit',false); };
         fire(Math.PI, 90); if (ph >= 2) G.timers.push({ t: 0.35, fn: () => { if (!e.dead) fire(Math.PI + 0.5, 110); } });
         FX.ring(e.x, e.y, 40, C.MAG, 0.3, 'warp'); FX.flash(e.x, e.y - 40, 90, 'mg', 0.15); Audio.boom(0.5);
         e.state = 'idle'; e.st = rnd(1.0, 1.5) - ph * 0.15;
       }
     } else if (e.state === 'entangle') {
       e.k += dt;
-      if (e.k > 0.3) { e.k = 0; const a = Math.atan2(T.y - e.y, T.x - e.x); for (const s of [0, Math.PI]) for (const d of [-0.22, 0, 0.22]) bossProj(e, e.x, e.y, a + s + d, 130, 'qbit', 10); Audio.enemyShot(); }
+      if (e.k > 0.3) { e.k = 0; const a = Math.atan2(T.y - e.y, T.x - e.x); for (const s of [0, Math.PI]) for (const d of [-0.22, 0, 0.22]) bossProj(e, e.x, e.y, a + s + d, 130, 'qbit', 10); Audio.foe(e,'qbit',false); }
       if (e.st <= 0) { e.state = 'idle'; e.st = 1.0; }
     } else if (e.state === 'superpose') {
       if (e.st <= 0) {
@@ -470,7 +470,7 @@ function updateBoss2(e, dt) {
         Audio.boom(0.7); e.state = 'idle'; e.st = 1.1;
       }
     } else if (e.state === 'interfere') {
-      e.k += dt; if (e.k > 0.1) { e.k = 0; const a = e.t * 2.6; for (const s of [1, -1]) for (let j = 0; j < 2; j++) bossProj(e, e.x, e.y, s * a + j * Math.PI, 100, 'qbit', 9); Audio.osc('square', 700, 300, 0.05, 0.03); }
+      e.k += dt; if (e.k > 0.1) { e.k = 0; const a = e.t * 2.6; for (const s of [1, -1]) for (let j = 0; j < 2; j++) bossProj(e, e.x, e.y, s * a + j * Math.PI, 100, 'qbit', 9); Audio.foe(e,'qbit',false,1.48); }
       if (e.st <= 0) { e.state = 'idle'; e.st = 1.2; }
     }
   }

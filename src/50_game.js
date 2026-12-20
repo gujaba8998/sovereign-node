@@ -28,7 +28,7 @@ const G = {
   state: 'title', t: 0, cam: { x: 0, y: 0, tx: 0, ty: 0, trauma: 0, kx: 0, ky: 0 }, hitstop: 0,
   reset() { Combat.reset(); this.caps = []; this.pint = null; this.beerT = 0; this.pShield = null; this.crew = null; this.crewCall = 0; this.crewTalk = null; this.webs = []; this.dharmaT = 0; this.tum = null; this.gift = null; this.lasers = []; this.hodlT = 0; this.tumCall = 0; this.tumTalk = null; Weather.reset();
     this.enemies = []; this.proj = []; this.parts = []; this.picks = []; this.flashes = []; this.pops = []; this.rings = []; this.arcs = []; this.swings = [];
-    this.player = makePlayer(); this.upg = {}; this.turrets = []; this.buddy = null; this.nades = []; this.beams = []; this.timers = []; this.boss = null; this.cards = null; this.pendingLv = 0; this.sats = 40; this.hashParts = 0; this.epoch = 0; this.wave = 0;
+    this.player = makePlayer(); this.upg = {}; this.turrets = []; this.buddy = null; this.nades = []; this.beams = []; this.timers = []; this.boss = null; this.bossPending=null; this.bossT=0; this.cards = null; this.pendingLv = 0; this.sats = 40; this.hashParts = 0; this.epoch = 0; this.wave = 0;
     this.hazards = []; this.buildHint = null; makeNodes();
     this.height = 840000; this.blockProg = 0.35; this.phase = 'inter'; this.interT = 6; this.queue = []; this.spawnT = 0;
     this.banners = []; this.toasts = []; this.ambT = 0; this.halvingFx = 0; this.hurtFx = 0; this.coinCombo = 0; this.coinComboT = 0; this.satsFx = 0;
@@ -77,7 +77,7 @@ const G = {
       const halv = this.banners[0] && this.banners[0].big === 'HALVING';
       this.banner(BOSS_INFO[boss].name, BOSS_INFO[boss].sub, BOSS_INFO[boss].col, 4);
       if (halv) this.toast('HALVING: SUBSIDY NOW ' + fmtSats(this.blockReward()) + ' SATS', C.BTC, 4);
-      if (boss !== 'printer') Audio.siren(); else { Audio.slamWarn(); Audio.waveStart(); }
+      Audio.boss(boss);
       FX.shake(0.4);
       this.bossPending = boss; this.bossT = 2.5;
     }
@@ -177,7 +177,6 @@ const G = {
     for (const a of this.arcs) a.life -= dt; this.arcs = this.arcs.filter(a => a.life > 0);
     Combat.update(dt);
     for (const s of this.swings) s.life -= dt; this.swings = this.swings.filter(s => s.life > 0);
-    Music.mode = this.state !== 'play' ? 'calm' : this.boss && !this.boss.dead ? 'boss' : this.phase === 'wave' ? 'wave' : 'calm'; Music.epoch = this.epoch;
     if (Input.pressed.KeyM) Music.toggle();
     this.coinComboT -= dt; if (this.coinComboT <= 0) this.coinCombo = 0;
     this.halvingFx = Math.max(0, this.halvingFx - dt * 0.5); this.hurtFx = Math.max(0, this.hurtFx - dt); this.satsFx = Math.max(0, this.satsFx - dt);
@@ -851,7 +850,7 @@ function setupInput() {
   addEventListener('keyup', e => { Input.k[e.code] = false; });
   addEventListener('blur', () => { Input.k = {}; Input.mb = [false, false, false]; });
   addEventListener('resize', resize);
-  document.addEventListener('visibilitychange', () => { try { if (Audio.ctx) { if (document.hidden) Audio.ctx.suspend(); else Audio.ctx.resume(); } } catch (e) { } }); document.addEventListener('fullscreenchange', () => setTimeout(resize, 50)); addEventListener('orientationchange', () => setTimeout(resize, 200));
+  document.addEventListener('visibilitychange', () => { try { if (Audio.ctx) { if(document.hidden) Audio.ctx.suspend().catch(()=>{}); else Audio.ctx.resume().catch(()=>{}); } } catch (e) { } }); document.addEventListener('fullscreenchange', () => setTimeout(resize, 50)); addEventListener('orientationchange', () => setTimeout(resize, 200));
 }
 
 const MAX_ALIVE = 150; // keeps late-wave swarms smooth; extra hostiles queue at the gates

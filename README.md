@@ -153,3 +153,10 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - In the shop, use **A/D** or **1–3** to change tabs, the arrow keys or wheel to select, **Space** to buy, **Enter** to deploy and **Esc** to close. The Cold Vault also uses a separate buy button. A dragged or cancelled store tap does not spend sats.
 - The skyline and item art are cached. Interface labels use the bundled font at display resolution in English and Thai. The existing FX presets, game balance and local save keys stay in place.
 - After building, run `node qa/menus.js` with the same Playwright setup as the other tests. Set `SHOTS=1` to capture the menu states. The tests use isolated saves and controlled scenarios on 568 × 320 and 844 × 390 touch viewports and a 960 × 540 desktop viewport.
+
+## v27 - District Beats
+
+- From the title screen, select **Audio** or press **J** to open the Sound Room. Pick a city and switch between Rest, Combat and Boss Fight. Try weapon bursts, enemy alerts and defeats, or boss arrivals and attacks. Use A/D to switch tabs, left/right for tiles, up/down for variations and Space to replay. Esc goes back.
+- Set music and effects independently with the minus and plus buttons. Settings are stored on this browser. M or the M/X button during a run toggles music and keeps the last nonzero volume.
+- Bangkok uses a wooden mallet melody and syncopated drums, Tokyo pairs plucked strings with deep drums, San Salvador has marimba and conga, and New York has a swung brass riff and backbeat. The four original scores follow the selected district, combat intensity and boss encounters.
+- Each of the seven weapons has its own shot. Hostile cues follow screen position in stereo. Boss introductions briefly lower the music. All sounds are generated locally after the first interaction. The game still works without audio support.

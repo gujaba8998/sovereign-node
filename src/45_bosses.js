@@ -29,17 +29,17 @@ function updateBoss(e, dt) {
       if (e.entered && e.sprayT <= 0) { // bill spray fan
         const a0 = Math.atan2(T.y - 6 - (e.y - 16), T.x - e.x), n = e.hp < e.maxhp / 2 ? 11 : 7;
         for (let i = 0; i < n; i++) bossProj(e, e.x, e.y - 6, a0 + (i - (n - 1) / 2) * 0.13, 120, 'bill', 9);
-        FX.flash(e.x, e.y - 20, 50, 'gr', 0.1); Audio.enemyShot(); e.sprayT = 2.4;
+        FX.flash(e.x, e.y - 20, 50, 'gr', 0.1); Audio.foe(e,'bills',false); e.sprayT = 2.4;
         for (let i = 0; i < 6; i++) FX.part({ x: e.x, y: e.y, z: 18, vx: rnd(-40, 40), vy: rnd(10, 40), vz: rnd(20, 50), g: 40, life: 1, max: 1, kind: 'bill', drag: 0.94, flutter: rnd(0, 6) });
       }
-      if (e.entered && e.printT <= 0) { e.state = 'print'; e.st = 1.1; Audio.slamWarn(); }
-      if (e.entered && e.slamT <= 0 && ((alive && pd < 46) || nd < 26)) { e.state = 'wind'; e.st = 0.9; Audio.slamWarn(); }
+      if (e.entered && e.printT <= 0) { e.state = 'print'; e.st = 1.1; Audio.foe(e,'bills',true,.71); }
+      if (e.entered && e.slamT <= 0 && ((alive && pd < 46) || nd < 26)) { e.state = 'wind'; e.st = 0.9; Audio.foe(e,'enforcer',true,1.18); }
     } else if (e.state === 'print') {
       e.st -= dt;
       if (e.st <= 0) {
         const n = e.hp < e.maxhp / 2 ? 4 : 3;
         for (let i = 0; i < n; i++) { const w = spawnEnemy('wraith', { sx: e.x + rnd(-18, 18), sy: e.y + rnd(4, 14), ex: e.x, ey: e.y + 10 }, G.epoch > 0); w.entered = true; FX.ring(w.x, w.y, 12, C.GR2, 0.3); }
-        FX.sparks(e.x, e.y, 8, 20, [C.GR, C.GR2, C.WHITE], 110); Audio.waveStart();
+        FX.sparks(e.x, e.y, 8, 20, [C.GR, C.GR2, C.WHITE], 110); Audio.foe(e,'bills',false,1.2);
         e.state = 'walk'; e.printT = rnd(6, 8);
       }
     } else if (e.state === 'wind') {
@@ -55,7 +55,7 @@ function updateBoss(e, dt) {
     if (e.entered) World.collideCircle(e, 10);
   } else if (e.type === 'cbdc') {
     const ph = e.hp < e.maxhp * 0.3 ? 3 : e.hp < e.maxhp * 0.6 ? 2 : 1;
-    if (ph !== e.phase) { e.phase = ph; G.banner('PHASE ' + ph, ph === 2 ? 'THE EYE DEPLOYS ITS DRONE SWARM' : 'TOTAL CONTROL MODE — IT WILL RAM YOU', C.RD2, 2.2); Audio.siren(); FX.shake(0.5); FX.explode(e.x, e.y - 30, 1); }
+    if (ph !== e.phase) { e.phase = ph; G.banner('PHASE ' + ph, ph === 2 ? 'THE EYE DEPLOYS ITS DRONE SWARM' : 'TOTAL CONTROL MODE — IT WILL RAM YOU', C.RD2, 2.2); Audio.boss(e.type,ph); FX.shake(0.5); FX.explode(e.x, e.y - 30, 1); }
     e.z = 26 + Math.sin(e.t * 1.6) * 3;
     e.st -= dt;
     if (!e.entered) { enemyMove(e, e.entry.x, e.entry.y, 50, dt); return; }
@@ -69,13 +69,13 @@ function updateBoss(e, dt) {
     if (e.state === 'idle' && e.st <= 0) {
       const pool = ph === 1 ? ['ring', 'beam', 'ring', 'beam'] : ph === 2 ? ['ring', 'beam', 'spawn', 'spiral', 'beam'] : ['spiral', 'dash', 'beam', 'ring', 'dash', 'spawn'];
       e.state = pick(pool); e.st = { ring: 0.7, beam: 1.5, spawn: 0.9, spiral: 2.6, dash: 0.9 }[e.state]; e.k = 0;
-      if (e.state === 'beam' || e.state === 'dash') { e.lockX = T.x; e.lockY = T.y; Audio.laserCharge(); }
-      if (e.state === 'ring' || e.state === 'spawn') Audio.slamWarn();
+      if (e.state === 'beam' || e.state === 'dash') { e.lockX = T.x; e.lockY = T.y; Audio.foe(e,'eye'); }
+      if (e.state === 'ring' || e.state === 'spawn') Audio.foe(e,'eye',true,.78);
     } else if (e.state === 'ring') {
       if (e.st <= 0) {
         const n = 14 + ph * 2;
         for (let w = 0; w < (ph >= 2 ? 2 : 1); w++) for (let i = 0; i < n; i++) bossProj(e, e.x, e.y, i / n * Math.PI * 2 + w * Math.PI / n, 95 + w * 30, 'orb', 12);
-        FX.ring(e.x, e.y, 40, C.RD2, 0.3, 'eye'); FX.flash(e.x, e.y - 40, 90, 'rd', 0.15); Audio.enemyShot(); Audio.boom(0.5);
+        FX.ring(e.x, e.y, 40, C.RD2, 0.3, 'eye'); FX.flash(e.x, e.y - 40, 90, 'rd', 0.15); Audio.foe(e,'beam',false,1.4); Audio.boom(0.5);
         e.state = 'idle'; e.st = rnd(1.0, 1.6) - ph * 0.15;
       }
     } else if (e.state === 'beam') {
@@ -84,7 +84,7 @@ function updateBoss(e, dt) {
         e.fired = true; e.k = 0.5;
         const sx = e.x, sy = e.y, a = Math.atan2(e.lockY - sy, e.lockX - sx), L = 420, ex = sx + Math.cos(a) * L, ey = sy + Math.sin(a) * L;
         G.beams.push({ x0: sx, y0: sy - e.z - 35, x1: ex, y1: ey, gx0: sx, gy0: sy, life: 0.45, max: 0.45, col: 'rd', w: 3 });
-        Audio.boom(0.6); Audio.osc('sawtooth', 220, 60, 0.5, 0.3); FX.shake(0.4);
+        Audio.boom(0.6); Audio.foe(e,'beam',false); FX.shake(0.4);
         // damage along the ground line
         for (let s = 0; s < L; s += 4) {
           const x = sx + Math.cos(a) * s, y = sy + Math.sin(a) * s;
@@ -100,7 +100,7 @@ function updateBoss(e, dt) {
         e.state = 'idle'; e.st = 1.2;
       }
     } else if (e.state === 'spiral') {
-      e.k += dt; if (e.k > 0.09) { e.k = 0; const a = e.t * 3.2; for (let j = 0; j < 3; j++) bossProj(e, e.x, e.y, a + j * Math.PI * 2 / 3, 105, 'orb', 10); Audio.osc('square', 700, 300, 0.05, 0.03); }
+      e.k += dt; if (e.k > 0.09) { e.k = 0; const a = e.t * 3.2; for (let j = 0; j < 3; j++) bossProj(e, e.x, e.y, a + j * Math.PI * 2 / 3, 105, 'orb', 10); Audio.foe(e,'bolt',false,.65); }
       if (e.st <= 0) { e.state = 'idle'; e.st = 1.2; }
     } else if (e.state === 'dash') {
       if (!e.dashing && e.st <= 0) { e.dashing = true; e.st = 0.55; const a = Math.atan2(e.lockY - e.y, e.lockX - e.x); e.dvx = Math.cos(a) * 330; e.dvy = Math.sin(a) * 330; Audio.boom(0.7); }
@@ -133,7 +133,7 @@ function killBoss(e) {
   G.player.emp = Math.min(9, (G.player.emp || 0) + 2);
   G.banner(BOSS_INFO[e.type].name + ' DOWN', BOSS_INFO[e.type].dead, C.OR2, 3.5);
   for (const o of G.enemies) if (o.type === 'aidecoy') o.life = 0;
-  Audio.block();
+  Audio.boss('down'); Audio.block();
 }
 
 // ---------------------------------------------------------------------------
@@ -193,7 +193,7 @@ function empBlast(x, y) {
   const R = 58;
   FX.ring(x, y, R, C.CY2, 0.4, 'emp'); FX.ring(x, y, R * 0.6, C.WHITE, 0.25); FX.flash(x, y, 110, 'cy', 0.35, 1.3);
   FX.sparks(x, y, 4, 30, [C.CY, C.CY2, C.WHITE], 160); FX.shake(0.35);
-  Audio.boom(0.7); Audio.osc('sawtooth', 2400, 80, 0.5, 0.12);
+  Audio.cue('emp','gun');
   for (const e of G.enemies) {
     if (e.dead || Math.hypot(e.x - x, (e.y - y) / 0.62) > R + e.r) continue;
     const d = dist(x, y, e.x, e.y) || 1;
@@ -219,5 +219,4 @@ function railShot(p, mx, my) {
   pxLine(g, mx, my + 11, ex, ey + 11, 2, 5); g.restore();
   G.beams.push({ rail: true, x0: mx, y0: my, x1: ex, y1: ey, life: 0.16, max: 0.16, col: 'mint', w: 2 + wBonus(p, 'rail') * 2 });
   if (hit.size >= 2) { G.hitstop = Math.max(G.hitstop, 0.045); FX.pop(p.x, p.y - 34, 'PIERCE x' + hit.size, C.CY2); }
-  Audio.boom(0.4); Audio.osc('sawtooth', 3000, 200, 0.25, 0.12); Audio.osc('sine', 90, 40, 0.3, 0.4);
 }

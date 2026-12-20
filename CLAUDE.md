@@ -40,7 +40,7 @@ There is no bundler, no npm dependencies, no modules: every file shares one glob
 | `00_core.js` | Constants (virtual screen 480x270, `VW/VH`, scale), palette `PAL`/`C`, math helpers, `mkCanvas` (keep `willReadFrequently`: thousands of sprite canvases must stay CPU-backed or mobile Chrome crashes), `Pnt` pixel painter |
 | `01_i18n.js`, `02_th.js` | Language toggle (L key, localStorage `sovereign-node-lang`). Thai is queued and drawn at native resolution in `present()`; dictionary + regex patterns |
 | `10_atlas.js`, `15_atlas_boss.js` | Procedural sprite baking (`ATLAS`). `bakeAtlas()` at the bottom of `10_atlas.js` lists every bake call |
-| `20_audio.js`, `21_music.js` | Web Audio SFX and procedural music (M toggles) |
+| `20_audio.js`, `20b_patches.js`, `21_music.js` | Web Audio, cached mono patches and four reactive scores (M toggles music) |
 | `30_world.js` | Map (52x52 tiles, 832 px; old 576 px district offset by `OX=128`), props, collision, spatial grid |
 | `35_stages.js`, `36_layouts.js` | 4 countries (TH, JP, SV, US): landmarks, flags, enemy mix, bosses; per-country district layouts |
 | `37_nodes.js` | Main node + buildable node plates, wrecks, shelter/danger zones |
@@ -64,6 +64,7 @@ There is no bundler, no npm dependencies, no modules: every file shares one glob
 | `49i_deck.js` | V26 shared controls, type, cached title skyline and help |
 | `49j_store.js` | Shop and vault layout, selection, purchase and receipt |
 | `49k_hud.js` | Operator, wave, boss, wallet, weather and node instruments |
+| `49l_sound_room.js` | V27 previews and separate effects and music levels (J from title) |
 | `50_game.js` | `G` game state machine, main loop, render passes, shop inventory, `setupAutotest()` |
 
 ## Adding a helper character (most common task)
@@ -89,6 +90,9 @@ NODE_PATH=$(npm root -g) node qa/combat.js             # all seven weapons, touc
 NODE_PATH=$(npm root -g) node qa/threats.js           # enemy attacks, boss phases, radar and mantle
 NODE_PATH=$(npm root -g) node qa/districts.js         # wardrobe controls and saves, four districts, daylight and weather
 NODE_PATH=$(npm root -g) node qa/menus.js             # HUD, store, vault, purchases, touch cancellation and results
+NODE_PATH=$(npm root -g) node qa/audio.js             # Sound Room, persistence, mixer, scene transitions and silent fallback
+NODE_PATH=$(npm root -g) node qa/score.js             # rendered PCM for all districts and intensities, WAV=1 exports excerpts
+NODE_PATH=$(npm root -g) node qa/audio-bench.js       # touch, storm, boss, wave 18 and active audio clock
 NODE_PATH=$(npm root -g) node qa/render-bench.js       # synthetic touch workload, median and p95 in ms
 ```
 Needs Playwright with a Chromium (`npm i -g playwright && npx playwright install chromium`, or set `CHROME=/path/to/chrome`). `?autotest` exposes `window.__sn` (`G`, `World`, `PERF`, `ATLAS`, `Input`) and `window.__autobot(true)` (aim-bot with god-mode). The script fails on any page error.

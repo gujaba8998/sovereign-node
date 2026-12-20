@@ -36,7 +36,7 @@ const TITLE_BTN = {
   start:{x:menuX,y:96,w:menuWidth,h:41}, outfit:{x:menuX,y:144,w:menuWidth,h:34},
   vault:{x:menuX,y:185,w:menuWidth,h:34},
   lang:{x:VW-213,y:6,w:77,h:26}, fx:{x:VW-131,y:6,w:94,h:26},
-  help:{x:VW-307,y:6,w:89,h:26}, back:{x:VW/2-62,y:216,w:124,h:29}
+  sound:{x:128,y:6,w:59,h:26}, help:{x:VW-288,y:6,w:70,h:26}, back:{x:VW/2-62,y:216,w:124,h:29}
 };
 const OVER_BTN={start:{x:VW/2-104,y:192,w:100,h:30},vault:{x:VW/2+4,y:192,w:100,h:30}};
 function updateTitle() {
@@ -45,11 +45,13 @@ function updateTitle() {
   if (G.state === 'stages') { updateStages(); return; }
   if (G.state === 'crew') { updateCrewSel(); return; }
   if (Outfit.draft) { Outfit.update(I); return; }
+  if (SoundRoom.open) { SoundRoom.update(I); return; }
   if (Deck.help) {
     if (I.pressed.Escape || I.pressed.Enter || I.pressed.KeyH || (I.clicked && Deck.hit(TITLE_BTN.back))) { Deck.help=false; Audio.ui(); }
     return;
   }
   if (G.state === 'title' && updateZap()) return;
+  if (I.pressed.KeyJ || (I.clicked && Deck.hit(TITLE_BTN.sound))) { SoundRoom.enter(); return; }
   if (I.pressed.KeyH || (I.clicked && Deck.hit(TITLE_BTN.help))) { Deck.help=true; Audio.init(); Audio.ui(); return; }
   if (I.pressed.ArrowUp || I.pressed.ArrowDown || I.pressed.Tab) {
     Deck.focus=md(Deck.focus+(I.pressed.ArrowUp?-1:1),3); Audio.ui(); return;

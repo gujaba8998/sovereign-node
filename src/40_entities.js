@@ -143,9 +143,7 @@ function fireWeapon(p, W) {
   const ea = p.aim + (Math.cos(p.aim) > 0 ? -Math.PI / 2 : Math.PI / 2) + rnd(-0.4, 0.4);
   const ccol = p.weapon === 'pistol' || p.weapon === 'rail' ? C.CY : p.weapon === 'shotgun' ? C.RD : C.OR2;
   if (p.weapon !== 'flamer') FX.part({ x: p.x, y: p.y, z: 12, vx: Math.cos(ea) * rnd(30, 60), vy: Math.sin(ea) * rnd(15, 30), vz: rnd(40, 70), g: 320, life: 6, max: 6, col: ccol, kind: 'casing', drag: 0.98, bounce: 2, size: p.weapon === 'shotgun' ? 2 : 1 });
-  if (p.weapon === 'pistol') Audio.pistol(); else if (p.weapon === 'smg' || p.weapon === 'minigun') Audio.smg(); else if (p.weapon === 'shotgun') Audio.shotgun();
-  else if (p.weapon === 'launcher') { Audio.osc('sine', 180, 60, 0.18, 0.35); Audio.noise(0.12, 0.2, 'lowpass', 1200, 200); }
-  else if (p.weapon === 'flamer' && Audio.ok('flame', 90)) Audio.noise(0.12, 0.09, 'bandpass', 900, 500, 0.8);
+  Audio.fire(wn,p.spin);
   if (p.ammo[p.weapon] <= 0) setTimeout(() => { if (G.player === p && p.reloading <= 0 && p.ammo[p.weapon] <= 0) startReload(p); }, 160);
 }
 function melee(p) {
@@ -216,9 +214,8 @@ function hurtEnemy(e, dmg, nx, ny, kb, src) {
 function killEnemy(e, src, nx = 0, ny = 0) {
   e.dead = true; G.stats.kills++; maybeMagnet(e);
   if (e.boss) { killBoss(e); if (G.boss === e) G.boss = null; return; }
-  const pan = clamp((e.x - G.cam.x - VW / 2) / VW * 2, -1, 1);
+  Audio.foe(e,e.type+'Down',false,.94+.12*Audio.random());
   if (e.type === 'wraith') {
-    Audio.wraithDie(pan);
     for (let i = 0; i < 10; i++) { const l = rnd(0.6, 1.3); FX.part({ x: e.x, y: e.y, z: 10, vx: rnd(-40, 40) + nx * 50, vy: rnd(-30, 30) + ny * 40, vz: rnd(20, 60), g: 40, life: l, max: l, kind: 'bill', drag: 0.94, flutter: rnd(0, 6) }); }
     FX.sparks(e.x, e.y, 10, 8, e.elite ? [C.MAG, C.PU1] : [C.GR, C.GR2], 70);
     World.stamp('ecto', e.x, e.y, e.elite);
@@ -271,7 +268,7 @@ function updateEnemy(e, dt) {
       else if (alive && pd < 64) { enemyMove(e, p.x, p.y, spd * 1.1, dt); if (pd < e.r + p.r + 3 && e.atk <= 0) { hurtPlayer(p, e.elite ? 11 : 7, (p.x - e.x) / pd, (p.y - e.y) / pd); e.atk = 0.8; } }
       else {
         const nd = World.distToNode(e.x, e.y);
-        if (nd < e.r + 4) { e.latched = true; damageNode((e.elite ? 3.6 : 2.6) / Math.sqrt(Math.max(1, G.latchedN || 1)) * dt, e.x, e.y - 8); Audio.wraithHiss(); if (Math.random() < dt * 6) FX.part({ x: e.x, y: e.y, z: 10, vx: (N.x - e.x) * 0.8, vy: (N.y - 14 - e.y) * 0.8, vz: 0, life: 0.3, max: 0.3, col: C.BTC, em: true, drag: 0.9 }); }
+        if (nd < e.r + 4) { e.latched = true; damageNode((e.elite ? 3.6 : 2.6) / Math.sqrt(Math.max(1, G.latchedN || 1)) * dt, e.x, e.y - 8); Audio.foe(e); if (Math.random() < dt * 6) FX.part({ x: e.x, y: e.y, z: 10, vx: (N.x - e.x) * 0.8, vy: (N.y - 14 - e.y) * 0.8, vz: 0, life: 0.3, max: 0.3, col: C.BTC, em: true, drag: 0.9 }); }
         else { const [fx, fy] = World.flowDir(e.x, e.y); e.x += fx * spd * dt; e.y += fy * spd * dt; if (Math.abs(fx) > 0.2) e.flip = fx < 0; }
       }
     }
@@ -289,7 +286,7 @@ function updateEnemy(e, dt) {
         if (dist(e.x, e.y, ox, oy) > 6) enemyMove(e, ox, oy, e.spd, dt);
         e.flip = tgt.x < e.x;
       }
-      if (e.entered && e.st <= 0 && dist(e.x, e.y, tgt.x, tgt.y) < 190 && !stunned) { e.state = 'lock'; e.st = 0.85; e.lockX = tgt.x; e.lockY = tgt.y - 8; Audio.laserCharge(); }
+      if (e.entered && e.st <= 0 && dist(e.x, e.y, tgt.x, tgt.y) < 190 && !stunned) { e.state = 'lock'; e.st = 0.85; e.lockX = tgt.x; e.lockY = tgt.y - 8; Audio.foe(e); }
     } else if (e.state === 'lock') {
       if (e.st > 0.3) { e.lockX = lerp(e.lockX, tgt.x, 0.2); e.lockY = lerp(e.lockY, tgt.y - 8, 0.2); }
       if (stunned) { e.state = 'move'; e.st = 1; }
@@ -297,7 +294,7 @@ function updateEnemy(e, dt) {
         const shots = e.elite ? [-0.18, 0, 0.18] : [0];
         const a0 = Math.atan2(e.lockY - (e.y - e.z + 4), e.lockX - e.x);
         for (const da of shots) G.proj.push({ x: e.x, y: e.y, z: e.z - 4, vx: Math.cos(a0 + da) * 175, vy: Math.sin(a0 + da) * 175, life: 1.6, dmg: 11, kb: 0, owner: 'e', kind: 'bolt', heading: Math.round((a0+da)*8/Math.PI)&15, px: e.x, py: e.y });
-        FX.flash(e.x, e.y, 34, 'rd', 0.08); Audio.enemyShot();
+        FX.flash(e.x, e.y, 34, 'rd', 0.08); Audio.foe(e,'bolt',false);
         e.state = 'move'; e.st = rnd(1.8, 2.6) - G.epoch * 0.25;
       }
     }
@@ -311,7 +308,7 @@ function updateEnemy(e, dt) {
         else if (nd > e.r + 6) { const [fx, fy] = World.flowDir(e.x, e.y); e.x += fx * e.spd * dt; e.y += fy * e.spd * dt; if (Math.abs(fx) > 0.2) e.flip = fx < 0; }
       }
       e.st -= dt;
-      if (e.entered && e.st <= 0 && !stunned && (pd < 40 && alive || nd < e.r + 10)) { e.state = 'wind'; e.st = 1.05; Audio.slamWarn(); }
+      if (e.entered && e.st <= 0 && !stunned && (pd < 40 && alive || nd < e.r + 10)) { e.state = 'wind'; e.st = 1.05; Audio.foe(e); }
     } else if (e.state === 'wind') {
       e.st -= dt;
       if (e.st <= 0) {
@@ -424,7 +421,7 @@ function updatePick(k, dt) {
   if (d < 7 && k.t > 0.35) {
     k.life = 0;
     if (k.type === 'coin') { const gv = Math.round(k.val * (1 + 0.1 * Meta.l('greed'))); G.sats += gv; G.stats.earned += gv; G.coinCombo = Math.min(G.coinCombo + 1, 16); G.coinComboT = 0.6; Audio.coin(G.coinCombo); FX.pop(k.x, k.y - 12, '+' + gv, C.OR2); G.satsFx = 0.2; }
-    if (k.type === 'xp') { gainXP(k.val); Audio.osc('sine', 1800 + Math.min(G.coinCombo, 12) * 60, 2400, 0.04, 0.035); }
+    if (k.type === 'xp') { gainXP(k.val); if(Audio.ok('xp',90)) Audio.osc('sine', 1800 + Math.min(G.coinCombo, 12) * 60, 2400, 0.04, 0.035); }
     if (k.type === 'part') { G.hashParts++; Audio.part(); FX.pop(k.x, k.y - 14, 'ASIC +5% HASH', C.CY2); FX.ring(k.x, k.y, 14, C.CY, 0.3); }
     if (k.type === 'beacon' || k.type === 'magnet') progPick(k);
     if (k.type === 'med') { p.hp = Math.min(p.maxhp, p.hp + 30); Audio.part(); FX.pop(k.x, k.y - 14, '+30 HP', C.RD2); }
