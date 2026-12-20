@@ -3,9 +3,24 @@
 // Edge radar: arrows on the screen border point at off-screen hostiles,
 // grouped by direction. Bigger arrow = more hostiles that way. Bosses orange.
 // ============================================================================
+// Five sizes and 24 orientations. Reuse these triangles instead of scan-converting
+// both layers of each arrow on every frame of a late-wave swarm.
+const RADAR_BINS = 24;
+function bakeRadar() {
+  const [sheet, g] = mkCanvas(RADAR_BINS*32,5*32);
+  for (let k=0;k<RADAR_BINS;k++) for (let sz=5;sz<=9;sz++) {
+    const a=k/RADAR_BINS*Math.PI*2, dx=Math.cos(a), dy=Math.sin(a);
+    const x=k*32+16, y=(sz-5)*32+16;
+    g.fillStyle=PAL[C.K];
+    tri(g,x+dx*(sz+1),y+dy*(sz+1),x-dx*sz-dy*(sz+1),y-dy*sz+dx*(sz+1),x-dx*sz+dy*(sz+1),y-dy*sz-dx*(sz+1));
+    g.fillStyle=PAL[sz===9?C.BTC:C.RD2];
+    tri(g,x+dx*sz,y+dy*sz,x-dx*(sz-1)-dy*sz,y-dy*(sz-1)+dx*sz,x-dx*(sz-1)+dy*sz,y-dy*(sz-1)-dx*sz);
+  }
+  ATLAS.radar=sheet;
+}
 function drawRadar(ctx, t, camX, camY) {
   if (G.state !== 'play' || !G.enemies.length) return;
-  const cx = VW / 2, cy = VH / 2, N = 24, bins = new Array(N).fill(0), boss = new Array(N).fill(false), near = new Array(N).fill(1e9);
+  const cx = VW / 2, cy = VH / 2, N = RADAR_BINS, bins = new Array(N).fill(0), boss = new Array(N).fill(false), near = new Array(N).fill(1e9);
   for (const e of G.enemies) {
     if (e.dead) continue;
     const sx = e.x - camX, sy = e.y - camY;
@@ -19,15 +34,10 @@ function drawRadar(ctx, t, camX, camY) {
     const a = k / N * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
     const s = Math.min(dx > 0 ? (R - cx) / dx : dx < 0 ? (L - cx) / dx : 1e9, dy > 0 ? (B - cy) / dy : dy < 0 ? (T - cy) / dy : 1e9);
     const x = Math.round(cx + dx * s), y = Math.round(cy + dy * s);
-    const sz = boss[k] ? 9 : Math.min(8, 4 + Math.floor(Math.log2(bins[k] + 1))), col = boss[k] ? C.BTC : C.RD2;
+    const sz = boss[k] ? 9 : Math.min(8, 4 + Math.floor(Math.log2(bins[k] + 1)));
     const closeA = near[k] < VW * 0.9 ? 1 : 0.6;
     ctx.globalAlpha = closeA * (boss[k] ? pulse : 0.55 + 0.45 * pulse);
-    // arrow (tip points outward)
-    const px = -dy, py = dx;
-    ctx.fillStyle = PAL[C.K];
-    tri(ctx, x + dx * (sz + 1), y + dy * (sz + 1), x - dx * sz + px * (sz + 1), y - dy * sz + py * (sz + 1), x - dx * sz - px * (sz + 1), y - dy * sz - py * (sz + 1));
-    ctx.fillStyle = PAL[col];
-    tri(ctx, x + dx * sz, y + dy * sz, x - dx * (sz - 1) + px * sz, y - dy * (sz - 1) + py * sz, x - dx * (sz - 1) - px * sz, y - dy * (sz - 1) - py * sz);
+    ctx.drawImage(ATLAS.radar,k*32,(sz-5)*32,32,32,x-16,y-16,32,32);
     if (bins[k] >= 5 && !boss[k]) text(ctx, String(bins[k]), Math.round(x - dx * (sz + 7)), Math.round(y - dy * (sz + 7)) - 3, C.RD2, 'c');
   }
   ctx.globalAlpha = 1;

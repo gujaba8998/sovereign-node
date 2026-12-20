@@ -78,7 +78,7 @@ function stormStrike(S) {
   FX.shake(0.2); damageNode(dmg, x, y - 10); FX.pop(x, y - 40, S.strike, S.col);
 }
 // --- THE LIQUIDATOR: a hulking storm elemental of black water and lightning ---
-function paintLiquidator(f, slam) {
+function paintLiquidator(f, slam, id) {
   const W = 40, H = 50, cx = 20, foot = 48, p = new Pnt(W, H), body = [C.K, C.BLU0, C.CY0, C.BLU, C.CY1];
   const bob = slam ? 2 : Math.round(Math.sin(f / 4 * Math.PI * 2));
   // legs: columns of churning water
@@ -105,12 +105,43 @@ function paintLiquidator(f, slam) {
   // the ₿-crushing liquidation sigil on its chest
   p.rect(cx - 2, foot - 25 + bob, 4, 1, C.RD2); p.rect(cx - 2, foot - 22 + bob, 4, 1, C.RD2); p.set(cx, foot - 27 + bob, C.RD2); p.set(cx, foot - 20 + bob, C.RD2);
   p.glow = false;
+  // Storm armour follows the local storm, with a different crest in each district.
+  for (const s of [-1,1]) {
+    const x = cx+s*11, y = 15+bob;
+    p.line(cx+s*4,y+5,x,y+1,C.CY2);
+    p.line(cx+s*4,y+6,x,y+2,C.CY1);
+    p.line(cx+s*3,y+18,x,y+13,C.CY1);
+    p.line(cx+s*9,y-4,cx+s*2,y-2,C.MID);
+    p.set(x+s*4,y+4,C.CY2,true);
+    if (id === 'jp') {
+      for (let j=0;j<3;j++) p.line(x-s*4,y-6+j*3,x+s*(6-j),y-13+j*4,j===1 ? C.WHITE : C.CY1);
+    } else if (id === 'us') {
+      for(let i=0;i<3;i++) {
+        const tip = x+s*(i*2), h = 6+i*3;
+        p.thick(tip-1,y,tip,y-h,C.SL6,C.CY2);
+        p.line(tip,y-h,tip+s*2,y-3,C.WHITE);
+      }
+    } else if (id === 'sv') {
+      p.thick(x-s*4,y-5,x+s*2,y-9,C.BLU0,C.CY1);
+      p.thick(x+s*2,y-9,x+s*2,y-14,C.BLU,C.CY2);
+      p.set(x+s*4,y-10+f,C.BTC,true);
+    } else {
+      p.line(x-s*3,y-5,x+s*3,y-11,C.CY2);
+      p.line(x+s*3,y-11,x+s*4,y-8,C.BLU);
+      p.line(x+s*4,y-8,x+s*7,y-12,C.CY2);
+    }
+  }
   return p.outline(C.K);
 }
 function bakeWeather() {
-  const base = { walk: [0, 1, 2, 3].map(f => mkSpr(paintLiquidator(f, false), 20, 48)), slam: [0, 1].map(f => mkSpr(paintLiquidator(f, true), 20, 48)) };
   ATLAS.liq = {};
-  for (const id in STORMS) { const m = STORMS[id].pal; ATLAS.liq[id] = m ? { walk: base.walk.map(s => recolorSpr(s, m)), slam: base.slam.map(s => recolorSpr(s, m)) } : base; }
+  for (const id in STORMS) {
+    const bake = (f, slam) => {
+      const p = paintLiquidator(f, slam, id);
+      return mkSpr(STORMS[id].pal ? p.swap(STORMS[id].pal) : p, 20, 48);
+    };
+    ATLAS.liq[id] = {walk: [0,1,2,3].map(f=>bake(f,false)), slam: [0,1].map(f=>bake(f,true))};
+  }
 }
 
 function spawnLiquidator(e, m) {
@@ -125,7 +156,7 @@ function updateLiquidator(e, dt) {
     e.st -= dt;
     if (e.st <= 0) {
       e.state = 'walk';
-      FX.ring(e.x, e.y, 40, C.CY2, 0.35); FX.ring(e.x, e.y, 26, C.WHITE, 0.25); FX.flash(e.x, e.y - 10, 80, 'cy', 0.15, 1.3);
+      FX.ring(e.x, e.y, 40, C.CY2, 0.35, 'storm'); FX.ring(e.x, e.y, 26, C.WHITE, 0.25); FX.flash(e.x, e.y - 10, 80, 'cy', 0.15, 1.3);
       FX.sparks(e.x, e.y, 4, 26, [C.CY, C.CY2, C.WHITE], 140); World.stamp('crater', e.x, e.y); Audio.boom(0.8); FX.shake(0.35);
       if (alive && Math.hypot(p.x - e.x, (p.y - e.y) / 0.62) < 40) hurtPlayer(p, 24, (p.x - e.x) / (pd || 1) * 3, (p.y - e.y) / (pd || 1) * 3);
       if (World.distToNode(e.x, e.y) < 34) damageNode(30, e.x, e.y - 8);

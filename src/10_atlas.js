@@ -223,10 +223,6 @@ function paintPlayer(dir, frame, running, helmet, armor) {
       p.set(cx + 1, hip, C.BTC);
     }
   }
-  // orange scarf (bitcoin) — flaps on side view
-  for (let i = -2; i <= 1; i++) p.set(cx + i, tTop, Pnt.rampAt(R.btc, 0.6 - i * 0.15, cx + i, tTop));
-  if (dir === 2) { const fl = running ? (frame % 2) : 0; p.set(cx - 3, tTop + 1, C.BTC); p.set(cx - 4, tTop + 1 + fl, C.OR1); p.set(cx - 5, tTop + 2 - fl, C.OR1); }
-  if (dir === 1) { p.set(cx - 1, tTop + 1, C.BTC); p.set(cx - 1, tTop + 2, C.OR1); }
   // ---- HEAD
   if (helmet) {
     p.ell(cx + 0.5, hy, 4.6, 4.4, R.metal, 0.1);
@@ -251,22 +247,59 @@ function paintPlayer(dir, frame, running, helmet, armor) {
       if (helmet) { p.rect(cx, hy, 5, 2, C.CY1); p.glow = true; p.line(cx, hy, cx + 4, hy, C.CY2); p.glow = false; }
     }
   }
-  // Sew the scarf into the baked frames rather than drawing over the gun.
+  // The loose fabric moves independently of the operator's leg cycle.
   p.glow = true;
   const collar = hy + 4;
   p.line(cx - 3, collar, cx + 2, collar, C.BTC);
   p.line(cx - 2, collar, cx, collar, C.OR3);
-  if (dir >= 2 || running) {
-    const flutter = running ? Math.round(Math.sin(ph) * 1.6) : frame >= 2 ? 1 : 0;
-    p.line(cx - 2, collar + 1, cx - 6, collar + 2, C.BTC);
-    p.line(cx - 6, collar + 2, cx - 9, collar + 1 + flutter, C.OR1);
-    p.line(cx - 4, collar + 2, cx - 7, collar + 3 + flutter, C.BTC);
-  }
+  p.line(cx - 3, collar + 1, cx - 1, collar + 1, C.OR1);
   p.glow = false;
   return p.outline(C.K);
 }
 
+// A travelling fold with a fixed knot, increasing amplitude and a split hem.
+// One transparent sheet for both speeds and both facings, shared by all outfits.
+function bakeMantle() {
+  const [sheet, g] = mkCanvas(12 * 20, 4 * 18);
+  for (let speed = 0; speed < 2; speed++) for (let f = 0; f < 12; f++) {
+    const p = new Pnt(20,18), length = speed ? 15 : 13, phase = f * Math.PI/6;
+    let lastY = 6;
+    for (let i = 2; i <= length; i++) {
+      const u = i/length, x = 17-i, fold = Math.sin(phase-7*u);
+      const wave = (speed ? 3.3 : 2.2) * u*u * fold + 0.6*u*Math.sin(2*phase-9*u);
+      // Adjacent columns must meet, even at maximum swing of the two narrow tips.
+      const y = clamp(6 + Math.round((speed ? 0.5 : 3)*u + wave), lastY-1, lastY+1);
+      lastY = y;
+      const h = 1 + Math.round(3.2*u + Math.sin(phase-5*u)*u);
+      p.line(x,y,x,y+h,C.OR1);
+      p.line(x,y,x,y+Math.floor(h*0.56),fold < -0.55 ? C.OR1 : C.BTC);
+      p.set(x,y,fold > 0.35 ? C.OR2 : C.BTC);
+      if (i > 4) p.set(x,y+h,C.BR2);
+      if (i > length - 4) {
+        p.clear(x,y+2);
+        p.set(x,y+3,C.BTC);
+      }
+      if (i === length) p.clear(x,y+1);
+    }
+    p.outline(C.K);
+    // Leave the knot open to the amber collar, across the cyan player outline.
+    for(let y=0;y<p.h;y++) for(let x=14;x<p.w;x++) if(p.get(x,y)===C.K) p.clear(x,y);
+    p.set(15,6,C.OR2); p.set(14,6,C.BTC);
+    g.drawImage(p.toCanvas(),20*f,speed*18);
+    g.drawImage(p.flipH().toCanvas(),20*f,(speed+2)*18);
+  }
+  ATLAS.mantle = sheet;
+}
+function drawMantle(g, x, y, anim, clock, moving, flip) {
+  const frame = Math.floor(anim);
+  const bob = moving ? (frame%3 === 1 ? -1 : 0) : frame%4 >= 2 ? 1 : 0;
+  const row = (moving ? 1 : 0) + (flip ? 2 : 0);
+  g.drawImage(ATLAS.mantle, Math.floor(clock)%12*20, row*18, 20,18,
+    Math.round(x) - (flip ? 2 : 17), Math.round(y)-22+bob, 20,18);
+}
+
 function bakePlayer() {
+  bakeMantle();
   const out = {};
   for (let hm = 0; hm < 2; hm++) for (let ar = 0; ar < 2; ar++) {
     const set = []; // [dir][anim]
@@ -355,8 +388,29 @@ function paintWraith(f, elite) {
   const ar = Math.round(Math.sin(f * Math.PI / 2));
   p.line(cx - 5, 12, cx - 8, 14 + ar, ramp[1]); p.line(cx + 5, 12, cx + 8, 14 - ar, ramp[1]);
   p.set(cx - 9, 15 + ar, ramp[3] ?? C.GR2); p.set(cx + 9, 15 - ar, ramp[3] ?? C.GR2);
-  // fiat bill scraps on robe ("$")
-  p.set(cx - 2, 14, C.GR2); p.set(cx + 2, 17, C.GR2); p.set(cx - 1, 19, ramp[0]);
+  // Spectral banknote shroud with slashed sleeves and a torn illuminated edge.
+  const rim = elite ? C.MAG : C.GR, edge = elite ? C.PNK : C.GR2;
+  for (const s of [-1,1]) {
+    p.line(cx,3,cx+s*5,7,rim);
+    p.line(cx+s,5,cx+s*4,8,edge);
+    p.line(cx+s*2,13,cx+s*5,18,ramp[0]);
+    p.line(cx+s*4,13,cx+s*7,18,rim);
+    p.line(cx+s*3,16,cx+s*3,20+ar*s,ramp[0]);
+    const y = 14-s*ar;
+    p.line(cx+s*6,13,cx+s*9,y-2,rim);
+    p.set(cx+s*9,y-3,edge,true);
+    p.set(cx+s*8,y-1,edge,true);
+    if (elite) {
+      p.line(cx+s*4,6,cx+s*7,2,C.MAG);
+      p.line(cx+s*4,7,cx+s*7,4,C.PU1);
+      p.set(cx+s*7,2,C.PNK,true);
+    }
+  }
+  p.glow = true;
+  p.line(cx-2,9,cx-1,10,edge); p.line(cx+2,9,cx+1,10,edge);
+  p.set(cx,14,rim); p.set(cx,15,edge);
+  p.set(cx-5,20+ar,rim); p.set(cx+4,21-ar,rim);
+  p.glow = false;
   return p.outline(C.K);
 }
 function paintDrone(f, elite) {
@@ -374,7 +428,18 @@ function paintDrone(f, elite) {
   // lens
   p.glow = true; p.set(cx, cy + 1, C.RD2); p.set(cx + 1, cy + 1, C.RD); p.set(cx, cy + 2, C.RD); p.set(cx - 1, cy + 1, C.RD1);
   p.set(cx - 4, cy - 1, f % 2 ? C.RD : C.RD1); p.glow = false;
-  p.line(cx + 2, cy - 4, cx + 4, cy - 6, C.SL5);
+  // A bright tracking lens suspended between swept, tipped rotor pods.
+  for (const s of [-1,1]) {
+    p.line(cx+s*4,cy-2,cx+s*8,cy-1,C.PALE);
+    p.line(cx+s*8,cy-1,cx+s*7,cy+1,C.SL4);
+    p.set(cx+s*8,cy-3,elite ? C.OR2 : C.RD2,true);
+    p.line(cx+s*4,cy+2,cx+s*6,cy+4,C.SL5);
+    if (elite) p.thick(cx+s*4,cy-2,cx+s*6,cy-6,C.RD,C.RD2);
+  }
+  p.rect(cx-3,cy,7,4,C.K);
+  p.glow = true;
+  p.rect(cx-2,cy+1,5,2,C.RD); p.rect(cx-1+f,cy+1,2,2,C.RD2);
+  p.set(cx+f,cy+1,elite ? C.OR2 : C.WHITE); p.glow = false;
   return p.outline(C.K);
 }
 function paintEnforcer(f, pose, elite) {
@@ -411,6 +476,28 @@ function paintEnforcer(f, pose, elite) {
   // head + visor
   p.ell(cx + 0.5, tTop - 2, 4, 3.6, plate, 0.1);
   p.glow = true; for (let i = -2; i <= 3; i++) p.set(cx + i, tTop - 2, (i + f) % 3 === 0 ? C.RD2 : C.RD); p.glow = false;
+  // Twin pile drivers, alternating hazard paint and a recessed visor.
+  for (const s of [-1,1]) {
+    const x = cx+s*10;
+    p.line(cx+s*5,tTop+1+sh,x,tTop-2+sh,C.SL6);
+    p.line(x,tTop-2+sh,x+s*3,tTop+sh,elite ? C.RD2 : C.PALE);
+    p.boxH(x-3,ay+4,7,7,plate);
+    p.rect(x-3,ay+9,7,2,C.K);
+    for (let i = -2; i <= 2; i += 2) {
+      p.line(x+i,ay+9,x+i-s,ay+10,pose === 1 ? C.RD2 : C.BTC);
+    }
+    p.line(x,ay+5,x,ay+7,C.K);
+    p.set(x,ay+6,pose === 1 ? C.WHITE : C.RD,true);
+    p.line(cx+s*2,tTop+10,cx+s*6,tTop+7,C.SL5);
+    p.line(cx+s*2,tTop+11,cx+s*6,tTop+8,C.K);
+    p.set(cx+s*4,tTop+9,pose===1 ? C.RD2 : C.BTC,true);
+    p.set(cx+s*5,tTop+8,pose===1 ? C.RD2 : C.OR1,true);
+    if (elite) p.line(x,tTop-2+sh,x+s*2,pose === 1 ? 1 : tTop-6,C.RD2);
+  }
+  p.rect(cx-4,tTop-3,9,3,C.K);
+  p.glow = true; p.rect(cx-3,tTop-2,7,1,C.RD);
+  p.rect(cx-2+f,tTop-2,2,1,pose === 1 ? C.WHITE : C.RD2);
+  p.glow = false;
   return p.outline(C.K);
 }
 function bakeEnemies() {

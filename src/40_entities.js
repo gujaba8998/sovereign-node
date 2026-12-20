@@ -52,7 +52,7 @@ const FX = {
 function makePlayer() {
   const p = {
     x: World.node.x, y: World.node.y + 46, vx: 0, vy: 0, r: 5, hp: 100, maxhp: 100, aim: 0, dir: 0, flip: false,
-    animT: 0, moving: false, weapon: 'pistol', owned: { pistol: true }, ammo: { pistol: 12, smg: 40, shotgun: 6, rail: 4, launcher: 4, flamer: 70, minigun: 140 }, spin: 0, emp: 1,
+    animT: 0, clothT: 0, moving: false, weapon: 'pistol', owned: { pistol: true }, ammo: { pistol: 12, smg: 40, shotgun: 6, rail: 4, launcher: 4, flamer: 70, minigun: 140 }, spin: 0, emp: 1,
     reloading: 0, reloadMax: 1, cd: 0, meleeCd: 0, meleeT: 0, recoil: 0, inv: 0, dead: 0, flash: 0,
     helmet: 0, armor: 0, dmgMult: 1, magMult: 1, muzzle: 0, step: 0,
   };
@@ -78,6 +78,7 @@ function updatePlayer(p, dt) {
   const pc = World.PCLAMP; p.x = clamp(p.x, pc.x0, pc.x1); p.y = clamp(p.y, pc.y0, pc.y1);
   p.moving = Math.hypot(p.vx, p.vy) > 18;
   p.animT += dt * (p.moving ? 11 : 3);
+  p.clothT = (p.clothT + dt * (10 + Math.min(1, Math.hypot(p.vx,p.vy)/86)*10)) % 12;
   if (p.moving) { p.step -= dt; if (p.step <= 0) { p.step = 0.3; if (Math.random() < 0.5) FX.part({ x: p.x + rnd(-3, 3), y: p.y, z: 1, vx: rnd(-10, 10), vy: rnd(-5, 5), vz: 20, g: 200, life: 0.25, max: 0.25, col: C.SL4 }); } }
   // aim
   const gx = p.x, gy = p.y - 11;
@@ -295,7 +296,7 @@ function updateEnemy(e, dt) {
       if (e.st <= 0) {
         const shots = e.elite ? [-0.18, 0, 0.18] : [0];
         const a0 = Math.atan2(e.lockY - (e.y - e.z + 4), e.lockX - e.x);
-        for (const da of shots) G.proj.push({ x: e.x, y: e.y, z: e.z - 4, vx: Math.cos(a0 + da) * 175, vy: Math.sin(a0 + da) * 175, life: 1.6, dmg: 11, kb: 0, owner: 'e', kind: 'bolt', px: e.x, py: e.y });
+        for (const da of shots) G.proj.push({ x: e.x, y: e.y, z: e.z - 4, vx: Math.cos(a0 + da) * 175, vy: Math.sin(a0 + da) * 175, life: 1.6, dmg: 11, kb: 0, owner: 'e', kind: 'bolt', heading: Math.round((a0+da)*8/Math.PI)&15, px: e.x, py: e.y });
         FX.flash(e.x, e.y, 34, 'rd', 0.08); Audio.enemyShot();
         e.state = 'move'; e.st = rnd(1.8, 2.6) - G.epoch * 0.25;
       }
@@ -316,7 +317,7 @@ function updateEnemy(e, dt) {
       if (e.st <= 0) {
         e.state = 'slam'; e.st = 0.35;
         const R = e.elite ? 60 : 48;
-        Audio.slam(); FX.shake(0.55, 0, 5); FX.ring(e.x, e.y, R, C.RD2, 0.35); FX.ring(e.x, e.y, R * 0.6, C.OR2, 0.25);
+        Audio.slam(); FX.shake(0.55, 0, 5); FX.ring(e.x, e.y, R, C.RD2, 0.35, 'slam'); FX.ring(e.x, e.y, R * 0.6, C.OR2, 0.25);
         FX.sparks(e.x, e.y, 2, 24, [C.SL5, C.SL6, C.OR2], 140); FX.smoke(e.x, e.y, 2, 10, C.SL3);
         World.stamp('crater', e.x, e.y);
         if (alive && Math.hypot(p.x - e.x, (p.y - e.y) / 0.62) < R) hurtPlayer(p, e.elite ? 30 : 22, (p.x - e.x) / (pd || 1), (p.y - e.y) / (pd || 1));

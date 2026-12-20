@@ -327,6 +327,7 @@ const Visual = {
     const hero = ATLAS.player[0][3].idle[tick];
     g.save(); g.translate(x - 48, y); g.scale(2, 2);
     drawSpr(g, hero, 0, 0); drawSprE(g, hero, 0, 0);
+    drawMantle(g, 0, 0, tick, t*10, false, false);
     drawSpr(g, ATLAS.weapons.pistol.frames[0], 3, -11);
     g.restore();
     const drone = ATLAS.buddy[Math.floor(t * 24) % 4];

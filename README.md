@@ -124,3 +124,11 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - EMP sends out a segmented wave. Cold Storage Nova raises ice spikes, Genesis Ring glints and Mempool Inferno throws sparks. Incoming shots stay above the player. Damage, fire rates and save keys are unchanged.
 - A single 768 × 256 sprite sheet holds 124 frames. Up to 24 recent impacts are stored, with 5, 12 or 19 visible at once on Low, Medium or High.
 - Run `node qa/combat.js` after building to exercise touch auto-aim and save a comparison to `dist/arsenal.png`. Use `node qa/render-bench.js dist/index.html auto flamer` to benchmark a specific weapon.
+
+## v24 — Nemesis Rising
+- Enemy silhouettes now show torn wraith shrouds, tracking drone lenses, striped Enforcer rams, distinct scam coin emblems and the Hacker's lit console. The Liquidator has separate monsoon, typhoon, volcanic and blizzard armour.
+- Money Printer feeds a moving tray of notes. CBDC Leviathan opens more armour blades as its health falls. A.G.I. Overmind deploys scan-line holograms and a laser lattice. Q-Breaker's gold coils surround a travelling helix and it fires diamond-shaped rounds.
+- The orange mantle has a longer split hem. Its wave travels from collar to tip and speeds up when the operator moves.
+- Ground markers show the reach of slams and the Leviathan's laser follows its damage path. Elite drones warn of all three shot directions. Enemy fire stays in front of the player at every quality setting.
+- New sheets for enemy shots, radar arrows and fabric use CPU-backed canvases. Damage, attack timing, hitboxes, movement and save keys are unchanged.
+- Run `node qa/threats.js` after building. For a touch stress test, run `node qa/render-bench.js dist/index.html auto minigun quantum`. The final argument can be `printer`, `cbdc`, `ai` or `quantum`. This injects a boss into waves 1 and 18 for measurement only.
