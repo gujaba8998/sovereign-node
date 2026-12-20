@@ -108,18 +108,18 @@ const Visual = {
     const p = G.player;
     if (p.dead <= 0 && G.state === 'play') {
       this.glow(g, p.x, p.y, '#08caff', 26, 0.31, 9);
-      if (p.muzzle > 0) {
+      if (p.muzzle > 0 && p.weapon === p.lastShot) {
         const [x,y] = muzzlePos(p);
-        this.glow(g, x, y, WEAPONS[p.weapon].proj === 'pulse' ? '#29e5ff' : '#ff7624', 17, 0.62);
+        this.glow(g, x, y, GUN_ART[p.weapon].edge, 17, 0.62);
       }
       if (G.buddy) this.glow(g, G.buddy.x, G.buddy.y - 18, '#11caff', 14, 0.58);
     }
-    let budget = tier * 9;
+    let budget = tier * 9, flames = 0;
     for (const b of G.proj) {
       if (!budget) break;
-      if (!visible(b.x, b.y)) continue;
+      if (!visible(b.x, b.y) || (b.kind === 'flame' && flames++ % 3)) continue;
       budget--;
-      this.glow(g, b.x, b.y - b.z, b.owner === 'e' ? '#ff2457' : b.kind === 'pulse' ? '#0abfff' : '#ff7624', 9, 0.48);
+      this.glow(g, b.x, b.y - b.z, b.owner === 'e' ? '#ff2457' : (GUN_ART[b.wpn]?.edge || '#0abfff'), 9, 0.48);
     }
     g.restore();
   },
@@ -227,12 +227,12 @@ const Visual = {
       h.translate(-x0, -y0);
       const pts = a.pts, last = pts.length - 1;
       if (this.level) {
-        h.globalAlpha = 0.23; h.fillStyle = '#269cff';
+        h.globalAlpha = 0.23; h.fillStyle = a.violet ? '#a338ff' : '#269cff';
         for (let i = 0; i < last; i++) pxLine(h, pts[i][0] - 2, pts[i][1] - 2, pts[i+1][0] - 2, pts[i+1][1] - 2, 5);
       }
-      h.globalAlpha = 1; h.fillStyle = '#52cfff';
+      h.globalAlpha = 1; h.fillStyle = a.violet ? '#c276ff' : '#52cfff';
       for (let i = 0; i < last; i++) pxLine(h, ...pts[i], ...pts[i+1], 2);
-      h.fillStyle = '#e6ffff';
+      h.fillStyle = a.violet ? '#fbdcff' : '#e6ffff';
       for (let i = 0; i < last; i++) {
         pxLine(h, ...pts[i], ...pts[i+1]);
         if (this.level && i % 4 === 2) {

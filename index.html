@@ -264,7 +264,7 @@ TH_DICT = {
   // title / menus
   'FX: AUTO': 'ภาพ: อัตโนมัติ', 'FX: HIGH': 'ภาพ: สูง',
   'FX: MEDIUM': 'ภาพ: กลาง', 'FX: LOW': 'ภาพ: ประหยัด',
-  'V22 VISUAL REMASTER': 'V22 ปรับโฉมภาพ',
+  'V23 COMBAT EFFECTS': 'V23 เอฟเฟกต์การต่อสู้',
   'SHOP BETWEEN WAVES': 'ร้านค้าช่วงพักเวฟ',
   'A CYPHERPUNK NODE DEFENSE': 'เกมป้องกันโหนดสายไซเฟอร์พังก์',
   'DEFEND THE HASHRATE. STACK SATS. SURVIVE THE HALVING.': 'ปกป้องแฮชเรต เก็บ sats ให้รอดผ่าน Halving',
@@ -2639,7 +2639,7 @@ const FX = {
   flash(x, y, r, col, life = 0.08, int = 1) { G.flashes.push({ x, y, r, col, life, max: life, int }); },
   shake(t, dx = 0, dy = 0) { G.cam.trauma = Math.min(1, G.cam.trauma + t); G.cam.kx += dx; G.cam.ky += dy; },
   pop(x, y, txt, col = C.WHITE) { G.pops.push({ x, y, txt: String(txt), col, life: 0.7 }); },
-  ring(x, y, max, col, life = 0.35) { G.rings.push({ x, y, max, col, life, t: 0 }); },
+  ring(x, y, max, col, life = 0.35, style = '') { G.rings.push({ x, y, max, col, life, style, t: 0 }); },
   explode(x, y, big = 1) {
     this.flash(x, y - 6, 70 * big, 'or', 0.25, 1.2);
     this.sparks(x, y, 8, 26 * big, [C.OR3, C.OR2, C.BTC, C.WHITE], 150 * big);
@@ -2650,11 +2650,11 @@ const FX = {
     Audio.boom(big, clamp((x - G.cam.x - VW / 2) / VW * 2, -1, 1));
     this.shake(0.35 * big);
   },
-  arc(x0, y0, x1, y1) { // jagged lightning polyline
+  arc(x0, y0, x1, y1, violet = false) { // jagged lightning polyline
     const pts = [[x0, y0]], n = Math.max(3, Math.round(Math.hypot(x1 - x0, y1 - y0) / 7));
     const nx = -(y1 - y0), ny = x1 - x0, nl = Math.hypot(nx, ny) || 1;
     for (let i = 1; i < n; i++) { const t = i / n, o = rnd(-5, 5); pts.push([x0 + (x1 - x0) * t + nx / nl * o, y0 + (y1 - y0) * t + ny / nl * o]); }
-    pts.push([x1, y1]); G.arcs.push({ pts, life: 0.11 });
+    pts.push([x1, y1]); G.arcs.push({ pts, life: 0.11, violet });
   },
 };
 
@@ -2740,13 +2740,15 @@ function fireWeapon(p, W) {
   const wn = p.weapon, bon = wBonus(p, wn), dm = wDmg(p, wn);
   p.cd = (wn === 'minigun' ? lerp(0.22, W.rate, p.spin) : W.rate) * wRate(p, wn); p.ammo[p.weapon]--; p.recoil = W.recoil; p.muzzle = 0.05;
   const [mx, my] = muzzlePos(p);
+  p.lastShot = wn;
+  if (wn === 'minigun') p.barrel = ((p.barrel || 0) + 1) % 3;
   if (W.hitscan) railShot(p, mx, my);
   else for (let i = 0, np = W.pellets + (wn === 'shotgun' ? bon * 3 : wn === 'pistol' ? bon : wn === 'flamer' ? 1 + bon : 0); i < np; i++) {
     const a = wn === 'pistol' && np > 1 ? p.aim + (i - (np - 1) / 2) * 0.09 : p.aim + rnd(-W.spread, W.spread);
     const sp = W.spd * (W.pellets > 1 ? rnd(0.85, 1.1) : 1);
-    G.proj.push({ x: mx, y: my + 11, z: 11, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: W.life * (W.pellets > 1 ? rnd(0.8, 1.1) : 1), dmg: W.dmg * p.dmgMult * dm, kb: W.kb, owner: 'p', kind: W.proj, wpn: p.weapon, chain: W.chain ? W.chain + (wn === 'smg' ? bon : 0) : 0, px: mx, py: my + 11 , bon: bon});
+    G.proj.push({ x: mx, y: my + 11, z: 11, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: W.life * (W.pellets > 1 ? rnd(0.8, 1.1) : 1), dmg: W.dmg * p.dmgMult * dm, kb: W.kb, owner: 'p', kind: W.proj, wpn: p.weapon, angle: a, chain: W.chain ? W.chain + (wn === 'smg' ? bon : 0) : 0, px: mx, py: my + 11 , bon: bon});
   }
-  FX.flash(mx, my + 11, p.weapon === 'shotgun' || p.weapon === 'rail' ? 70 : 46, p.weapon === 'pistol' || p.weapon === 'rail' ? 'cy' : 'or', 0.06, 1.2);
+  FX.flash(mx, my + 11, p.weapon === 'shotgun' || p.weapon === 'rail' ? 70 : 46, GUN_ART[wn].light, 0.06, 1.2);
   FX.shake(W.kick * 0.04, -Math.cos(p.aim) * W.kick, -Math.sin(p.aim) * W.kick);
   // ejected casing (brass for SG/SMG, energy cell for pistol)
   const ea = p.aim + (Math.cos(p.aim) > 0 ? -Math.PI / 2 : Math.PI / 2) + rnd(-0.4, 0.4);
@@ -2968,6 +2970,7 @@ function updateProj(b, dt) {
     const blk = World.pointBlocked(b.x, b.y);
     if (blk && !(b.owner === 'e' && blk.type === 'node') && !(b.owner === 'p' && blk.friendly)) {
       if (b.kind === 'shell') { b.x = b.px; b.y = b.py; shellBoom(b); return; }
+      if (b.owner === 'p') Combat.hit(b.wpn, b.x, b.y - b.z, b.angle);
       if (b.kind === 'flame') { b.life = 0; return; }
       FX.sparks(b.x, b.y, b.z, 5, b.owner === 'e' ? [C.RD, C.RD2] : [C.OR2, C.WHITE, C.CY2], 80, Math.atan2(-b.vy, -b.vx), 1);
       FX.flash(b.x, b.y, 18, b.owner === 'e' ? 'rd' : 'or', 0.05); Audio.clink();
@@ -2979,10 +2982,11 @@ function updateProj(b, dt) {
         if (enemyHit(e, b.x, b.y, b.kind === 'pellet' || b.kind === 'flame' ? 3 : 1)) {
           if (b.kind === 'shell') { shellBoom(b); return; }
           if (b.kind === 'flame') { flameHit(b, e); continue; }
+          Combat.hit(b.wpn, b.x, b.y - b.z, b.angle);
           const sp = Math.hypot(b.vx, b.vy) || 1;
           hurtEnemy(e, b.dmg, b.vx / sp, b.vy / sp, b.kb, b.wpn);
-          FX.sparks(b.x, b.y, b.z, b.kind === 'pellet' ? 3 : 5, b.kind === 'pulse' ? [C.CY, C.CY2, C.WHITE] : [C.OR2, C.OR3, C.WHITE], 90, Math.atan2(b.vy, b.vx), 0.6);
-          if (b.chain) chainArc(e, b.dmg * 0.6, b.chain);
+          FX.sparks(b.x, b.y, b.z, b.kind === 'pellet' ? 3 : 5, b.kind === 'pulse' || b.kind === 'pellet' ? [C.CY, C.CY2, C.WHITE] : b.wpn === 'smg' ? [C.MAG, C.PNK, C.WHITE] : [C.OR2, C.OR3, C.WHITE], 90, Math.atan2(b.vy, b.vx), 0.6);
+          if (b.chain) chainArc(e, b.dmg * 0.6, b.chain, true);
           b.life = 0; return;
         }
       }
@@ -2994,18 +2998,18 @@ function updateProj(b, dt) {
   }
   b.life -= dt;
   if (b.kind === 'shell' && b.life <= 0) shellBoom(b);
-  if (b.kind === 'spark' && Math.random() < 0.4) FX.part({ x: b.x, y: b.y, z: b.z, vx: rnd(-20, 20), vy: rnd(-20, 20), vz: 0, life: 0.12, max: 0.12, col: pick([C.CY2, C.OR3]), em: true });
+  if (b.kind === 'spark' && Math.random() < 0.4) FX.part({ x: b.x, y: b.y, z: b.z, vx: rnd(-20, 20), vy: rnd(-20, 20), vz: 0, life: 0.12, max: 0.12, col: pick(b.wpn === 'smg' ? [C.PNK, C.MAG] : [C.CY2, C.OR3]), em: true });
 }
-function chainArc(src, dmg, n) {
+function chainArc(src, dmg, n, violet = false) {
   let cur = src; const hit = new Set([src]);
   for (let k = 0; k < n; k++) {
     let best = null, bd = 56 * 56;
     for (const e of G.enemies) { if (e.dead || hit.has(e)) continue; const d = dist2(cur.x, cur.y, e.x, e.y); if (d < bd) { bd = d; best = e; } }
     if (!best) break;
-    FX.arc(cur.x, cur.y - 10 - (cur.z || 0), best.x, best.y - 10 - (best.z || 0));
+    FX.arc(cur.x, cur.y - 10 - (cur.z || 0), best.x, best.y - 10 - (best.z || 0), violet);
     hit.add(best); const dx = best.x - cur.x, dy = best.y - cur.y, d = Math.hypot(dx, dy) || 1;
     hurtEnemy(best, dmg, dx / d, dy / d, 40, 'arc'); best.stun = Math.max(best.stun, 0.15);
-    FX.flash(best.x, best.y - 8, 26, 'cy', 0.06);
+    FX.flash(best.x, best.y - 8, 26, violet ? 'vi' : 'cy', 0.06);
     cur = best;
   }
   if (hit.size > 1) Audio.zap();
@@ -3107,7 +3111,8 @@ function bakeArsenal() {
 function shellBoom(b) {
   if (b.boomed) return; b.boomed = true; b.life = 0;
   const R = 34 + (b.bon || 0) * 8;
-  FX.explode(b.x, b.y, 1.1); FX.ring(b.x, b.y, R, C.OR2, 0.3); World.stamp('scorch', b.x, b.y); Audio.boom(0.6); FX.shake(0.22);
+  Combat.hit('launcher', b.x, b.y - 6);
+  FX.explode(b.x, b.y, 1.1); FX.ring(b.x, b.y, R, C.OR2, 0.3, 'blast'); World.stamp('scorch', b.x, b.y); Audio.boom(0.6); FX.shake(0.22);
   for (const e of G.enemies) {
     if (e.dead) continue;
     const d = Math.hypot(e.x - b.x, (e.y - b.y) / 0.7); if (d > R + (e.r || 6)) continue;
@@ -3119,6 +3124,7 @@ function shellBoom(b) {
 // Fee Burner: flames pierce, set enemies burning
 function flameHit(b, e) {
   b.hit = b.hit || new Set(); if (b.hit.has(e)) return; b.hit.add(e);
+  Combat.hit('flamer', b.x, b.y - b.z);
   const sp = Math.hypot(b.vx, b.vy) || 1; hurtEnemy(e, b.dmg, b.vx / sp, b.vy / sp, b.kb, 'flamer');
   e.burn = Math.max(e.burn || 0, 1.6 + (b.bon || 0) * 0.5); e.burnD = 7 * G.player.dmgMult * (1 + (b.bon || 0) * 0.3);
 }
@@ -3131,17 +3137,6 @@ function updateBurn(e, dt) {
 function flameStep(b, dt) {
   const d = Math.pow(0.06, dt); b.vx *= d; b.vy *= d; b.age = (b.age || 0) + dt;
 }
-function drawProj2(ctx, b, x, y) {
-  if (b.kind === 'shell') { ctx.fillStyle = PAL[C.K]; ctx.fillRect(x - 2, y - 1, 4, 3); ctx.fillStyle = PAL[C.SL5]; ctx.fillRect(x - 1, y - 1, 3, 2); ctx.fillStyle = PAL[C.BTC]; ctx.fillRect(x, y, 1, 1); return true; }
-  if (b.kind === 'flame') {
-    const k = clamp((b.age || 0) / 0.34, 0, 1), s = 2 + Math.floor(k * 4);
-    ctx.globalAlpha = 0.9 - k * 0.5; ctx.fillStyle = PAL[k < 0.25 ? C.OR3 : k < 0.5 ? C.OR2 : k < 0.75 ? C.BTC : C.RD1];
-    ctx.fillRect(x - (s >> 1), y - (s >> 1), s, s); if (k < 0.6) { ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); } ctx.globalAlpha = 1; return true;
-  }
-  if (b.kind === 'slug') { const sp = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / sp, dy = b.vy / sp; ctx.fillStyle = PAL[C.BTC]; pxLine(ctx, x - dx * 6, y - dy * 6, x, y); ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); return true; }
-  return false;
-}
-
 // FINAL SURGE: from wave 3, when most of the wave is out the gates burst open
 function maybeSurge(G) {
   if (G.wave < 3 || G.surged || !G.queueTotal || G.bossPending || G.boss) return;
@@ -4026,7 +4021,7 @@ function throwNade(p) {
 }
 function empBlast(x, y) {
   const R = 58;
-  FX.ring(x, y, R, C.CY2, 0.4); FX.ring(x, y, R * 0.6, C.WHITE, 0.25); FX.flash(x, y, 110, 'cy', 0.35, 1.3);
+  FX.ring(x, y, R, C.CY2, 0.4, 'emp'); FX.ring(x, y, R * 0.6, C.WHITE, 0.25); FX.flash(x, y, 110, 'cy', 0.35, 1.3);
   FX.sparks(x, y, 4, 30, [C.CY, C.CY2, C.WHITE], 160); FX.shake(0.35);
   Audio.boom(0.7); Audio.osc('sawtooth', 2400, 80, 0.5, 0.12);
   for (const e of G.enemies) {
@@ -4044,11 +4039,15 @@ function railShot(p, mx, my) {
   for (let s = 0; s < L; s += 2) {
     const x = mx + Math.cos(a) * s, y = my + 11 + Math.sin(a) * s;
     const blk = World.pointBlocked(x, y);
-    if (blk && !blk.friendly) { ex = x; ey = y - 11; FX.sparks(x, y, 11, 10, [C.CY2, C.WHITE], 110, a + Math.PI, 1); break; }
+    if (blk && !blk.friendly) { ex = x; ey = y - 11; Combat.hit('rail', ex, ey, a); FX.sparks(x, y, 11, 10, [C.CY2, C.WHITE], 110, a + Math.PI, 1); break; }
     for (const e of G.enemies) if (!e.dead && !hit.has(e) && enemyHit(e, x, y, 3 + wBonus(p, 'rail') * 3)) hit.add(e);
   }
-  for (const e of hit) { hurtEnemy(e, WEAPONS.rail.dmg * p.dmgMult * wDmg(p, 'rail'), Math.cos(a), Math.sin(a), WEAPONS.rail.kb, 'rail'); FX.sparks(e.x, e.y, 12, 10, [C.CY, C.CY2, C.WHITE], 120, a, 0.6); }
-  G.beams.push({ x0: mx, y0: my, x1: ex, y1: ey, life: 0.16, max: 0.16, col: 'cy', w: 2 + wBonus(p, 'rail') * 2 });
+  for (const e of hit) { Combat.hit('rail', e.x, e.y - 11, a); hurtEnemy(e, WEAPONS.rail.dmg * p.dmgMult * wDmg(p, 'rail'), Math.cos(a), Math.sin(a), WEAPONS.rail.kb, 'rail'); FX.sparks(e.x, e.y, 12, 10, [C.CY, C.CY2, C.WHITE], 120, a, 0.6); }
+  // Leave a translucent residue along the exact, unobstructed shot path.
+  const g = World.decalX;
+  g.save(); g.globalAlpha = 0.32; g.fillStyle = PAL[C.K];
+  pxLine(g, mx, my + 11, ex, ey + 11, 2, 5); g.restore();
+  G.beams.push({ rail: true, x0: mx, y0: my, x1: ex, y1: ey, life: 0.16, max: 0.16, col: 'mint', w: 2 + wBonus(p, 'rail') * 2 });
   if (hit.size >= 2) { G.hitstop = Math.max(G.hitstop, 0.045); FX.pop(p.x, p.y - 34, 'PIERCE x' + hit.size, C.CY2); }
   Audio.boom(0.4); Audio.osc('sawtooth', 3000, 200, 0.25, 0.12); Audio.osc('sine', 90, 40, 0.3, 0.4);
 }
@@ -4667,7 +4666,7 @@ function updateSkills(dt) {
     k.novaT -= dt;
     if (k.novaT <= 0) {
       k.novaT = p.evo.nova ? 2 : Math.max(2.2, 5.2 - S.nova * 0.5); const R2 = 46 + S.nova * 9 + (p.evo.nova ? 34 : 0);
-      FX.ring(p.x, p.y, R2, C.CY2, 0.35); FX.ring(p.x, p.y, R2 * 0.7, C.WHITE, 0.25); FX.flash(p.x, p.y, R2 * 1.6, 'cy', 0.2);
+      FX.ring(p.x, p.y, R2, C.CY2, 0.35, 'nova'); FX.ring(p.x, p.y, R2 * 0.7, C.WHITE, 0.25); FX.flash(p.x, p.y, R2 * 1.6, 'cy', 0.2);
       FX.sparks(p.x, p.y, 4, 18, [C.CY, C.CY2, C.WHITE], 140);
       Audio.osc('triangle', 2400, 300, 0.3, 0.08); Audio.noise(0.3, 0.2, 'highpass', 4000, 1500);
       for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - p.x, (e.y - p.y) / 0.62) < R2 + e.r) { const d = dist(p.x, p.y, e.x, e.y) || 1; hurtEnemy(e, (18 + 8 * S.nova) * p.dmgMult, (e.x - p.x) / d, (e.y - p.y) / d, 160, 'nova'); e.stun = Math.max(e.stun, e.boss ? 0.2 : p.evo.nova ? 2 : 0.7 + S.nova * 0.1); }
@@ -4679,13 +4678,20 @@ function drawSkills(ctx, t) {
   const p = G.player, S = p.skills, k = p.sk; if (!S || p.dead > 0) return;
   if (S.aura) {
     const R2 = (26 + S.aura * 7) * (p.evo.aura ? 1.5 : 1);
-    ctx.fillStyle = PAL[p.evo.aura ? C.RD2 : C.OR1]; pxRing(ctx, p.x, p.y, R2, 0.62, 2);
-    ctx.fillStyle = PAL[C.OR2]; pxRing(ctx, p.x, p.y, R2 * (0.55 + 0.4 * ((t * 1.5) % 1)), 0.62, 3);
+    Combat.aura(ctx, p, R2, t);
   }
   if (S.orbs) {
     const n = p.evo.orbs ? 6 : S.orbs + 1, r = 24 + S.orbs * 2 + (p.evo.orbs ? 10 : 0);
     for (let i = 0; i < n; i++) {
       const a = k.orbA + i / n * Math.PI * 2, ox = p.x + Math.cos(a) * r, oy = p.y - 4 + Math.sin(a) * r * 0.62;
+      if (p.evo.orbs) {
+        ctx.fillStyle = PAL[C.OR3];
+        const z = Math.floor(t*10+i) % 4;
+        if (z < 2) {
+          ctx.fillRect(Math.round(ox)-4, Math.round(oy)-3, 9, 1);
+          ctx.fillRect(Math.round(ox), Math.round(oy)-7, 1, 9);
+        }
+      }
       if (Visual.level) {
         // Short amber trail marks the direction of orbit without hiding incoming fire.
         ctx.fillStyle = PAL[p.evo.orbs ? C.OR3 : C.BTC];
@@ -5402,18 +5408,18 @@ const Visual = {
     const p = G.player;
     if (p.dead <= 0 && G.state === 'play') {
       this.glow(g, p.x, p.y, '#08caff', 26, 0.31, 9);
-      if (p.muzzle > 0) {
+      if (p.muzzle > 0 && p.weapon === p.lastShot) {
         const [x,y] = muzzlePos(p);
-        this.glow(g, x, y, WEAPONS[p.weapon].proj === 'pulse' ? '#29e5ff' : '#ff7624', 17, 0.62);
+        this.glow(g, x, y, GUN_ART[p.weapon].edge, 17, 0.62);
       }
       if (G.buddy) this.glow(g, G.buddy.x, G.buddy.y - 18, '#11caff', 14, 0.58);
     }
-    let budget = tier * 9;
+    let budget = tier * 9, flames = 0;
     for (const b of G.proj) {
       if (!budget) break;
-      if (!visible(b.x, b.y)) continue;
+      if (!visible(b.x, b.y) || (b.kind === 'flame' && flames++ % 3)) continue;
       budget--;
-      this.glow(g, b.x, b.y - b.z, b.owner === 'e' ? '#ff2457' : b.kind === 'pulse' ? '#0abfff' : '#ff7624', 9, 0.48);
+      this.glow(g, b.x, b.y - b.z, b.owner === 'e' ? '#ff2457' : (GUN_ART[b.wpn]?.edge || '#0abfff'), 9, 0.48);
     }
     g.restore();
   },
@@ -5521,12 +5527,12 @@ const Visual = {
       h.translate(-x0, -y0);
       const pts = a.pts, last = pts.length - 1;
       if (this.level) {
-        h.globalAlpha = 0.23; h.fillStyle = '#269cff';
+        h.globalAlpha = 0.23; h.fillStyle = a.violet ? '#a338ff' : '#269cff';
         for (let i = 0; i < last; i++) pxLine(h, pts[i][0] - 2, pts[i][1] - 2, pts[i+1][0] - 2, pts[i+1][1] - 2, 5);
       }
-      h.globalAlpha = 1; h.fillStyle = '#52cfff';
+      h.globalAlpha = 1; h.fillStyle = a.violet ? '#c276ff' : '#52cfff';
       for (let i = 0; i < last; i++) pxLine(h, ...pts[i], ...pts[i+1], 2);
-      h.fillStyle = '#e6ffff';
+      h.fillStyle = a.violet ? '#fbdcff' : '#e6ffff';
       for (let i = 0; i < last; i++) {
         pxLine(h, ...pts[i], ...pts[i+1]);
         if (this.level && i % 4 === 2) {
@@ -5646,6 +5652,321 @@ function spriteShade(s) {
   return s.shade || spriteMask(s, 'shade', s.c, C.K);
 }
 
+// ---- 49e_combat.js
+'use strict';
+// Weapon art is drawn once on a CPU-backed atlas. No effect consumes gameplay RNG.
+const GUN_ART = {
+  pistol:   { edge: '#138bff', hot: '#47f7ff', light: 'cy', icon: 'pulse' },
+  smg:      { edge: '#8241ff', hot: '#e8aaff', light: 'vi', icon: 'fork' },
+  shotgun:  { edge: '#4b86ff', hot: '#c3eaff', light: 'ice', icon: 'fan' },
+  rail:     { edge: '#00b77e', hot: '#7effbf', light: 'mint', icon: 'rail' },
+  launcher: { edge: '#f05414', hot: '#ffad44', light: 'am', icon: 'shell' },
+  flamer:   { edge: '#e32e14', hot: '#ff7131', light: 'fire', icon: 'flame' },
+  minigun:  { edge: '#db800c', hot: '#ffe65b', light: 'or', icon: 'slug' }
+};
+const Combat = {
+  frames: Object.create(null), sheet: null, count: 0,
+  flameKeys: Array.from({length: 8}, (_,i) => 'flamer' + i),
+  // Four animated phases per stamp. Origin is the muzzle, projectile tip or hit centre.
+  bake() {
+    const [sheet, g] = mkCanvas(48 * 16, 32 * 8);
+    this.sheet = sheet;
+    const line = (color, x, y, u, v, size = 1) => {
+      g.fillStyle = color; pxLine(g, x, y, u, v, size);
+    };
+    const dot = (color, x, y, w = 1, h = 1) => {
+      g.fillStyle = color; g.fillRect(Math.round(x), Math.round(y), w, h);
+    };
+    const stamp = (name, paint) => {
+      this.frames[name] = this.count;
+      for (let i = 0; i < 4; i++) {
+        const n = this.count++;
+        if (n >= 128) throw Error('Combat atlas full');
+        g.save(); g.translate(n % 16 * 48 + 24, (n >> 4) * 32 + 16);
+        g.beginPath(); g.rect(-24, -16, 48, 32); g.clip();
+        paint(i, i % 2 ? -1 : 1);
+        g.restore();
+      }
+    };
+    const white = '#fffef4';
+    for (const [id, art] of Object.entries(GUN_ART)) {
+      const { edge, hot, icon } = art;
+      // Rail is hitscan. Cache eight flame directions to avoid rotating every overlapping lick.
+      const projectile = (i, s) => {
+        if (icon === 'pulse') {
+          // Split blue wake and turquoise lens.
+          for (const d of [-1,1]) {
+            line(edge, -17, d*2, -7, d*2); line(hot, -7, d*2, -2, 0);
+          }
+          dot(edge, -12, 0, 11); dot(hot, -4, -2, 5, 5);
+          dot(white, -5, 0, 7); dot(white, -2, -1, 3, 3);
+          dot(hot, -10 - i, -3, 2); dot(hot, -10 - i, 3, 2);
+        } else if (icon === 'fork') {
+          line(edge, -16, s*3, -9, -s*2, 2);
+          line(hot, -9, -s*2, -7, s*2, 2);
+          line(hot, -7, s*2, 0, -s, 2);
+          line(white, -5, s, 1, -s); line(edge, -11, s, -14, -s*3);
+        } else if (icon === 'fan') {
+          line(edge, -11, 0, 0, 0); dot(hot, -5, -1, 4, 3); dot(white, -4, 0, 6);
+          dot('#8edfff', -7, s, 2); dot('#83bbff', -3, -2, 1, 5);
+        } else if (icon === 'shell') {
+          // Smoke breaks into discrete puffs, with a glowing fuse behind the round.
+          for (let j = 0; j < 4; j++) {
+            g.globalAlpha = 0.65 - j * 0.13;
+            dot('#c0af9d', -9 - j * 4, -2 - ((j + i) % 3), 4+j, 3+j);
+          }
+          g.globalAlpha = 1; dot('#0c0b16', -7, -4, 9, 9);
+          dot(edge, -6, -3, 8, 7); dot('#55313c', -5, -2, 4, 5);
+          dot(hot, -2, -3, 2, 7); dot(white, -4, -2, 5);
+          line(hot, -7, 0, -11 - i, s); dot(white, -9, 0, 3); dot(hot, -14, -3*s, 2);
+        } else if (icon === 'flame') {
+          // One lick per real piercing projectile. Blue ignition, yellow core, curling red tip.
+          const size = 3 + i * 2;
+          for (let j = -8; j <= 10; j++) {
+            const h = Math.round(size * (1 - Math.abs(j-1)/10) * (0.85 + Math.sin(j + i)*0.14));
+            const y = Math.round(Math.sin(j*0.35 + i)*i*0.72);
+            dot(edge, j, y-h, 1, h*2+1);
+            if (h > 1) dot('#ff8a14', j, y-h+1, 1, h*2-1);
+            if (h > 2 && j < 6) dot('#ffe546', j, y-(h>>1), 1, h);
+          }
+          line(i < 2 ? white : '#ffb12a', -7, 0, 1, -s, 2);
+          line(hot, 5, -s*3, 11+i, -s*5); dot('#ffdf70', 12, s*3);
+        } else if (icon === 'slug') {
+          dot(edge, -20, 0, 20); dot(hot, -13, 0, 14, 2);
+          dot(white, -6, 0, 7); dot(hot, -17, 2*s, 6);
+        }
+      };
+      if (icon === 'flame') {
+        this.flameKeys.forEach((key, dir) => stamp(key, (i,s) => {
+          g.rotate(dir * Math.PI/4); projectile(i,s);
+        }));
+      } else if (icon !== 'rail') stamp(id, projectile);
+      stamp('flash-' + id, (i, s) => {
+        const len = [16, 12, 9, 6][i];
+        if (icon === 'pulse') {
+          for (const d of [-1,1]) {
+            line(edge, 1, 0, 5, d*5); line(hot, 5, d*5, len, 0);
+            dot(hot, 4, d*7, 2);
+          }
+          line(white, 0, 0, len, 0, 2);
+        } else if (icon === 'fork') {
+          for (const d of [-1,1]) {
+            line(hot, 0, 0, 5, d*4, 2); line(edge, 5, d*4, 8, d, 2);
+            line(white, 8, d, len, d*5);
+          }
+        } else if (icon === 'fan') {
+          for (let j = -2; j <= 2; j++) {
+            line(edge, 0, 0, len+3-Math.abs(j)*2, j*4, 2);
+            line(white, 0, 0, len-Math.abs(j)*2, j*3);
+            dot(hot, len+5, j*5, 2, 2);
+          }
+        } else if (icon === 'rail') {
+          line(hot, 0, -10+i*2, 0, 10-i*2, 2);
+          line(white, -3, 0, 18, 0); dot(white, -2, -2, 6, 5);
+        } else if (icon === 'shell') {
+          for (const d of [-1,1]) {
+            line('#dfb98e', 3, d*3, 8+i*2, d*(5+i), 3);
+            line(hot, 0, 0, 9, d*3, 2);
+          }
+          dot(white, 0, -1, len, 3);
+        } else if (icon === 'flame') {
+          line('#408fff', 0, -1, 8, -1, 3); line('#a4ffff', 1, 0, 11, 0);
+          line(white, 8, -1, len, s, 2);
+        } else {
+          for (let j = -1; j <= 1; j++) {
+            const l = j === i%3-1 ? 19 : 7;
+            line(edge, 0, j*2, l, j*3, 2); line(hot, 0, j*2, l-2, j*3);
+          }
+          dot(white, 0, -1, 7, 3);
+        }
+      });
+      stamp('hit-' + id, (i, s) => {
+        const r = 3 + i*3;
+        if (id === 'pistol' || id === 'rail') {
+          g.fillStyle = hot; pxRing(g, 0, 0, r, 1, id === 'rail' ? 2 : 0);
+          line(white, -r-3, 0, r+3, 0); line(hot, 0, -r, 0, r);
+        } else if (id === 'shotgun') {
+          for (let j = 0; j < 6; j++) {
+            const a = j * Math.PI / 3, x = Math.cos(a), y = Math.sin(a);
+            line(edge, x*r*0.32, y*r*0.32, x*r, y*r, 2);
+            line(hot, x*r*0.32, y*r*0.32, x*r, y*r);
+            if (i) for (const d of [-1,1]) line(hot, x*r*0.6, y*r*0.6, x*r*0.8-y*d*2, y*r*0.8+x*d*2);
+            dot(white, x*r*0.7, y*r*0.7, 2);
+          }
+        } else if (id === 'launcher') {
+          for (let j = 0; j < 9; j++) {
+            const a = j*2.4, d = (r+1)*(j%2 ? 1.15 : 0.62);
+            const x = Math.cos(a)*d, y = Math.sin(a)*d - i;
+            dot(edge, x-3, y-3, 6, 6); dot(hot, x-2, y-2, 4, 4); dot(white, x-1, y-1, 2, 2);
+          }
+        } else {
+          for (let j = -1; j <= 1; j++) {
+            const y = j*r;
+            if (id === 'smg') {
+              line(edge, 0, 0, r*s/2, y/2, 2); line(hot, r*s/2, y/2, -r*s/2, y);
+              line(white, -r*s/2, y, -r*s, y);
+            } else if (id === 'flamer') {
+              line(j ? hot : '#ffce4a', j*3, -i, j*5+s, -r, 2);
+            } else {
+              line(hot, r*0.2, y*0.2, r*1.3, y); dot(white, r*1.45, y);
+            }
+          }
+        }
+        if (!i) dot(white,-2,-2,5,5);
+      });
+    }
+    stamp('coil', i => {
+      const h = 5 + i;
+      g.fillStyle = '#46fbb7'; pxRing(g, 0, 0, 3, h/3);
+      dot(white, -1, -h, 3); dot('#a2ffe7', -1, h, 3);
+    });
+    stamp('frost', (i,s) => {
+      // Drifting cold gas at the barrel after the flash subsides.
+      for (let j = 0; j < 8; j++) {
+        const x = 2+j*2+i, y = Math.round(Math.sin(j*2.4)*j-i);
+        g.globalAlpha = 0.38 - i*0.09;
+        dot('#66b9ff', x-1, y-1, 4, 3);
+        g.globalAlpha = 0.95 - i*0.22;
+        dot('#dcefff', x, y+s);
+      }
+    });
+    stamp('ice', i => {
+      const h = 5 + i*3;
+      for (let y = 0; y < h; y++) {
+        const w = Math.round(3*(1-y/h));
+        dot('#5369c4', -w, -y, 2*w+1); dot('#a7eaff', -w, -y, w+1); dot(white, -w, -y);
+      }
+    });
+    stamp('ember', (i,s) => {
+      line('#ff4020',-2,0,s*2,-6-i,3);
+      line('#ffae26',-1,0,s*2,-5-i,2); dot('#ffe481',0,-2,2,3);
+      dot('#ffac35',s*3,-10-i);
+    });
+  },
+  draw(g, name, i, x, y, angle = 0) {
+    const n = this.frames[name] + (i & 3);
+    x = Math.round(x); y = Math.round(y);
+    if (angle) { g.save(); g.translate(x, y); g.rotate(angle); x = y = 0; }
+    g.drawImage(this.sheet, n % 16 * 48, (n >> 4) * 32, 48, 32, x-24, y-16, 48, 32);
+    if (angle) g.restore();
+  },
+  muzzle(g, p) {
+    if (p.dead > 0 || p.meleeT > 0 || p.lastShot !== p.weapon) return;
+    if (p.muzzle <= 0) {
+      if (Visual.level && p.weapon === 'shotgun' && p.muzzle > -0.16) {
+        const [x,y] = muzzlePos(p);
+        this.draw(g, 'frost', Math.floor(-p.muzzle * 25), x, y, p.aim);
+      }
+      return;
+    }
+    const [x,y] = muzzlePos(p);
+    const i = p.weapon === 'minigun' ? p.barrel : Math.floor((1 - p.muzzle / 0.05) * 4);
+    this.draw(g, 'flash-' + p.weapon, i, x, y, p.aim);
+  },
+  projectile(g, b, x, y) {
+    if (b.kind === 'flame') {
+      const key = this.flameKeys[Math.round(b.angle * 4/Math.PI) & 7];
+      g.globalAlpha = 0.42 + 0.5 * clamp(b.life / 0.34, 0, 1);
+      this.draw(g, key, Math.min(3, Math.floor((b.age || 0) * 12)), x, y);
+      g.globalAlpha = 1;
+    } else this.draw(g, b.wpn, Math.floor(b.life * 28), x, y, b.angle);
+  },
+  // Reuse a small circular buffer. Extra hits never displace gameplay objects.
+  hits: Array.from({length: 24}, () => ({ life: 0 })), cursor: 0,
+  reset() {
+    this.cursor = 0;
+    for (const h of this.hits) h.life = 0;
+  },
+  hit(id, x, y, angle = 0) {
+    if (!GUN_ART[id]) return;
+    // Merge overlapping pellets and repeated burn contacts.
+    if (id === 'flamer' || id === 'shotgun') {
+      for (const h of this.hits) if (h.life > 0.07 && h.id === id && dist2(x,y,h.x,h.y) < 90) return;
+    }
+    const h = this.hits[this.cursor++ % this.hits.length];
+    h.id = id; h.x = x; h.y = y; h.angle = angle;
+    h.life = h.max = id === 'launcher' ? 0.32 : id === 'minigun' ? 0.09 : 0.16;
+  },
+  update(dt) { for (const h of this.hits) if (h.life > 0) h.life -= dt; },
+  impacts(g, cx, cy) {
+    let budget = 5 + 7 * Visual.level;
+    for (let j = 1; j <= this.hits.length && budget; j++) {
+      const h = this.hits[(this.cursor + this.hits.length - j) % this.hits.length];
+      if (h.life <= 0 || h.x < cx-20 || h.y < cy-20 || h.x > cx+VW+20 || h.y > cy+VH+20) continue;
+      const k = 1 - h.life/h.max;
+      g.globalAlpha = Math.min(1, 1.6*(1-k));
+      this.draw(g, 'hit-' + h.id, Math.floor(k*4), h.x, h.y, h.angle);
+      budget--;
+    }
+    g.globalAlpha = 1;
+  },
+  // Render in beam space, clipping the double rails and travelling coils at the real collision point.
+  rail(g, b) {
+    const dx = b.x1-b.x0, dy = b.y1-b.y0, len = Math.round(Math.hypot(dx,dy));
+    if (!len) return;
+    const k = b.life/b.max, w = Math.min(5, 1 + Math.floor(b.w * k / 2));
+    g.save(); g.translate(Math.round(b.x0),Math.round(b.y0)); g.rotate(Math.atan2(dy,dx));
+    g.globalAlpha = k*0.28; g.fillStyle = '#19ffa1'; g.fillRect(0,-w-4,len,2*w+9);
+    g.globalAlpha = Math.min(1,k*2);
+    g.fillStyle = '#38ffad'; g.fillRect(0,-w-1,len,1); g.fillRect(0,w+1,len,1);
+    g.fillStyle = '#edfff9'; g.fillRect(0,0,len,1);
+    const phase = Math.min(3, w - 1 + Math.round((1-k)*2));
+    for (let i = 4 + Math.floor((1-k)*30); i < len - 3; i += Visual.level ? 30 : 60) {
+      this.draw(g, 'coil', phase, i, 0);
+    }
+    g.restore();
+  },
+  ring(g, r) {
+    const k = r.t / r.life, rad = r.max * easeOut(k);
+    const n = (r.style === 'nova' ? 8 : 6) * (Visual.level ? 2 : 1);
+    g.globalAlpha = Math.min(1, 3 * (1-k));
+    if (r.style === 'nova') {
+      g.fillStyle = '#81caff'; pxRing(g,r.x,r.y,rad,0.62);
+      for (let i = 0; i < n; i++) {
+        const a = i * Math.PI * 2 / n;
+        this.draw(g, 'ice', Math.min(3,Math.floor(k*6)), r.x+rad*Math.cos(a), r.y+rad*Math.sin(a)*0.62, Math.cos(a)*0.42);
+      }
+    } else if (r.style === 'emp') {
+      g.fillStyle = '#46fff4'; pxRing(g,r.x,r.y,rad,0.62,5);
+      for (let i = 0; i < n; i++) {
+        const a = i * Math.PI * 2 / n + k*0.7, dx = Math.cos(a), dy = Math.sin(a)*0.62;
+        pxLine(g,r.x+dx*(rad-6),r.y+dy*(rad-6),r.x+dx*rad,r.y+dy*rad,2);
+      }
+    } else {
+      // Expanding shock front, with square fragments arcing outward.
+      g.fillStyle = PAL[C.OR2]; pxRing(g,r.x,r.y,rad,0.70);
+      for (let i = 0; i < n; i++) {
+        const a = i * Math.PI * 2 / n;
+        const x = r.x+Math.cos(a)*rad, y = r.y+Math.sin(a)*rad*0.7 - 42*k*(1-k);
+        g.fillStyle = PAL[i%2 ? C.BTC : C.OR3]; g.fillRect(Math.round(x),Math.round(y),3,3);
+      }
+    }
+    g.globalAlpha = 1;
+  },
+  // Only the inner ripple and embers move. Keep a single cached outer boundary.
+  aura(g, p, radius, t) {
+    const color = p.evo.aura ? C.RD2 : C.OR1;
+    if (this.boundary?.radius !== radius || this.boundary.color !== color) {
+      const x = Math.ceil(radius)+1, y = Math.ceil(radius*0.62)+1;
+      const [canvas, ctx] = mkCanvas(2*x+1, 2*y+1);
+      ctx.fillStyle = PAL[color]; pxRing(ctx, x, y, radius, 0.62, 2);
+      this.boundary = { canvas, radius, color, x, y };
+    }
+    const b = this.boundary;
+    g.drawImage(b.canvas, Math.round(p.x)-b.x, Math.round(p.y)-b.y);
+    g.fillStyle = PAL[C.OR2];
+    pxRing(g, p.x, p.y, radius*(0.55+0.4*((t*1.5)%1)), 0.62, 3);
+    if (!p.evo.aura) return;
+    const n = 6 + Visual.level*4;
+    g.globalAlpha = 0.78;
+    for (let i = 0; i < n; i++) {
+      const a = t*1.8 + i*Math.PI*2/n;
+      this.draw(g,'ember',Math.floor(t*14)+i,p.x+radius*Math.cos(a),p.y+radius*Math.sin(a)*0.62,0.42*Math.cos(a));
+    }
+    g.globalAlpha = 1;
+  }
+};
+
 // ---- 50_game.js
 // ============================================================================
 // Game — state, waves, Bitcoin economy, halving, terminal UI, renderer, loop
@@ -5675,7 +5996,7 @@ const SHOP = [
 
 const G = {
   state: 'title', t: 0, cam: { x: 0, y: 0, tx: 0, ty: 0, trauma: 0, kx: 0, ky: 0 }, hitstop: 0,
-  reset() { this.caps = []; this.pint = null; this.beerT = 0; this.pShield = null; this.crew = null; this.crewCall = 0; this.crewTalk = null; this.webs = []; this.dharmaT = 0; this.tum = null; this.gift = null; this.lasers = []; this.hodlT = 0; this.tumCall = 0; this.tumTalk = null; Weather.reset();
+  reset() { Combat.reset(); this.caps = []; this.pint = null; this.beerT = 0; this.pShield = null; this.crew = null; this.crewCall = 0; this.crewTalk = null; this.webs = []; this.dharmaT = 0; this.tum = null; this.gift = null; this.lasers = []; this.hodlT = 0; this.tumCall = 0; this.tumTalk = null; Weather.reset();
     this.enemies = []; this.proj = []; this.parts = []; this.picks = []; this.flashes = []; this.pops = []; this.rings = []; this.arcs = []; this.swings = [];
     this.player = makePlayer(); this.upg = {}; this.turrets = []; this.buddy = null; this.nades = []; this.beams = []; this.timers = []; this.boss = null; this.cards = null; this.pendingLv = 0; this.sats = 40; this.hashParts = 0; this.epoch = 0; this.wave = 0;
     this.hazards = []; this.buildHint = null; makeNodes();
@@ -5824,6 +6145,7 @@ const G = {
     for (const f of this.pops) { f.life -= dt; f.y -= 22 * dt; } this.pops = this.pops.filter(f => f.life > 0);
     for (const r of this.rings) r.t += dt; this.rings = this.rings.filter(r => r.t < r.life);
     for (const a of this.arcs) a.life -= dt; this.arcs = this.arcs.filter(a => a.life > 0);
+    Combat.update(dt);
     for (const s of this.swings) s.life -= dt; this.swings = this.swings.filter(s => s.life > 0);
     Music.mode = this.state !== 'play' ? 'calm' : this.boss && !this.boss.dead ? 'boss' : this.phase === 'wave' ? 'wave' : 'calm'; Music.epoch = this.epoch;
     if (Input.pressed.KeyM) Music.toggle();
@@ -5881,7 +6203,7 @@ function termLayout() {
 // ============================================================================
 // Lighting — dithered, banded light sprites on a 480x270 light buffer
 // ============================================================================
-const LCOL = { or: [255, 150, 45], cy: [50, 215, 235], rd: [235, 40, 60], wh: [255, 238, 205], mg: [205, 70, 225], gr: [120, 210, 95], am: [255, 120, 40] };
+const LCOL = { vi: [162, 74, 255], ice: [110, 173, 255], mint: [90, 255, 180], fire: [255, 78, 16], or: [255, 150, 45], cy: [50, 215, 235], rd: [235, 40, 60], wh: [255, 238, 205], mg: [205, 70, 225], gr: [120, 210, 95], am: [255, 120, 40] };
 const Light = {
   cache: {}, cone: {},
   spr(r, col) {
@@ -6007,7 +6329,15 @@ function render(alpha) {
     if (e.type === 'scam' && e.state === 'rug' && Math.floor(t * 16) % 2) { addDraw(e.y, g => drawSpr(g, s, e.x, e.y - z, e.flip, true), null, false); continue; }
     const jx = (e.type === 'enforcer' || e.type === 'printer') && (e.state === 'wind' || e.state === 'print') ? (Math.floor(t * 30) % 2 ? 1 : -1) : 0;
     shadows.push([e.x, e.y, e.boss ? 24 : e.type === 'enforcer' ? 11 : e.type === 'scam' ? 4 + Math.floor(e.pump) * 2 : 6]);
-    addDraw(e.fly ? e.y + z + 40 : e.y, g => drawSpr(g, s, e.x + jx, e.y - z, e.flip, e.flash > 0), g => drawSprE(g, s, e.x + jx, e.y - z, e.flip), true);
+    addDraw(e.fly ? e.y + z + 40 : e.y, g => {
+      drawSpr(g, s, e.x + jx, e.y - z, e.flip);
+      // Keep the original silhouette and attack pose readable through sustained fire.
+      if (e.flash > 0) {
+        g.globalAlpha = e.burn > 0 ? 0.24 : e.flash === 1 ? 0.32 : 0.58;
+        drawSpr(g, s, e.x + jx, e.y - z, e.flip, true);
+        g.globalAlpha = 1;
+      }
+    }, g => drawSprE(g, s, e.x + jx, e.y - z, e.flip), true);
   }
   for (const tu of G.turrets) {
     shadows.push([tu.x, tu.y, 6]);
@@ -6035,7 +6365,7 @@ function render(alpha) {
   L.sort((a, b) => a.y - b.y);
   for (const d of L) d.fn(ctx);
   // projectiles (bodies)
-  for (const b of G.proj) drawProj(ctx, b);
+  for (const b of G.proj) if (b.kind !== 'flame' && inView(b.x,b.y,4)) drawProj(ctx, b);
   // non-emissive particles
   for (const q of G.parts) {
     if (q.em || !inView(q.x, q.y - q.z, 8)) continue;
@@ -6069,8 +6399,7 @@ function render(alpha) {
   for (const r of World.roofs) { ctx.globalAlpha = r.alpha; if (r.spr.e) ctx.drawImage(r.spr.e, r.x, r.y - r.H); ctx.globalAlpha = 1; }
   Visual.neon(ctx, t, camX, camY);
   drawSkills(ctx, t);
-  drawTelegraphs(ctx, t);
-  for (const b of G.proj) if (b.owner !== 'e' && inView(b.x, b.y - b.z, 16)) drawProjGlow(ctx, b);
+  for (const b of G.proj) if (b.owner !== 'e' && inView(b.x, b.y - b.z, 24)) drawProjGlow(ctx, b);
   for (const q of G.parts) {
     if (!q.em || !inView(q.x, q.y - q.z, 8)) continue;
     ctx.fillStyle = PAL[q.col];
@@ -6078,7 +6407,9 @@ function render(alpha) {
     else ctx.fillRect(Math.round(q.x), Math.round(q.y - q.z), q.size, q.size);
   }
   for (const a of G.arcs) Visual.bolt(ctx, a, camX, camY);
+  Combat.impacts(ctx, camX, camY);
   for (const bm of G.beams) {
+    if (bm.rail) { Combat.rail(ctx, bm); continue; }
     const k = bm.life / bm.max, w = Math.max(1, Math.round(bm.w * (0.4 + k)));
     const c1 = bm.col === 'rd' ? C.RD : bm.col === 'mg' ? C.MAG : C.CY, c2 = bm.col === 'rd' ? C.RD2 : bm.col === 'mg' ? C.PNK : C.CY2;
     ctx.fillStyle = PAL[c1]; pxLine(ctx, bm.x0, bm.y0 - Math.floor(w / 2), bm.x1, bm.y1 - Math.floor(w / 2), w + 1);
@@ -6087,12 +6418,15 @@ function render(alpha) {
   for (const s of G.swings) Visual.swing(ctx, s);
   // rings
   for (const r of G.rings) {
+    if (r.style) { Combat.ring(ctx, r); continue; }
     const k = r.t / r.life; ctx.fillStyle = PAL[k < 0.4 ? C.WHITE : r.col];
     pxRing(ctx, r.x, r.y, r.max * easeOut(k), 0.62, k > 0.6 ? 2 : 0);
   }
+  // Keep hostile warnings above decorative blasts, and incoming shots above the operator.
+  drawTelegraphs(ctx, t);
   Visual.operator(ctx, p, t);
   // muzzle flash
-  if (p.muzzle > 0 && p.dead <= 0) { const [mx, my] = muzzlePos(p); drawSpr(ctx, ATLAS.fx.flash[WEAPONS[p.weapon].fx][Math.floor(t * 60) % 2], mx, my); }
+  Combat.muzzle(ctx, p);
   for (const b of G.proj) if (b.owner === 'e' && inView(b.x, b.y - b.z, 16)) drawProjGlow(ctx, b);
   // enemy hp bars (visor HUD)
   if (p.helmet) for (const e of G.enemies) {
@@ -6171,16 +6505,16 @@ function enemySprite(e) {
 }
 function drawProj(ctx, b) { /* bodies are drawn in emissive pass; ground shadow dot here */ ctx.fillStyle = PAL[C.K]; ctx.globalAlpha = 0.4; ctx.fillRect(Math.round(b.x), Math.round(b.y), 2, 1); ctx.globalAlpha = 1; }
 function drawProjGlow(ctx, b) {
-  const x = Math.round(b.x), y = Math.round(b.y - b.z), sp = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / sp, dy = b.vy / sp;
+  const x = Math.round(b.x), y = Math.round(b.y - b.z);
+  if (b.owner === 'p' && GUN_ART[b.wpn]) { Combat.projectile(ctx,b,x,y); return; }
+  const sp = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / sp, dy = b.vy / sp;
   if (b.owner === 'e') {
     ctx.fillStyle = PAL[C.K]; ctx.fillRect(x - 3, y - 2, 7, 5); ctx.fillRect(x - 2, y - 3, 5, 7);
     ctx.fillStyle = PAL[b.kind === 'bolt' ? C.RD2 : b.kind === 'qbit' ? C.MAG : C.RD];
     ctx.fillRect(x - 2, y - 1, 5, 3); ctx.fillRect(x - 1, y - 2, 3, 5);
   }
-  if (drawProj2(ctx, b, x, y)) { }
-  else if (b.kind === 'pulse') { ctx.fillStyle = PAL[C.CY]; pxLine(ctx, x - dx * 7, y - dy * 7, x, y); ctx.fillStyle = PAL[C.CY2]; pxLine(ctx, x - dx * 3, y - dy * 3, x, y); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
+  if (b.kind === 'pulse') { ctx.fillStyle = PAL[C.CY]; pxLine(ctx, x - dx * 7, y - dy * 7, x, y); ctx.fillStyle = PAL[C.CY2]; pxLine(ctx, x - dx * 3, y - dy * 3, x, y); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
   else if (b.kind === 'spark') { ctx.fillStyle = PAL[C.OR2]; pxLine(ctx, x - dx * 5, y - dy * 5, x, y); ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); }
-  else if (b.kind === 'pellet') { ctx.fillStyle = PAL[C.BTC]; pxLine(ctx, x - dx * 3, y - dy * 3, x, y); ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(x, y, 1, 1); }
   else if (b.kind === 'bill') { ctx.fillStyle = PAL[C.GR1]; ctx.fillRect(x - 2, y - 1, 5, 3); ctx.fillStyle = PAL[C.GR]; ctx.fillRect(x - 1, y - 1, 3, 2); ctx.fillStyle = PAL[C.GR2]; ctx.fillRect(x, y - 1, 1, 1); }
   else if (b.kind === 'qbit') { const c = Math.floor(G.t * 20 + b.x) % 2; ctx.fillStyle = PAL[c ? C.PU1 : C.CY1]; ctx.fillRect(x - 2, y - 1, 5, 3); ctx.fillRect(x - 1, y - 2, 3, 5); ctx.fillStyle = PAL[c ? C.MAG : C.CY]; ctx.fillRect(x - 1, y - 1, 3, 3); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
   else if (b.kind === 'pred') { ctx.fillStyle = PAL[C.CY1]; pxLine(ctx, x - dx * 6, y - dy * 6, x, y); ctx.fillStyle = PAL[C.CY2]; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(x, y, 1, 1); }
@@ -6299,7 +6633,14 @@ function drawLighting(camX, camY) {
   }
   // dynamic lights
   for (const f of G.flashes) L(f.x, f.y, f.r, f.col, f.int * (f.life / f.max));
-  for (const b of G.proj) L(b.x, b.y - b.z, b.kind === 'pellet' || b.kind === 'flame' ? 14 : b.kind === 'shell' ? 18 : 22, b.kind === 'bill' ? 'gr' : b.kind === 'qbit' ? 'mg' : b.kind === 'pred' ? 'cy' : b.owner === 'e' ? 'rd' : b.kind === 'pulse' ? 'cy' : 'or', 0.7);
+  // A stream shares lights. Its individual flames still render at every quality level.
+  let flameLights = 0;
+  for (const b of G.proj) {
+    if (b.kind === 'flame' && flameLights++ % (Visual.level === 2 ? 2 : 4)) continue;
+    const light = GUN_ART[b.wpn]?.light || (b.kind === 'bill' ? 'gr' : b.kind === 'qbit' ? 'mg' : b.kind === 'pred' ? 'cy' : b.owner === 'e' ? 'rd' : b.kind === 'pulse' ? 'cy' : 'or');
+    const radius = b.kind === 'pellet' ? 14 : b.kind === 'shell' || b.kind === 'flame' ? 18 : 22;
+    L(b.x, b.y - b.z, radius, light, 0.7);
+  }
   for (const bm of G.beams) { const n = 6; for (let i = 0; i <= n; i++) L(lerp(bm.x0, bm.x1, i / n), lerp(bm.y0, bm.y1, i / n), 34, bm.col, bm.life / bm.max); }
   for (const tu of G.turrets) L(tu.x, tu.y - 8, 26, 'cy', 0.45);
   if (G.buddy && p.dead <= 0) L(G.buddy.x, G.buddy.y - 16, 26, 'or', 0.5);
@@ -6314,7 +6655,7 @@ function drawLighting(camX, camY) {
   skillLights(L);
   for (const k of G.picks) L(k.x, k.y - 3, k.type === 'coin' || k.type === 'xp' ? 12 : k.type === 'beacon' ? 30 : 18, k.type === 'coin' || k.type === 'beacon' ? 'or' : k.type === 'magnet' ? 'cy' : k.type === 'part' || k.type === 'xp' ? 'cy' : 'rd', 0.6);
   if (Visual.level === 2) for (const q of G.parts) if (q.em && q.kind === 'smoke') L(q.x, q.y - q.z, 12, 'or', 0.4 * q.life / q.max);
-  for (const a of G.arcs) { const m = a.pts[a.pts.length >> 1]; L(m[0], m[1], 30, 'cy', 0.8); }
+  for (const a of G.arcs) { const m = a.pts[a.pts.length >> 1]; L(m[0], m[1], 30, a.violet ? 'vi' : 'cy', 0.8); }
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
 }
 
@@ -6391,8 +6732,16 @@ function drawHUD(ctx, t, camX, camY) {
   const mag = playerMag(p, p.weapon), am = p.ammo[p.weapon];
   if (p.reloading > 0) { text(ctx, 'RELOADING', 9, 29, Math.floor(t * 8) % 2 ? C.OR2 : C.BTC); bar(ctx, 66, 31, 52, 3, 1 - p.reloading / p.reloadMax, C.CY, C.SL1); }
   else {
-    const pw = Math.min(2, Math.floor(108 / mag) - 1) || 1, gap = pw + 1;
-    for (let i = 0; i < mag; i++) { const x = 9 + (i % Math.floor(110 / gap)) * gap, y = 29 + Math.floor(i / Math.floor(110 / gap)) * 5; ctx.fillStyle = PAL[i < am ? (am / mag < 0.25 ? C.RD2 : C.OR2) : C.SL2]; ctx.fillRect(x, y, pw, 4); }
+    // A segmented gauge keeps 140+ rounds readable without per-round draws.
+    const ink = am / mag < 0.25 ? PAL[C.RD2] : GUN_ART[p.weapon].hot;
+    const cells = Math.min(18, mag), pitch = Math.floor(108 / cells);
+    for (let i = 0; i < cells; i++) {
+      const x = 9 + i * pitch, fill = clamp(am * cells / mag - i, 0, 1);
+      ctx.fillStyle = PAL[C.SL2]; ctx.fillRect(x, 30, pitch - 1, 4);
+      if (fill > 0) {
+        ctx.fillStyle = ink; ctx.fillRect(x, 30, Math.ceil((pitch - 1) * fill), 4);
+      }
+    }
   }
   // weapon slots
   WEAPON_ORDER.forEach((w, i) => { const x = 4 + i * 10, y = 45; panel(ctx, x, y, 9, 10, p.weapon === w ? C.BTC : C.SL3, C.K, 0.7); text(ctx, String(i + 1), x + 3, y + 2, p.owned[w] ? (p.weapon === w ? C.OR3 : C.PALE) : C.SL3, 'l', 1, -1); });
@@ -6527,7 +6876,7 @@ function drawTitle(ctx, t) {
   if (G.state === 'title') { text(ctx, '(C) 2026 GUJABA. ALL RIGHTS RESERVED.', 6, 6, C.SL6); drawZapButton(ctx, t); }
   if (G.state === 'title') {
     button(ctx, TITLE_BTN.fx, Quality.label, false, C.CY);
-    text(ctx, 'V22 VISUAL REMASTER', VW / 2, 24, C.OR2, 'c');
+    text(ctx, 'V23 COMBAT EFFECTS', VW / 2, 24, C.OR2, 'c');
     if (Touch.on) Visual.titleArt(ctx, t);
   }
   if (G.state === 'title') button(ctx, TITLE_BTN.lang, LANG === 'th' ? 'ภาษา: ไทย' : 'LANG: EN', false, C.CY1);
@@ -6605,7 +6954,7 @@ function frame(now) {
 
 function boot() {
   DISP = document.getElementById('game'); DX = DISP.getContext('2d');
-  bakeAtlas(); World.build(); initRender();
+  bakeAtlas(); Combat.bake(); World.build(); initRender();
   G.reset(); G.state = 'title';
   // title camera: drift around node
   G.cam.x = World.node.x - VW / 2; G.cam.y = World.node.y - VH / 2 - 30;
@@ -6620,7 +6969,7 @@ function boot() {
 
 // ---- headless QA hooks
 function setupAutotest() {
-  window.__sn = { G, World, PERF, ATLAS, Input, Quality, Visual };
+  window.__sn = { G, World, PERF, ATLAS, Input, Quality, Visual, Combat };
   window.__autobot = on => {
     window.__bot = on ? () => {
       const p = G.player; let best = null, bd = 1e9;

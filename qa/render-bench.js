@@ -1,5 +1,5 @@
 // Paired synthetic workload: no frame pacing or real device thermal effects.
-// CHROME=... NODE_PATH=... node qa/render-bench.js [html] [auto|low|medium|high]
+// CHROME=... NODE_PATH=... node qa/render-bench.js [html] [auto|low|medium|high] [weapon id]
 const { chromium } = require('playwright');
 const { pathToFileURL } = require('url');
 const path = require('path');
@@ -18,7 +18,7 @@ const path = require('path');
     await page.goto(pathToFileURL(path.resolve(process.argv[2] || 'dist/index.html')).href + '?autotest');
     await page.evaluate(async () => { await document.fonts.ready; });
     for (const wave of [1, 18]) {
-      const result = await page.evaluate(w => {
+      const result = await page.evaluate(({ w, weapon }) => {
         // Keep the simulation reproducible despite WebAudio's clock and random noise.
         Audio.init();
         for (const key of Object.keys(Audio)) if (typeof Audio[key] === 'function') Audio[key] = () => {};
@@ -36,10 +36,19 @@ const path = require('path');
           Math.random = random; __bot(); G.update(1/60); Input.pressed = {}; G.hitstop = 0;
         }
         for (let i = 0; i < (w === 1 ? 235 : 740); i++) step();
+        // Start from the same wave state for all loadouts.
+        const p = G.player;
+        if (!WEAPON_ORDER.includes(weapon)) throw Error('Unknown weapon '+weapon);
+        p.weapon = weapon; p.owned[weapon] = true;
+        p.ammo[weapon] = playerMag(p,weapon); p.cd = p.reloading = 0;
+        if (weapon === 'minigun') p.spin = 1;
+        let shots = 0;
         const samples = [], sim = [], counts = [], levels = new Set();
         for (let i = 0; i < 150; i++) {
           const t0 = performance.now();
+          const before = p.ammo[weapon];
           step();
+          if (p.ammo[weapon] < before) shots++;
           const t1 = performance.now();
           Math.random = nextPaint; TXQ.length = 0; render(); present();
           const t2 = performance.now();
@@ -53,8 +62,8 @@ const path = require('path');
           return [0.5,0.95].map(k => +a[Math.floor(k*a.length)].toFixed(2));
         }
         if (G.state !== 'play' || G.wave !== w) throw Error('Unexpected scenario');
-        return {wave:w, levels:[...levels], enemies:[Math.min(...counts), Math.max(...counts)], renderMedianP95:ms(samples), simMedianP95:ms(sim)};
-      }, wave);
+        return {wave:w, weapon, shots, levels:[...levels], enemies:[Math.min(...counts), Math.max(...counts)], renderMedianP95:ms(samples), simMedianP95:ms(sim)};
+      }, {w:wave, weapon:process.argv[4] || 'pistol'});
       console.log(JSON.stringify(result));
     }
     if (errors.length) throw Error(errors.join('\n'));

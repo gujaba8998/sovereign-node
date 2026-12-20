@@ -135,7 +135,7 @@ function updateSkills(dt) {
     k.novaT -= dt;
     if (k.novaT <= 0) {
       k.novaT = p.evo.nova ? 2 : Math.max(2.2, 5.2 - S.nova * 0.5); const R2 = 46 + S.nova * 9 + (p.evo.nova ? 34 : 0);
-      FX.ring(p.x, p.y, R2, C.CY2, 0.35); FX.ring(p.x, p.y, R2 * 0.7, C.WHITE, 0.25); FX.flash(p.x, p.y, R2 * 1.6, 'cy', 0.2);
+      FX.ring(p.x, p.y, R2, C.CY2, 0.35, 'nova'); FX.ring(p.x, p.y, R2 * 0.7, C.WHITE, 0.25); FX.flash(p.x, p.y, R2 * 1.6, 'cy', 0.2);
       FX.sparks(p.x, p.y, 4, 18, [C.CY, C.CY2, C.WHITE], 140);
       Audio.osc('triangle', 2400, 300, 0.3, 0.08); Audio.noise(0.3, 0.2, 'highpass', 4000, 1500);
       for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - p.x, (e.y - p.y) / 0.62) < R2 + e.r) { const d = dist(p.x, p.y, e.x, e.y) || 1; hurtEnemy(e, (18 + 8 * S.nova) * p.dmgMult, (e.x - p.x) / d, (e.y - p.y) / d, 160, 'nova'); e.stun = Math.max(e.stun, e.boss ? 0.2 : p.evo.nova ? 2 : 0.7 + S.nova * 0.1); }
@@ -147,13 +147,20 @@ function drawSkills(ctx, t) {
   const p = G.player, S = p.skills, k = p.sk; if (!S || p.dead > 0) return;
   if (S.aura) {
     const R2 = (26 + S.aura * 7) * (p.evo.aura ? 1.5 : 1);
-    ctx.fillStyle = PAL[p.evo.aura ? C.RD2 : C.OR1]; pxRing(ctx, p.x, p.y, R2, 0.62, 2);
-    ctx.fillStyle = PAL[C.OR2]; pxRing(ctx, p.x, p.y, R2 * (0.55 + 0.4 * ((t * 1.5) % 1)), 0.62, 3);
+    Combat.aura(ctx, p, R2, t);
   }
   if (S.orbs) {
     const n = p.evo.orbs ? 6 : S.orbs + 1, r = 24 + S.orbs * 2 + (p.evo.orbs ? 10 : 0);
     for (let i = 0; i < n; i++) {
       const a = k.orbA + i / n * Math.PI * 2, ox = p.x + Math.cos(a) * r, oy = p.y - 4 + Math.sin(a) * r * 0.62;
+      if (p.evo.orbs) {
+        ctx.fillStyle = PAL[C.OR3];
+        const z = Math.floor(t*10+i) % 4;
+        if (z < 2) {
+          ctx.fillRect(Math.round(ox)-4, Math.round(oy)-3, 9, 1);
+          ctx.fillRect(Math.round(ox), Math.round(oy)-7, 1, 9);
+        }
+      }
       if (Visual.level) {
         // Short amber trail marks the direction of orbit without hiding incoming fire.
         ctx.fillStyle = PAL[p.evo.orbs ? C.OR3 : C.BTC];

@@ -117,3 +117,10 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - On the title screen or in the shop, tap **FX** or press **B** to cycle **Auto → High → Medium → Low**. This preference is saved locally under `sovereign-node-quality`. Existing Cold Vault saves keep their keys.
 - Auto starts at Medium on touch and High on desktop. Frame times and swarm size adjust cosmetic effects. Low keeps danger markers, incoming shots and the player outline while cutting decorative particles, reflections and lights.
 - For QA, run `node build.js` then `node qa/visual.js` and `node qa/render-bench.js` with the same Playwright setup as the smoke test. The benchmark reports simulation and drawing times in headless Chrome. Physical phone performance must be checked separately.
+
+## v23 — Combat Effects
+- Each gun has its own muzzle flash, flight path artwork, hit animation and ammo gauge color. Pulse Pistol leaves twin cyan trails. Lightning SMG fires violet forks that chain between enemies. Cold-Storage SG scatters ice shards. Hash Railgun draws mint coils along its piercing beam.
+- Block Bomber shells trail smoke and burst into square fragments. Fee Burner has a blue pilot flame and rolling orange fire. Hash Cannon cycles three barrels and fires gold tracers.
+- EMP sends out a segmented wave. Cold Storage Nova raises ice spikes, Genesis Ring glints and Mempool Inferno throws sparks. Incoming shots stay above the player. Damage, fire rates and save keys are unchanged.
+- A single 768 × 256 sprite sheet holds 124 frames. Up to 24 recent impacts are stored, with 5, 12 or 19 visible at once on Low, Medium or High.
+- Run `node qa/combat.js` after building to exercise touch auto-aim and save a comparison to `dist/arsenal.png`. Use `node qa/render-bench.js dist/index.html auto flamer` to benchmark a specific weapon.
