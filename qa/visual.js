@@ -87,6 +87,14 @@ const assert = require('node:assert/strict');
         }
         if (Object.keys(Light.cone).length !== 2) throw Error('Flashlight cache');
       });
+      // Behind the tallest prop the operator must be cut out (depth) and shown as an x-ray.
+      assert(await page.evaluate(() => {
+        G.start(3); G.banners = []; G.toasts = [];
+        const pr = World.props.filter(q => q.spr && q.spr.h > 50).sort((a, b) => b.spr.h - a.spr.h)[0];
+        Object.assign(G.player, { x: pr.x, y: pr.y - 14 });
+        TXQ.length = 0; render(); present();
+        return RENDER.occluders.length > 0;
+      }));
       for (const stage of [1,2,3,0]) {
         await page.evaluate(i => {
           G.start(i); G.toasts = []; G.wave = i === 0 ? 3 : 9; G.startWave();
@@ -109,6 +117,9 @@ const assert = require('node:assert/strict');
         });
       }
       if (touch) {
+        // A tap may have entered fullscreen; Chromium refuses to resize a fullscreen window.
+        await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+        await page.waitForFunction(() => !document.fullscreenElement);
         await page.setViewportSize({width:412,height:915}); await page.waitForFunction(() => Touch.portrait);
         await page.setViewportSize(viewport); await page.waitForFunction(() => !Touch.portrait);
       }

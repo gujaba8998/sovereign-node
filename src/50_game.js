@@ -330,11 +330,25 @@ function render(alpha) {
   // ---- gather y-sorted drawables
   const L = RENDER.drawList; L.length = 0;
   const inView = (x, y, m = 64) => x > camX - m && x < camX + VW + m && y > camY - m && y < camY + VH + m * 1.5;
+  // Props in front of the operator hide it; Visual.operator cuts them out and shows an x-ray.
+  const occ = RENDER.occluders || (RENDER.occluders = []); occ.length = 0;
+  const live = p.dead <= 0 && G.state === 'play';
+  const occlude = (spr, x, y, flip) => {
+    if (!live || y <= p.y) return;
+    const x0 = Math.round(x) - (flip ? spr.w - spr.ox : spr.ox), y0 = Math.round(y) - spr.oy;
+    if (p.x + 18 > x0 && p.x - 18 < x0 + spr.w && p.y + 4 > y0 && p.y - 40 < y0 + spr.h) occ.push({ spr, x, y, flip });
+  };
   for (const pr of World.props) {
     if (!inView(pr.x, pr.y, 140)) continue;
-    if (pr.type === 'node') { drawNodeProp(pr, t, addDraw); continue; }
+    if (pr.type === 'node') {
+      drawNodeProp(pr, t, addDraw);
+      const N = G.nodes ? G.nodes[pr.nodeIdx] : null;
+      if (N && (N.state === 'alive' || N.state === 'dead') && !(N.buildT > 0)) occlude(N.state === 'dead' ? ATLAS.nodeWreck : ATLAS.props.node, pr.x, pr.y, false);
+      continue;
+    }
     if (!pr.spr) continue;
     const spr = pr.anim ? pr.anim[Math.floor(t * (pr.animRate || 2) + pr.x) % pr.anim.length] : pr.spr;
+    occlude(spr, pr.x, pr.y, pr.flip);
     addDraw(pr.y, g => {
       drawSpr(g, spr, pr.x, pr.y, pr.flip);
     }, g => {
@@ -441,7 +455,7 @@ function render(alpha) {
     const k = r.t / r.life; ctx.fillStyle = PAL[k < 0.4 ? C.WHITE : r.col];
     pxRing(ctx, r.x, r.y, r.max * easeOut(k), 0.62, k > 0.6 ? 2 : 0);
   }
-  Visual.operator(ctx, p, t);
+  Visual.operator(ctx, p, t, occ);
   // muzzle flash
   if (p.muzzle > 0 && p.dead <= 0) { const [mx, my] = muzzlePos(p); drawSpr(ctx, ATLAS.fx.flash[WEAPONS[p.weapon].fx][Math.floor(t * 60) % 2], mx, my); }
   for (const b of G.proj) if (b.owner === 'e' && inView(b.x, b.y - b.z, 16)) drawProjGlow(ctx, b);

@@ -159,7 +159,7 @@ const Visual = {
     g.transform(p.flip ? -1 : 1, 0, -dx / 25, -dy / 25, 0, 0);
     g.drawImage(spriteShade(s), -s.ox, -s.oy); g.restore();
   },
-  operator(g, p, t) {
+  operator(g, p, t, occ) {
     if (p.dead > 0 || G.state !== 'play') return;
     const s = playerFrame(p), mask = p.flip ? s.xf : s.xc;
     const x = Math.round(p.x), y = Math.round(p.y);
@@ -177,11 +177,18 @@ const Visual = {
     }
     const kick = p.recoil > 1.5 ? -Math.sign(Math.cos(p.aim)) : 0;
     const blink = p.inv > 0 && p.inv < 1.9 && Math.floor(t * 20) % 2 === 0 && p.flash <= 0;
-    g.globalAlpha = 0.85;
-    g.drawImage(rim, x + kick - (p.flip ? s.w - s.ox : s.ox) - 2, y - s.oy - 2);
-    g.globalAlpha = blink ? 0.47 : 1;
-    drawPlayer(g, p, false); drawPlayer(g, p, true);
-    g.globalAlpha = 1;
+    const sx = x - (p.flip ? s.w - s.ox : s.ox);
+    const draw = h => {
+      h.globalAlpha = 0.85; h.drawImage(rim, sx + kick - 2, y - s.oy - 2);
+      h.globalAlpha = blink ? 0.47 : 1;
+      drawPlayer(h, p, false); drawPlayer(h, p, true);
+      h.globalAlpha = 1;
+    };
+    if (occ && occ.length) this.occluded(g, x, y, occ, draw, h => {
+      h.globalAlpha = 0.85; h.drawImage(rim, sx + kick - 2, y - s.oy - 2);
+      h.globalAlpha = 0.5; h.drawImage(mask, sx + kick, y - s.oy); h.globalAlpha = 1;
+    });
+    else draw(g);
     if (G.wave === 0 && G.banners.length) return;
     const cy = y - 32 + Math.round(Math.sin(t * 4));
     for (let i = 0; i < 4; i++) {
@@ -190,6 +197,22 @@ const Visual = {
     for (let i = 0; i < 4; i++) {
       g.fillStyle = PAL[i ? C.CY : C.CY2]; g.fillRect(x - 4 + i, cy + i, 9 - i * 2, 1);
     }
+  },
+  // The operator is drawn after lighting so it stays readable. Cut away the parts that
+  // a prop in front would cover, and show those parts as a faint x-ray silhouette.
+  occluded(g, x, y, occ, draw, xray) {
+    const W = 80, H = 72, ox = x - 40, oy = y - 58;
+    const B = this.occBuf || (this.occBuf = [0, 1, 2].map(() => mkCanvas(W, H)));
+    for (const [, h] of B) {
+      h.setTransform(1, 0, 0, 1, 0, 0); h.globalCompositeOperation = 'source-over'; h.globalAlpha = 1;
+      h.clearRect(0, 0, W, H); h.setTransform(1, 0, 0, 1, -ox, -oy);
+    }
+    const [[body, b], [cover, m], [ghost, xr]] = B;
+    for (const o of occ) drawSpr(m, o.spr, o.x, o.y, o.flip);
+    draw(b); xray(xr);
+    b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'destination-out'; b.drawImage(cover, 0, 0);
+    xr.setTransform(1, 0, 0, 1, 0, 0); xr.globalCompositeOperation = 'destination-in'; xr.drawImage(cover, 0, 0);
+    g.drawImage(body, ox, oy); g.globalAlpha = 0.75; g.drawImage(ghost, ox, oy); g.globalAlpha = 1;
   },
   pops(g, cx, cy) {
     const seen = [], max = 5 + this.level * 3;

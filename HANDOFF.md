@@ -58,6 +58,7 @@ Notes that are easy to get wrong:
 | v20 | 9444633 | Owner beat wave 21 first try (too easy, helpers carried) and saw stutter with many enemies + lightning + melee on Windows. Spatial hashing, max 150 alive, max 3 sim steps/frame, light budget, XP merge. Waves 15-21 harder, final boss 2.8x HP, helpers only odd waves for 16 s, nerfed P'Ped/P'Chit, Tum cooldown 150 s. |
 | v21 | c6be378 | Mor Ek (armour drill). |
 | v22 | Visual Remaster | Eight facings, rotor drone, dynamic lighting, clearer telegraphs, cached mobile controls, Auto / High / Medium / Low in the title and terminal. |
+| v22.1 | Depth fix | The operator is drawn after lighting for readability, so props in front now cut it out and show a cyan x-ray silhouette (v21 behaviour restored). `qa/visual.js` exits fullscreen before the rotation check and asserts occlusion. |
 
 Systems that were removed on purpose (don't bring back without asking): pre-run helper select screen (replaced by Helper
 Beacons; `openCrewSel` now just starts the run), Tum on a fixed even-wave schedule, bleeped P'Chit catchphrase.

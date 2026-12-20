@@ -117,3 +117,4 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - On the title screen or in the shop, tap **FX** or press **B** to cycle **Auto → High → Medium → Low**. This preference is saved locally under `sovereign-node-quality`. Existing Cold Vault saves keep their keys.
 - Auto starts at Medium on touch and High on desktop. Frame times and swarm size adjust cosmetic effects. Low keeps danger markers, incoming shots and the player outline while cutting decorative particles, reflections and lights.
 - For QA, run `node build.js` then `node qa/visual.js` and `node qa/render-bench.js` with the same Playwright setup as the smoke test. The benchmark reports simulation and drawing times in headless Chrome. Physical phone performance must be checked separately.
+- Walking behind a statue, building or node hides the operator again and shows a cyan x-ray silhouette instead of drawing it on top.
