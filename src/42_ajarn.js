@@ -1,7 +1,7 @@
 'use strict';
 // ============================================================================
 // AJARN TUM — friendly Thai Bitcoin educator NPC (appears with his consent,
-// nickname only). Drops in every other wave, fights with laser eyes and leaves
+// nickname only). Arrives during a crisis, fights with laser eyes and leaves
 // a special item.
 // ============================================================================
 const TUM_LINES = ['STAY HUMBLE, STACK SATS!', 'NOT YOUR KEYS, NOT YOUR COINS', 'HODL THE LINE!', 'FIX THE MONEY, FIX THE WORLD', '21 MILLION. NEVER MORE.', 'LOW TIME PREFERENCE WINS', 'TICK TOCK, NEXT BLOCK', 'RUN YOUR OWN NODE!'];
@@ -93,7 +93,7 @@ function tumArrive(c) {
   const gate = World.gates.reduce((a, g) => dist(g.ex, g.ey, ax, ay) < dist(a.ex, a.ey, ax, ay) ? g : a);
   G.tum = { x: ax + 18, y: ay + 6, gate, state: 'help', t: 0, shotT: 0.3, flip: true, moving: false, gave: false, line: null, lineT: 0, rescue: c ? (nodeIn ? 'node' : 'player') : null };
   // arrival burst: stun and push back hostiles around the one in danger
-  FX.ring(ax, ay, 90, C.OR2, 0.5); FX.ring(ax, ay, 60, C.RD2, 0.4); FX.shake(0.4);
+  CrewFX.emit('tum',ax,ay-13,.82,1.36); FX.shake(0.4);
   for (const e of G.enemies) { const d = dist(e.x, e.y, ax, ay); if (d < 90) { e.stun = Math.max(e.stun, e.boss ? 0.4 : 2); if (!e.boss && d > 1) { e.x += (e.x - ax) / d * 14; e.y += (e.y - ay) / d * 14; } } }
   G.toast(c ? 'AJARN TUM TO THE RESCUE!' : 'AJARN TUM HAS ARRIVED TO HELP!', C.OR3, 3);
   Audio.osc('triangle', 660, 990, 0.12, 0.08); Audio.osc('triangle', 990, 1320, 0.12, 0.08, Audio.sfx, 0.12);
@@ -122,10 +122,10 @@ function updateTum(dt) {
     T.shotT -= dt;
     if (T.shotT <= 0) {
       let best = null, bd = 170 * 170; for (const e of G.enemies) { if (e.dead || !e.entered) continue; const q = dist2(e.x, e.y, T.x, T.y); if (q < bd) { bd = q; best = e; } }
-      if (best) { T.shotT = 0.75; laserEye(T.x + (T.flip ? 1 : -1), T.y - 23, best, 34 * (1 + G.wave * 0.08), 'tum'); T.flip = best.x < T.x; }
+      if (best) { T.shotT = 0.75; CrewFX.cast(T); laserEye(T.x + (T.flip ? 1 : -1), T.y - 23, best, 34 * (1 + G.wave * 0.08), 'tum'); T.flip = best.x < T.x; }
       else T.shotT = 0.3;
     }
-    if (T.t > (T.rescue ? 3 : 9) && !T.gave) { T.gave = true; const kind = T.rescue === 'node' ? 'hodl' : T.rescue === 'player' ? 'pill' : pick(Object.keys(TUM_GIFTS)); G.gift = { kind, x: clamp(T.x + (T.flip ? -14 : 14), 20, WORLD - 20), y: T.y + 4, t: 0 }; tumSay('TAKE THIS: ' + TUM_GIFTS[kind].name + '!'); FX.ring(G.gift.x, G.gift.y, 18, C.OR3, 0.4); Audio.levelUp ? Audio.levelUp() : Audio.osc('triangle', 880, 1760, 0.2, 0.08); }
+    if (T.t > (T.rescue ? 3 : 9) && !T.gave) { T.gave = true; const kind = T.rescue === 'node' ? 'hodl' : T.rescue === 'player' ? 'pill' : pick(Object.keys(TUM_GIFTS)); G.gift = { kind, x: clamp(T.x + (T.flip ? -14 : 14), 20, WORLD - 20), y: T.y + 4, t: 0 }; tumSay('TAKE THIS: ' + TUM_GIFTS[kind].name + '!'); CrewFX.emit('nova',G.gift.x,G.gift.y-9,.44,1.27); Audio.levelUp ? Audio.levelUp() : Audio.osc('triangle', 880, 1760, 0.2, 0.08); }
     if (T.t > 24) { T.state = 'leave'; tumSay(pick(['SEE YOU AT THE NEXT BLOCK!', 'KEEP STACKING!', 'HODL ON, FRIEND!'])); }
   }
   if (T.state === 'leave' && d < 8) G.tum = null;
@@ -157,14 +157,14 @@ function updateGifts(dt) {
     else if (g.kind === 'hodl') { G.hodlT = 15; for (const N of G.nodes) if (N.state === 'alive') N.shield = N.maxShield; }
     else if (g.kind === 'pill') { p.hp = p.maxhp; gainXP(Math.max(0, xpNeed(p.lvl) - p.xp) + 1); }
     else { const s = 100 + 25 * G.wave; G.sats += s; for (let i = 0; i < 8; i++) FX.part({ x: g.x, y: g.y, z: 6, vx: rnd(-50, 50), vy: rnd(-30, 30), vz: rnd(40, 90), g: 200, life: 0.8, max: 0.8, col: C.BTC, em: true }); }
-    G.banner(info.name, info.desc, info.col, 2.4); FX.ring(g.x, g.y, 30, info.col, 0.4); Audio.waveStart ? Audio.waveStart() : 0;
+    G.banner(info.name, info.desc, info.col, 2.4); CrewFX.emit('tum',p.x,p.y-16,.67); Audio.waveStart ? Audio.waveStart() : 0;
     G.gift = null;
   }
 }
 function drawTumWorld(addDraw, shadows, t) {
   const T = G.tum;
   if (T) {
-    const s = T.moving ? ATLAS.tum.walk[Math.floor(t * 8) % 4] : ATLAS.tum.idle[Math.floor(t * 2) % 2];
+    const s=CrewFX.sprite(T,'tum',t);
     shadows.push([T.x, T.y, 6]);
     addDraw(T.y, g => drawSpr(g, s, T.x, T.y, T.flip), g => drawSprE(g, s, T.x, T.y, T.flip), true);
   }
@@ -172,18 +172,12 @@ function drawTumWorld(addDraw, shadows, t) {
   if (gf) { const s = ATLAS.tum.gift[gf.kind][Math.floor(t * 4) % 2], bob = Math.round(Math.sin(t * 4) * 2); shadows.push([gf.x, gf.y, 5]); addDraw(gf.y, g => drawSpr(g, s, gf.x, gf.y - 4 - bob), g => drawSprE(g, s, gf.x, gf.y - 4 - bob), false); }
 }
 function drawTumFx(ctx, t) { // world space, after sprites
-  if (G.lasers) for (const l of G.lasers) { ctx.fillStyle = PAL[C.RD]; pxLine(ctx, l.x0, l.y0 + 1, l.x1, l.y1 + 1); ctx.fillStyle = PAL[Math.floor(t * 30) % 2 ? C.RD2 : C.WHITE]; pxLine(ctx, l.x0, l.y0, l.x1, l.y1); }
   const T = G.tum;
-  if (T) text(ctx, 'AJARN TUM', T.x, Math.round(T.y) - 40, C.OR2, 'c');
+  if (T) CrewFX.label(ctx,T,'tum');
   if (G.gift) { const k = TUM_GIFTS[G.gift.kind]; if (Math.floor(t * 3) % 2) text(ctx, k.name, G.gift.x, G.gift.y - 26, k.col, 'c'); }
 }
-function drawTumHUD(ctx, t) {
-  const tk = G.tumTalk; if (!tk) return;
-  const w = 210, x = Math.round(VW / 2 - w / 2), y = G.boss && !G.boss.dead ? VH - 112 : VH - 80, a = Math.min(1, tk.t * 3);
-  ctx.globalAlpha = a; panel(ctx, x, y, w, 34, C.OR2, C.K, 0.9);
-  ctx.drawImage(ATLAS.tum.port[Math.floor(t * 4) % 2], x + 2, y + 2);
-  text(ctx, 'AJARN TUM', x + 37, y + 6, C.OR2); text(ctx, tk.msg, x + 37, y + 18, C.WHITE);
-  ctx.globalAlpha = 1;
+function drawTumHUD(ctx,t) {
+  if(G.tumTalk) CrewFX.dialogue(ctx,t,G.tumTalk,'tum',79);
 }
 function tumLights(L) {
   if (G.lasers) for (const l of G.lasers) L((l.x0 + l.x1) / 2, (l.y0 + l.y1) / 2, 40, 'rd', 0.8);

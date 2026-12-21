@@ -65,6 +65,7 @@ There is no bundler, no npm dependencies, no modules: every file shares one glob
 | `49j_store.js` | Shop and vault layout, selection, purchase and receipt |
 | `49k_hud.js` | Operator, wave, boss, wallet, weather and node instruments |
 | `49l_sound_room.js` | V27 previews and separate effects and music levels (J from title) |
+| `49m_crew_art.js`, `49n_crew_fx.js` | V28 baked support effects, cast poses, status art, dialogue and beacon cards |
 | `50_game.js` | `G` game state machine, main loop, render passes, shop inventory, `setupAutotest()` |
 
 ## Adding a helper character (most common task)
@@ -72,6 +73,7 @@ There is no bundler, no npm dependencies, no modules: every file shares one glob
 Copy `src/44c_ek.js` as `src/44d_<id>.js` and change:
 1. `CREW.<id> = { name, col, lines, bye }` and `CREW_ORDER.push('<id>')`.
 2. A `paint<Id>(f, walk)` sprite function + `bake<Id>()`; add `bake<Id>()` to `bakeAtlas()` at the end of `src/10_atlas.js`.
+   Add its accent and frame strip to `CrewArt` and its pose painter to `CrewFX.bake()`. Trigger short effects with `CrewFX.emit()` when the ability resolves.
 3. `HELPERS.push({ id, name, col, role: [two short lines], port, idle })`.
 4. A `<id>Help(K, dt)` behaviour and a dispatch line in the helper update in `src/43_crew.js` (search `K.id === 'ek'`).
 5. Thai strings for the lines and role text in `src/02_th.js`.
@@ -93,6 +95,8 @@ NODE_PATH=$(npm root -g) node qa/menus.js             # HUD, store, vault, purch
 NODE_PATH=$(npm root -g) node qa/audio.js             # Sound Room, persistence, mixer, scene transitions and silent fallback
 NODE_PATH=$(npm root -g) node qa/score.js             # rendered PCM for all districts and intensities, WAV=1 exports excerpts
 NODE_PATH=$(npm root -g) node qa/audio-bench.js       # touch, storm, boss, wave 18 and active audio clock
+NODE_PATH=$(npm root -g) node qa/crew.js              # six visitors, both FX tiers, rescue overlap and pool reset
+NODE_PATH=$(npm root -g) CREW=jakk node qa/audio-bench.js # touch frame time with a visitor and emergency support
 NODE_PATH=$(npm root -g) node qa/render-bench.js       # synthetic touch workload, median and p95 in ms
 ```
 Needs Playwright with a Chromium (`npm i -g playwright && npx playwright install chromium`, or set `CHROME=/path/to/chrome`). `?autotest` exposes `window.__sn` (`G`, `World`, `PERF`, `ATLAS`, `Input`) and `window.__autobot(true)` (aim-bot with god-mode). The script fails on any page error.

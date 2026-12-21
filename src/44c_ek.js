@@ -55,18 +55,14 @@ function ekHelp(K, dt) {
     const s = (e.boss ? 1e6 : 0) + (e.maxhp || e.hp) - d * 0.2; if (s > bs) { bs = s; best = e; }
   }
   if (!best) { K.cd = 0.3; return; }
-  K.cd = 1.6; K.flip = best.x < K.x;
+  K.cd = 1.6; CrewFX.cast(K); K.flip = best.x < K.x;
   best.exposed = EXPOSE_T;
   hurtEnemy(best, 18 * (1 + G.wave * 0.08), 0, 0, 0, 'crew');
-  (G.ekBeams || (G.ekBeams = [])).push({ x0: K.x + (K.flip ? -2 : 18) - 10, y0: K.y - 21, e: best, t: 0.18 });
-  FX.pop(best.x, best.y - (best.boss ? 50 : 24), 'ARMOUR OFF!', C.CY2); FX.sparks(best.x, best.y - 10, 8, 10, [C.WHITE, C.CY2, C.PALE], 90);
+  G.ekBeams.push({ x0: K.x + (K.flip ? -14 : 14), y0: K.y - 20, e: best, t: 0.27 });
+  CrewFX.emit('ek',best.x,CrewFX.targetY(best),.58);
+  FX.pop(best.x, CrewFX.targetY(best) - (best.boss ? 42 : 33), 'ARMOUR OFF!', C.CY2); FX.sparks(best.x, best.y - 10, 8, 10, [C.WHITE, C.CY2, C.PALE], 90);
   Audio.osc('sawtooth', 2400, 3200, 0.18, 0.03); Audio.osc('square', 1200, 1600, 0.12, 0.02, Audio.sfx, 0.05);
 }
 function ekTick(e, dt) { if (e.exposed > 0) e.exposed -= dt; }
 const ekDmgMult = e => (e.exposed > 0 ? EXPOSE_MULT : 1);
 function updateEkFx(dt) { if (G.ekBeams && G.ekBeams.length) { for (const b of G.ekBeams) b.t -= dt; G.ekBeams = G.ekBeams.filter(b => b.t > 0); } }
-function drawEkFx(ctx, t) {
-  for (const b of G.ekBeams || []) { ctx.fillStyle = PAL[Math.floor(t * 30) % 2 ? C.WHITE : C.CY2]; pxLine(ctx, Math.round(b.x0), Math.round(b.y0), Math.round(b.e.x), Math.round(b.e.y - 10)); }
-  // cracked-armour marker over exposed hostiles
-  if (Math.floor(t * 4) % 2) for (const e of G.enemies) if (e.exposed > 0 && !e.dead) { const y = Math.round(e.y - (e.boss ? 46 : e.r * 2 + 14)), x = Math.round(e.x); ctx.fillStyle = PAL[C.K]; ctx.fillRect(x - 2, y - 1, 5, 5); ctx.fillStyle = PAL[C.CY2]; ctx.fillRect(x - 1, y, 3, 3); ctx.fillStyle = PAL[C.K]; ctx.fillRect(x, y, 1, 2); }
-}

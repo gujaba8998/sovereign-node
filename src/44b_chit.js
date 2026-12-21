@@ -57,14 +57,14 @@ function chitHelp(K, dt) {
   K.cd -= dt;
   if (K.cd <= 0) { // flick a bottle cap
     const e = nearestEnemy(K.x, K.y, 170);
-    if (e) { K.cd = 0.7; K.flip = e.x < K.x; const a = Math.atan2(e.y - 8 - (K.y - 16), e.x - K.x); G.caps.push({ x: K.x, y: K.y - 16, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, life: 0.9, spin: 0 }); Audio.osc('square', 1800, 900, 0.04, 0.03); }
+    if (e) { K.cd = 0.7; CrewFX.cast(K); K.flip = e.x < K.x; const a = Math.atan2(e.y - 8 - (K.y - 16), e.x - K.x); G.caps.push({ x: K.x, y: K.y - 16, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, life: 0.9, spin: 0 }); Audio.osc('square', 1800, 900, 0.04, 0.03); }
     else K.cd = 0.3;
   }
-  if (K.t > 8 && !K.gave) { K.gave = true; G.pint = { x: clamp(K.x + (K.flip ? -14 : 14), 20, WORLD - 20), y: K.y + 4, t: 0 }; crewSay('HAVE A PINT, ON THE HOUSE!'); FX.ring(G.pint.x, G.pint.y, 18, C.OR3, 0.4); }
+  if (K.t > 8 && !K.gave) { K.gave = true; G.pint = { x: clamp(K.x + (K.flip ? -14 : 14), 20, WORLD - 20), y: K.y + 4, t: 0 }; crewSay('HAVE A PINT, ON THE HOUSE!'); CrewFX.emit('fizz',G.pint.x,G.pint.y-14,.62); }
   if (!K.cheered && p.dead <= 0 && dist(K.x, K.y, p.x, p.y) < 26) {
     K.cheered = true; p.hp = Math.min(p.maxhp, p.hp + p.maxhp * 0.25);
     G.pShield = { hp: 40 + G.wave * 3, max: 40 + G.wave * 3, t: 60 };
-    FX.pop(p.x, p.y - 34, 'CHEERS!', C.OR3); FX.ring(p.x, p.y - 8, 26, C.OR3, 0.4); FX.sparks(p.x, p.y - 22, 10, 12, [C.WHITE, C.OR3, C.PALE], 70);
+    FX.pop(p.x, p.y - 34, 'CHEERS!', C.OR3); CrewFX.cast(K); CrewFX.emit('chit',(K.x+p.x)/2,p.y-24,.7); FX.sparks(p.x, p.y - 22, 10, 12, [C.WHITE, C.OR3, C.PALE], 70);
     crewSay(CHIT_CATCH); Audio.osc('triangle', 1760, 1760, 0.15, 0.07); Audio.osc('triangle', 2350, 2350, 0.2, 0.05, Audio.sfx, 0.06);
   }
 }
@@ -74,28 +74,21 @@ function updateChitFx(dt) {
   if (G.pShield) { G.pShield.t -= dt; if (G.pShield.t <= 0 || G.pShield.hp <= 0) G.pShield = null; }
   for (const c of G.caps) {
     c.life -= dt; c.x += c.vx * dt; c.y += c.vy * dt; c.spin += dt * 20;
-    for (const e of G.enemies) { if (e.dead || !e.entered) continue; if (dist2(e.x, e.y - 8, c.x, c.y) < (e.r + 4) * (e.r + 4)) { hurtEnemy(e, 26 * (1 + G.wave * 0.08), c.vx / 260, c.vy / 260, 90, 'crew'); FX.sparks(c.x, c.y, 4, 8, [C.OR3, C.WHITE], 80); c.life = 0; break; } }
+    for (const e of G.enemies) { if (e.dead || !e.entered) continue; if (dist2(e.x, e.y - 8, c.x, c.y) < (e.r + 4) * (e.r + 4)) { hurtEnemy(e, 26 * (1 + G.wave * 0.08), c.vx / 260, c.vy / 260, 90, 'crew'); CrewFX.emit('nova',c.x,c.y,.28); FX.sparks(c.x, c.y, 4, 8, [C.OR3, C.WHITE], 80); c.life = 0; break; } }
   }
   if (G.caps.length) G.caps = G.caps.filter(c => c.life > 0);
   const g = G.pint;
-  if (g) { g.t += dt; if (g.t > 40) G.pint = null; else if (p.dead <= 0 && dist(p.x, p.y, g.x, g.y) < 16) { G.beerT = 45; G.banner('CRAFT PINT', '+20% ATTACK FOR 45S', C.OR2, 2.4); FX.ring(g.x, g.y, 30, C.OR2, 0.4); Audio.osc('triangle', 660, 990, 0.15, 0.08); G.pint = null; } }
+  if (g) { g.t += dt; if (g.t > 40) G.pint = null; else if (p.dead <= 0 && dist(p.x, p.y, g.x, g.y) < 16) { G.beerT = 45; G.banner('CRAFT PINT', '+20% ATTACK FOR 45S', C.OR2, 2.4); CrewFX.emit('chit',p.x,p.y-23,.58,.86); Audio.osc('triangle', 660, 990, 0.15, 0.08); G.pint = null; } }
 }
 // damage bonus: the best of P'Ped's blessing and the pint, never both
 function crewDmgMult() { return Math.max(G.dharmaT > 0 ? 1.25 : 1, G.beerT > 0 ? 1.2 : 1); }
-function shieldAbsorb(dmg) { const S = G.pShield; if (!S || dmg <= 0) return dmg; const a = Math.min(S.hp, dmg); S.hp -= a; FX.ring(G.player.x, G.player.y - 10, 14, C.OR3, 0.2); return dmg - a; }
+function shieldAbsorb(dmg) { const S = G.pShield; if (!S || dmg <= 0) return dmg; const a = Math.min(S.hp, dmg); S.hp -= a; if(a>0) CrewFX.emit('guard',G.player.x,G.player.y-11,.24,1.23); return dmg - a; }
 function drawChitWorld(addDraw, shadows, t) {
   const g = G.pint; if (!g) return;
   const s = ATLAS.pint[Math.floor(t * 4) % 2], bob = Math.round(Math.sin(t * 4) * 2);
   shadows.push([g.x, g.y, 4]); addDraw(g.y, x => drawSpr(x, s, g.x, g.y - 4 - bob), x => drawSprE(x, s, g.x, g.y - 4 - bob), false);
 }
 function drawChitFx(ctx, t) {
-  for (const c of G.caps) { ctx.fillStyle = PAL[Math.floor(c.spin) % 2 ? C.OR3 : C.SL5]; ctx.fillRect(Math.round(c.x) - 1, Math.round(c.y) - 1, 3, 2); }
   if (G.pint && Math.floor(t * 3) % 2) text(ctx, 'CRAFT PINT', G.pint.x, G.pint.y - 24, C.OR2, 'c');
   const K = G.crew; if (K && K.id === 'chit' && K.state === 'help' && !K.cheered && Math.floor(t * 2) % 2) text(ctx, 'CLINK!', K.x, Math.round(K.y) - 50, C.OR3, 'c');
-  const p = G.player;
-  if (G.pShield && p.dead <= 0) { // amber ring under the player
-    const k = G.pShield.hp / G.pShield.max; ctx.fillStyle = PAL[C.OR3]; ctx.globalAlpha = 0.35 + 0.4 * k;
-    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + t; ctx.fillRect(Math.round(p.x + Math.cos(a) * 9), Math.round(p.y - 2 + Math.sin(a) * 4), 1, 1); }
-    ctx.globalAlpha = 1;
-  }
 }

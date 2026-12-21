@@ -10,7 +10,7 @@ const { chromium } = require('playwright'), path = require('path'), { pathToFile
     await page.waitForFunction(()=>window.__sn && window.__sn.Quality);
     await page.keyboard.press('Shift');
     await page.waitForFunction(()=>Audio.ctx?.state==='running' && Music.step>0);
-    await page.evaluate(()=>{
+    await page.evaluate(crew=>{
       G.start(0); G.wave=17; G.epoch=5; G.startWave(); __autobot(true);
       Object.assign(G.player.skills,{orbs:4,bolt:4,nova:4,aura:4});
       G.buddy={t:0,cd:0,x:G.player.x,y:G.player.y};DayNight.tod=.89;
@@ -21,7 +21,12 @@ const { chromium } = require('playwright'), path = require('path'), { pathToFile
       const q=spawnEnemy('quantum',{sx:x,sy:y,ex:x,ey:y},false);
       Object.assign(q,{x,y,entered:true,hp:q.maxhp*0.25,phase:3,state:'interfere',st:2.4,k:0});
       p.owned.minigun=true; p.weapon='minigun'; p.ammo.minigun=140; p.spin=1;
-    });
+      if(crew) {
+        const gate=World.gates[0];
+        G.crew={id:crew,x:p.x+26,y:p.y+9,gate,state:'help',t:0,cd:.1,flip:false,moving:false,chompT:0};
+        tumArrive('player');
+      }
+    },process.env.CREW||'');
     await page.waitForFunction(()=>Music.mode==='boss');
     const info=await page.evaluate(async()=>{
       const frames=[], populations=[], trace=[];
@@ -39,11 +44,11 @@ const { chromium } = require('playwright'), path = require('path'), { pathToFile
       frames.sort((a,b)=>a-b);
       return {audioSeconds:+(Audio.t-audioStart).toFixed(2),state:Audio.ctx.state,mode:Music.mode,
         fps:+(frames.length*1000/(last-start)).toFixed(2),trace,populations,
-        wave:G.wave,boss:G.boss?.type,quality:Quality.mode,
+        wave:G.wave,boss:G.boss?.type,quality:Quality.mode,helper:G.crew?.id,rescue:!!G.tum,
         frameP95:+frames[Math.floor(frames.length*.95)].toFixed(2)};
     });
     console.log(process.argv[2]||'dist/index.html',info);
-    if(errors.length || info.state!=='running' || info.audioSeconds<10 || info.mode!=='boss')
+    if((process.env.CREW && (info.helper!==process.env.CREW || !info.rescue)) || errors.length || info.state!=='running' || info.audioSeconds<10 || info.mode!=='boss')
       throw Error('Expected an active boss mix. '+errors.join(', '));
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -6,7 +6,7 @@ TH_DICT = {
   'FX: AUTO': 'ภาพ: อัตโนมัติ', 'FX: HIGH': 'ภาพ: สูง',
   'FX: MEDIUM': 'ภาพ: กลาง', 'FX: LOW': 'ภาพ: ประหยัด',
   'SHIELD': 'โล่', 'MAIN': 'หลัก', 'NODE': 'โหนด',
-  'V27 DISTRICT BEATS': 'V27 เสียงแห่งสมรภูมิ',
+  'V28 CREW SIGNATURES': 'V28 พลังผู้ช่วย',
   'AUDIO': 'เสียง', 'SOUND ROOM': 'ห้องฟังเสียง', 'MUSIC': 'เพลง', 'EFFECTS': 'เอฟเฟกต์',
   'SCORES': 'เพลงประจำด่าน', 'FOES': 'ศัตรู', 'BOSSES': 'บอส', 'REST': 'พักระหว่างเวฟ',
   'COMBAT': 'ต่อสู้', 'BOSS FIGHT': 'สู้บอส', 'ALERT': 'เสียงเตือน', 'DEFEAT': 'ถูกกำจัด',

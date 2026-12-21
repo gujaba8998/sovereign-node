@@ -160,3 +160,11 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - Set music and effects independently with the minus and plus buttons. Settings are stored on this browser. M or the M/X button during a run toggles music and keeps the last nonzero volume.
 - Bangkok uses a wooden mallet melody and syncopated drums, Tokyo pairs plucked strings with deep drums, San Salvador has marimba and conga, and New York has a swung brass riff and backbeat. The four original scores follow the selected district, combat intensity and boss encounters.
 - Each of the seven weapons has its own shot. Hostile cues follow screen position in stereo. Boss introductions briefly lower the music. All sounds are generated locally after the first interaction. The game still works without audio support.
+
+## v28 - Crew Signatures
+
+- The five Helper Beacon visitors and Ajarn Tum each have new casting poses and effects. The cards show each visitor in action. Portraits and dialogue sit below the player instruments so the centre stays clear when two friends are on screen.
+- Look for P'Ped's pink lotus and rising healing marks on repaired nodes. Jakk GD leaves violet nets over slowed enemies. Piranya trails a blue wake and snaps a pair of luminous jaws shut on impact.
+- P'Chit throws spinning caps. The amber shield has a row of ten segments that show its remaining strength. Mor Ek drills with a mint helix. The cracked shield and countdown identify exposed targets.
+- Ajarn Tum still arrives automatically in a crisis. Gold wings mark the rescue, twin rays follow his laser and a lock marks each protected node during HODL Shield. Recruitment, cooldowns and combat values are unchanged.
+- Quality Auto reduces decorative work during swarms. Enemy warnings, hostile projectiles and the player remain above the helper effects. For a controlled touch check, run `node qa/crew.js` with Playwright. Set `SHOTS=1` for close-ups or `REPLAY=1` for six frame strips.

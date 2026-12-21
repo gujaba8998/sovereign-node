@@ -274,7 +274,7 @@ TH_DICT = {
   'FX: AUTO': 'ภาพ: อัตโนมัติ', 'FX: HIGH': 'ภาพ: สูง',
   'FX: MEDIUM': 'ภาพ: กลาง', 'FX: LOW': 'ภาพ: ประหยัด',
   'SHIELD': 'โล่', 'MAIN': 'หลัก', 'NODE': 'โหนด',
-  'V27 DISTRICT BEATS': 'V27 เสียงแห่งสมรภูมิ',
+  'V28 CREW SIGNATURES': 'V28 พลังผู้ช่วย',
   'AUDIO': 'เสียง', 'SOUND ROOM': 'ห้องฟังเสียง', 'MUSIC': 'เพลง', 'EFFECTS': 'เอฟเฟกต์',
   'SCORES': 'เพลงประจำด่าน', 'FOES': 'ศัตรู', 'BOSSES': 'บอส', 'REST': 'พักระหว่างเวฟ',
   'COMBAT': 'ต่อสู้', 'BOSS FIGHT': 'สู้บอส', 'ALERT': 'เสียงเตือน', 'DEFEAT': 'ถูกกำจัด',
@@ -3718,7 +3718,7 @@ function maybeSurge(G) {
 'use strict';
 // ============================================================================
 // AJARN TUM — friendly Thai Bitcoin educator NPC (appears with his consent,
-// nickname only). Drops in every other wave, fights with laser eyes and leaves
+// nickname only). Arrives during a crisis, fights with laser eyes and leaves
 // a special item.
 // ============================================================================
 const TUM_LINES = ['STAY HUMBLE, STACK SATS!', 'NOT YOUR KEYS, NOT YOUR COINS', 'HODL THE LINE!', 'FIX THE MONEY, FIX THE WORLD', '21 MILLION. NEVER MORE.', 'LOW TIME PREFERENCE WINS', 'TICK TOCK, NEXT BLOCK', 'RUN YOUR OWN NODE!'];
@@ -3810,7 +3810,7 @@ function tumArrive(c) {
   const gate = World.gates.reduce((a, g) => dist(g.ex, g.ey, ax, ay) < dist(a.ex, a.ey, ax, ay) ? g : a);
   G.tum = { x: ax + 18, y: ay + 6, gate, state: 'help', t: 0, shotT: 0.3, flip: true, moving: false, gave: false, line: null, lineT: 0, rescue: c ? (nodeIn ? 'node' : 'player') : null };
   // arrival burst: stun and push back hostiles around the one in danger
-  FX.ring(ax, ay, 90, C.OR2, 0.5); FX.ring(ax, ay, 60, C.RD2, 0.4); FX.shake(0.4);
+  CrewFX.emit('tum',ax,ay-13,.82,1.36); FX.shake(0.4);
   for (const e of G.enemies) { const d = dist(e.x, e.y, ax, ay); if (d < 90) { e.stun = Math.max(e.stun, e.boss ? 0.4 : 2); if (!e.boss && d > 1) { e.x += (e.x - ax) / d * 14; e.y += (e.y - ay) / d * 14; } } }
   G.toast(c ? 'AJARN TUM TO THE RESCUE!' : 'AJARN TUM HAS ARRIVED TO HELP!', C.OR3, 3);
   Audio.osc('triangle', 660, 990, 0.12, 0.08); Audio.osc('triangle', 990, 1320, 0.12, 0.08, Audio.sfx, 0.12);
@@ -3839,10 +3839,10 @@ function updateTum(dt) {
     T.shotT -= dt;
     if (T.shotT <= 0) {
       let best = null, bd = 170 * 170; for (const e of G.enemies) { if (e.dead || !e.entered) continue; const q = dist2(e.x, e.y, T.x, T.y); if (q < bd) { bd = q; best = e; } }
-      if (best) { T.shotT = 0.75; laserEye(T.x + (T.flip ? 1 : -1), T.y - 23, best, 34 * (1 + G.wave * 0.08), 'tum'); T.flip = best.x < T.x; }
+      if (best) { T.shotT = 0.75; CrewFX.cast(T); laserEye(T.x + (T.flip ? 1 : -1), T.y - 23, best, 34 * (1 + G.wave * 0.08), 'tum'); T.flip = best.x < T.x; }
       else T.shotT = 0.3;
     }
-    if (T.t > (T.rescue ? 3 : 9) && !T.gave) { T.gave = true; const kind = T.rescue === 'node' ? 'hodl' : T.rescue === 'player' ? 'pill' : pick(Object.keys(TUM_GIFTS)); G.gift = { kind, x: clamp(T.x + (T.flip ? -14 : 14), 20, WORLD - 20), y: T.y + 4, t: 0 }; tumSay('TAKE THIS: ' + TUM_GIFTS[kind].name + '!'); FX.ring(G.gift.x, G.gift.y, 18, C.OR3, 0.4); Audio.levelUp ? Audio.levelUp() : Audio.osc('triangle', 880, 1760, 0.2, 0.08); }
+    if (T.t > (T.rescue ? 3 : 9) && !T.gave) { T.gave = true; const kind = T.rescue === 'node' ? 'hodl' : T.rescue === 'player' ? 'pill' : pick(Object.keys(TUM_GIFTS)); G.gift = { kind, x: clamp(T.x + (T.flip ? -14 : 14), 20, WORLD - 20), y: T.y + 4, t: 0 }; tumSay('TAKE THIS: ' + TUM_GIFTS[kind].name + '!'); CrewFX.emit('nova',G.gift.x,G.gift.y-9,.44,1.27); Audio.levelUp ? Audio.levelUp() : Audio.osc('triangle', 880, 1760, 0.2, 0.08); }
     if (T.t > 24) { T.state = 'leave'; tumSay(pick(['SEE YOU AT THE NEXT BLOCK!', 'KEEP STACKING!', 'HODL ON, FRIEND!'])); }
   }
   if (T.state === 'leave' && d < 8) G.tum = null;
@@ -3874,14 +3874,14 @@ function updateGifts(dt) {
     else if (g.kind === 'hodl') { G.hodlT = 15; for (const N of G.nodes) if (N.state === 'alive') N.shield = N.maxShield; }
     else if (g.kind === 'pill') { p.hp = p.maxhp; gainXP(Math.max(0, xpNeed(p.lvl) - p.xp) + 1); }
     else { const s = 100 + 25 * G.wave; G.sats += s; for (let i = 0; i < 8; i++) FX.part({ x: g.x, y: g.y, z: 6, vx: rnd(-50, 50), vy: rnd(-30, 30), vz: rnd(40, 90), g: 200, life: 0.8, max: 0.8, col: C.BTC, em: true }); }
-    G.banner(info.name, info.desc, info.col, 2.4); FX.ring(g.x, g.y, 30, info.col, 0.4); Audio.waveStart ? Audio.waveStart() : 0;
+    G.banner(info.name, info.desc, info.col, 2.4); CrewFX.emit('tum',p.x,p.y-16,.67); Audio.waveStart ? Audio.waveStart() : 0;
     G.gift = null;
   }
 }
 function drawTumWorld(addDraw, shadows, t) {
   const T = G.tum;
   if (T) {
-    const s = T.moving ? ATLAS.tum.walk[Math.floor(t * 8) % 4] : ATLAS.tum.idle[Math.floor(t * 2) % 2];
+    const s=CrewFX.sprite(T,'tum',t);
     shadows.push([T.x, T.y, 6]);
     addDraw(T.y, g => drawSpr(g, s, T.x, T.y, T.flip), g => drawSprE(g, s, T.x, T.y, T.flip), true);
   }
@@ -3889,18 +3889,12 @@ function drawTumWorld(addDraw, shadows, t) {
   if (gf) { const s = ATLAS.tum.gift[gf.kind][Math.floor(t * 4) % 2], bob = Math.round(Math.sin(t * 4) * 2); shadows.push([gf.x, gf.y, 5]); addDraw(gf.y, g => drawSpr(g, s, gf.x, gf.y - 4 - bob), g => drawSprE(g, s, gf.x, gf.y - 4 - bob), false); }
 }
 function drawTumFx(ctx, t) { // world space, after sprites
-  if (G.lasers) for (const l of G.lasers) { ctx.fillStyle = PAL[C.RD]; pxLine(ctx, l.x0, l.y0 + 1, l.x1, l.y1 + 1); ctx.fillStyle = PAL[Math.floor(t * 30) % 2 ? C.RD2 : C.WHITE]; pxLine(ctx, l.x0, l.y0, l.x1, l.y1); }
   const T = G.tum;
-  if (T) text(ctx, 'AJARN TUM', T.x, Math.round(T.y) - 40, C.OR2, 'c');
+  if (T) CrewFX.label(ctx,T,'tum');
   if (G.gift) { const k = TUM_GIFTS[G.gift.kind]; if (Math.floor(t * 3) % 2) text(ctx, k.name, G.gift.x, G.gift.y - 26, k.col, 'c'); }
 }
-function drawTumHUD(ctx, t) {
-  const tk = G.tumTalk; if (!tk) return;
-  const w = 210, x = Math.round(VW / 2 - w / 2), y = G.boss && !G.boss.dead ? VH - 112 : VH - 80, a = Math.min(1, tk.t * 3);
-  ctx.globalAlpha = a; panel(ctx, x, y, w, 34, C.OR2, C.K, 0.9);
-  ctx.drawImage(ATLAS.tum.port[Math.floor(t * 4) % 2], x + 2, y + 2);
-  text(ctx, 'AJARN TUM', x + 37, y + 6, C.OR2); text(ctx, tk.msg, x + 37, y + 18, C.WHITE);
-  ctx.globalAlpha = 1;
+function drawTumHUD(ctx,t) {
+  if(G.tumTalk) CrewFX.dialogue(ctx,t,G.tumTalk,'tum',79);
 }
 function tumLights(L) {
   if (G.lasers) for (const l of G.lasers) L((l.x0 + l.x1) / 2, (l.y0 + l.y1) / 2, 40, 'rd', 0.8);
@@ -3913,8 +3907,7 @@ function tumLights(L) {
 'use strict';
 // ============================================================================
 // CREW — three more friendly helpers (nicknames only, with their consent).
-// One helper per odd wave from wave 3 (Ajarn Tum owns the even waves), so
-// at most one friend is on screen at a time.
+// One regular visitor on odd waves. A rescue can occur alongside a visitor.
 //   P'PED    dharma support: heal pulse, node repair, +25% damage blessing
 //   JAKK GD  web shooter: webbed hostiles move at 45% speed
 //   PIRANYA  orange piranha mascot: dashes and chomps, loves scam coins/hackers
@@ -4067,21 +4060,24 @@ function updateCrew(dt) {
       K.cd = 2.6; G.dharmaT = 3.2;
       if (p.dead <= 0) p.hp = Math.min(p.maxhp, p.hp + 6 + G.wave * 0.5);
       for (const N of G.nodes) if (N.state === 'alive') N.hp = Math.min(N.maxHp, N.hp + N.maxHp * 0.015);
-      FX.ring(K.x, K.y - 6, 70, C.OR3, 0.6); FX.ring(p.x, p.y - 6, 18, C.GR2, 0.4);
+      CrewFX.cast(K); CrewFX.emit('ped',K.x,K.y,.82);
+      for (const N of G.nodes) if(N.state==='alive') CrewFX.emit('heal',N.x,N.y-20,.78,1.24);
       Audio.osc('sine', 392, 392, 0.5, 0.05); Audio.osc('sine', 588, 588, 0.5, 0.035, Audio.sfx, 0.08);
     }
     if (K.id === 'jakk' && K.cd <= 0) {
       const e = nearestEnemy(K.x, K.y, 180, e => e.web > 0.8 ? 4 : 1);
-      if (e) { K.cd = 0.8; K.flip = e.x < K.x; const a = Math.atan2(e.y - 8 - (K.y - 18), e.x - K.x); G.webs.push({ x: K.x + (K.flip ? -6 : 6), y: K.y - 18, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, life: 1, x0: K.x, y0: K.y - 18 }); Audio.osc('triangle', 1400, 500, 0.08, 0.05); }
+      if (e) { K.cd = 0.8; CrewFX.cast(K); K.flip = e.x < K.x; const a = Math.atan2(e.y - 8 - (K.y - 18), e.x - K.x); G.webs.push({ x: K.x + (K.flip ? -6 : 6), y: K.y - 18, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, life: 1 }); Audio.osc('triangle', 1400, 500, 0.08, 0.05); }
       else K.cd = 0.3;
     }
     if (K.id === 'piranya' && target && K.chompT <= 0 && dist(K.x, K.y, target.x, target.y) < target.r + 10) {
-      K.chompT = 0.45;
+      K.chompT = 0.45; CrewFX.cast(K);
+      CrewFX.emit('piranya',target.x,CrewFX.targetY(target),.42);
+      if(p.dead<=0) CrewFX.emit('heal',p.x,p.y-10,.32,.7);
       const tasty = target.type === 'scam' || target.type === 'hacker';
       const dmg = target.boss ? 45 : tasty ? 9999 : 70 * (1 + G.wave * 0.1);
       hurtEnemy(target, dmg, (target.x - K.x) / (d || 1), 0, 120, 'crew');
       if (p.dead <= 0) p.hp = Math.min(p.maxhp, p.hp + 2);
-      FX.pop(target.x, target.y - 20, tasty ? 'YUM!' : 'CHOMP!', C.OR3); FX.sparks(target.x, target.y - 6, 6, 10, [C.WHITE, C.BTC, C.OR3], 90);
+      FX.pop(target.x, CrewFX.targetY(target)-31, tasty ? 'YUM!' : 'CHOMP!', C.OR3); FX.sparks(target.x, target.y - 6, 6, 10, [C.WHITE, C.BTC, C.OR3], 90);
       Audio.osc('square', 220, 90, 0.08, 0.06);
     }
     if (K.id === 'chit') chitHelp(K, dt);
@@ -4097,7 +4093,7 @@ function updateWeb(w, dt) {
     if (dist2(e.x, e.y - 8, w.x, w.y) < (e.r + 5) * (e.r + 5)) {
       for (const o of G.enemies) if (!o.dead && dist2(o.x, o.y, e.x, e.y) < 26 * 26) o.web = Math.max(o.web || 0, o === e ? 4 : 2.5);
       hurtEnemy(e, 10 * (1 + G.wave * 0.05), 0, 0, 0, 'crew');
-      FX.ring(e.x, e.y - 6, 22, C.WHITE, 0.3); w.life = 0; return;
+      CrewFX.emit('jakk',e.x,CrewFX.targetY(e),.47); w.life = 0; return;
     }
   }
 }
@@ -4109,38 +4105,21 @@ function applyWeb(e, dt) {
 function drawCrewWorld(addDraw, shadows, t) {
   drawChitWorld(addDraw, shadows, t);
   const K = G.crew; if (!K) return;
-  const A = ATLAS.crew[K.id], s = K.chompT > 0.25 && A.chomp ? A.chomp : K.moving ? A.walk[Math.floor(t * (K.id === 'piranya' ? 12 : 8)) % 4] : A.idle[Math.floor(t * 2) % 2];
+  const s=CrewFX.sprite(K,K.id,t);
   shadows.push([K.x, K.y, 6]);
   addDraw(K.y, g => drawSpr(g, s, K.x, K.y, K.flip), g => drawSprE(g, s, K.x, K.y, K.flip), true);
 }
 function drawCrewFx(ctx, t) {
-  drawChitFx(ctx, t); drawEkFx(ctx, t);
-  for (const w of G.webs) { ctx.fillStyle = PAL[C.PALE]; pxLine(ctx, w.x0, w.y0, w.x, w.y); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(Math.round(w.x) - 1, Math.round(w.y) - 1, 3, 3); w.x0 += (w.x - w.x0) * 0.25; w.y0 += (w.y - w.y0) * 0.25; }
-  // webs stuck on hostiles
-  ctx.fillStyle = PAL[C.PALE];
-  for (const e of G.enemies) {
-    if (!(e.web > 0) || e.dead) continue;
-    const x = Math.round(e.x), y = Math.round(e.y - 8 - (e.z || 0) * 0.6), r = Math.min(9, e.r + 2);
-    ctx.globalAlpha = Math.min(1, e.web) * 0.8;
-    ctx.fillRect(x - r, y, r * 2 + 1, 1); ctx.fillRect(x, y - r, 1, r * 2 + 1);
-    for (let i = -r + 2; i <= r - 2; i += 2) { ctx.fillRect(x + i, y + i, 1, 1); ctx.fillRect(x + i, y - i, 1, 1); }
-    ctx.globalAlpha = 1;
-  }
-  const K = G.crew;
-  if (K) text(ctx, CREW[K.id].name, K.x, Math.round(K.y) - (K.id === 'piranya' ? 34 : 40), CREW[K.id].col, 'c');
-  if (G.dharmaT > 0 && G.player.dead <= 0 && Math.floor(t * 4) % 2) { const p = G.player; ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 30, 3, 1); ctx.fillRect(Math.round(p.x), Math.round(p.y) - 31, 1, 3); }
+  drawChitFx(ctx,t);
+  const K=G.crew;
+  if(K) CrewFX.label(ctx,K,K.id);
 }
-function drawCrewHUD(ctx, t) {
-  const tk = G.crewTalk; if (!tk) return;
-  const w = 220, x = Math.round(VW / 2 - w / 2), y = G.boss && !G.boss.dead ? VH - 80 : 44, a = Math.min(1, tk.t * 3), col = CREW[tk.id].col;
-  ctx.globalAlpha = a; panel(ctx, x, y, w, 34, col, C.K, 0.9);
-  ctx.drawImage(ATLAS.crew[tk.id].port[Math.floor(t * 4) % 2], x + 2, y + 2);
-  text(ctx, CREW[tk.id].name, x + 37, y + 6, col); text(ctx, tk.msg, x + 37, y + 18, C.WHITE);
-  ctx.globalAlpha = 1;
+function drawCrewHUD(ctx,t) {
+  if(G.crewTalk) CrewFX.dialogue(ctx,t,G.crewTalk,G.crewTalk.id,G.tumTalk?124:79);
 }
 function crewLights(L) {
   const K = G.crew;
-  if (K) { L(K.x, K.y - 12, 34, K.id === 'jakk' ? 'mg' : 'or', 0.45); if (K.id === 'ped') L(K.x, K.y - 8, 60, 'or', 0.25 + 0.15 * Math.sin(G.t * 3)); }
+  if (K) { L(K.x, K.y - 12, 34, K.id==='jakk'?'mg':K.id==='ek'||K.id==='piranya'?'cy':'or', 0.45); if (K.id === 'ped') L(K.x, K.y - 8, 60, 'or', 0.25 + 0.15 * Math.sin(G.t * 3)); }
   for (const w of G.webs) L(w.x, w.y, 16, 'wh', 0.5);
   if (G.dharmaT > 0 || G.beerT > 0) L(G.player.x, G.player.y - 10, 26, 'or', 0.35);
   if (G.pint) L(G.pint.x, G.pint.y - 6, 26, 'or', 0.7);
@@ -4149,9 +4128,9 @@ function crewLights(L) {
 // ---- 44_helpers.js
 'use strict';
 // ============================================================================
-// Helper roster + pre-game helper select. To add a new helper: add an entry
+// Helper roster and legacy selection helpers. To add a new helper: add an entry
 // here, art in bakeCrew (or its own bake), and behaviour in CREW / 43_crew.js.
-// The chosen helpers take turns: one arrives per wave from wave 2.
+// The chosen helpers take turns: one arrives on odd waves from wave 3.
 // ============================================================================
 const HELPERS = [
   { id: 'ped', name: "P'PED", col: C.PNK, role: ['HEAL + DMG BUFF', 'REPAIRS NODES'], port: () => ATLAS.crew.ped.port, idle: () => ATLAS.crew.ped.idle },
@@ -4273,14 +4252,14 @@ function chitHelp(K, dt) {
   K.cd -= dt;
   if (K.cd <= 0) { // flick a bottle cap
     const e = nearestEnemy(K.x, K.y, 170);
-    if (e) { K.cd = 0.7; K.flip = e.x < K.x; const a = Math.atan2(e.y - 8 - (K.y - 16), e.x - K.x); G.caps.push({ x: K.x, y: K.y - 16, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, life: 0.9, spin: 0 }); Audio.osc('square', 1800, 900, 0.04, 0.03); }
+    if (e) { K.cd = 0.7; CrewFX.cast(K); K.flip = e.x < K.x; const a = Math.atan2(e.y - 8 - (K.y - 16), e.x - K.x); G.caps.push({ x: K.x, y: K.y - 16, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, life: 0.9, spin: 0 }); Audio.osc('square', 1800, 900, 0.04, 0.03); }
     else K.cd = 0.3;
   }
-  if (K.t > 8 && !K.gave) { K.gave = true; G.pint = { x: clamp(K.x + (K.flip ? -14 : 14), 20, WORLD - 20), y: K.y + 4, t: 0 }; crewSay('HAVE A PINT, ON THE HOUSE!'); FX.ring(G.pint.x, G.pint.y, 18, C.OR3, 0.4); }
+  if (K.t > 8 && !K.gave) { K.gave = true; G.pint = { x: clamp(K.x + (K.flip ? -14 : 14), 20, WORLD - 20), y: K.y + 4, t: 0 }; crewSay('HAVE A PINT, ON THE HOUSE!'); CrewFX.emit('fizz',G.pint.x,G.pint.y-14,.62); }
   if (!K.cheered && p.dead <= 0 && dist(K.x, K.y, p.x, p.y) < 26) {
     K.cheered = true; p.hp = Math.min(p.maxhp, p.hp + p.maxhp * 0.25);
     G.pShield = { hp: 40 + G.wave * 3, max: 40 + G.wave * 3, t: 60 };
-    FX.pop(p.x, p.y - 34, 'CHEERS!', C.OR3); FX.ring(p.x, p.y - 8, 26, C.OR3, 0.4); FX.sparks(p.x, p.y - 22, 10, 12, [C.WHITE, C.OR3, C.PALE], 70);
+    FX.pop(p.x, p.y - 34, 'CHEERS!', C.OR3); CrewFX.cast(K); CrewFX.emit('chit',(K.x+p.x)/2,p.y-24,.7); FX.sparks(p.x, p.y - 22, 10, 12, [C.WHITE, C.OR3, C.PALE], 70);
     crewSay(CHIT_CATCH); Audio.osc('triangle', 1760, 1760, 0.15, 0.07); Audio.osc('triangle', 2350, 2350, 0.2, 0.05, Audio.sfx, 0.06);
   }
 }
@@ -4290,30 +4269,23 @@ function updateChitFx(dt) {
   if (G.pShield) { G.pShield.t -= dt; if (G.pShield.t <= 0 || G.pShield.hp <= 0) G.pShield = null; }
   for (const c of G.caps) {
     c.life -= dt; c.x += c.vx * dt; c.y += c.vy * dt; c.spin += dt * 20;
-    for (const e of G.enemies) { if (e.dead || !e.entered) continue; if (dist2(e.x, e.y - 8, c.x, c.y) < (e.r + 4) * (e.r + 4)) { hurtEnemy(e, 26 * (1 + G.wave * 0.08), c.vx / 260, c.vy / 260, 90, 'crew'); FX.sparks(c.x, c.y, 4, 8, [C.OR3, C.WHITE], 80); c.life = 0; break; } }
+    for (const e of G.enemies) { if (e.dead || !e.entered) continue; if (dist2(e.x, e.y - 8, c.x, c.y) < (e.r + 4) * (e.r + 4)) { hurtEnemy(e, 26 * (1 + G.wave * 0.08), c.vx / 260, c.vy / 260, 90, 'crew'); CrewFX.emit('nova',c.x,c.y,.28); FX.sparks(c.x, c.y, 4, 8, [C.OR3, C.WHITE], 80); c.life = 0; break; } }
   }
   if (G.caps.length) G.caps = G.caps.filter(c => c.life > 0);
   const g = G.pint;
-  if (g) { g.t += dt; if (g.t > 40) G.pint = null; else if (p.dead <= 0 && dist(p.x, p.y, g.x, g.y) < 16) { G.beerT = 45; G.banner('CRAFT PINT', '+20% ATTACK FOR 45S', C.OR2, 2.4); FX.ring(g.x, g.y, 30, C.OR2, 0.4); Audio.osc('triangle', 660, 990, 0.15, 0.08); G.pint = null; } }
+  if (g) { g.t += dt; if (g.t > 40) G.pint = null; else if (p.dead <= 0 && dist(p.x, p.y, g.x, g.y) < 16) { G.beerT = 45; G.banner('CRAFT PINT', '+20% ATTACK FOR 45S', C.OR2, 2.4); CrewFX.emit('chit',p.x,p.y-23,.58,.86); Audio.osc('triangle', 660, 990, 0.15, 0.08); G.pint = null; } }
 }
 // damage bonus: the best of P'Ped's blessing and the pint, never both
 function crewDmgMult() { return Math.max(G.dharmaT > 0 ? 1.25 : 1, G.beerT > 0 ? 1.2 : 1); }
-function shieldAbsorb(dmg) { const S = G.pShield; if (!S || dmg <= 0) return dmg; const a = Math.min(S.hp, dmg); S.hp -= a; FX.ring(G.player.x, G.player.y - 10, 14, C.OR3, 0.2); return dmg - a; }
+function shieldAbsorb(dmg) { const S = G.pShield; if (!S || dmg <= 0) return dmg; const a = Math.min(S.hp, dmg); S.hp -= a; if(a>0) CrewFX.emit('guard',G.player.x,G.player.y-11,.24,1.23); return dmg - a; }
 function drawChitWorld(addDraw, shadows, t) {
   const g = G.pint; if (!g) return;
   const s = ATLAS.pint[Math.floor(t * 4) % 2], bob = Math.round(Math.sin(t * 4) * 2);
   shadows.push([g.x, g.y, 4]); addDraw(g.y, x => drawSpr(x, s, g.x, g.y - 4 - bob), x => drawSprE(x, s, g.x, g.y - 4 - bob), false);
 }
 function drawChitFx(ctx, t) {
-  for (const c of G.caps) { ctx.fillStyle = PAL[Math.floor(c.spin) % 2 ? C.OR3 : C.SL5]; ctx.fillRect(Math.round(c.x) - 1, Math.round(c.y) - 1, 3, 2); }
   if (G.pint && Math.floor(t * 3) % 2) text(ctx, 'CRAFT PINT', G.pint.x, G.pint.y - 24, C.OR2, 'c');
   const K = G.crew; if (K && K.id === 'chit' && K.state === 'help' && !K.cheered && Math.floor(t * 2) % 2) text(ctx, 'CLINK!', K.x, Math.round(K.y) - 50, C.OR3, 'c');
-  const p = G.player;
-  if (G.pShield && p.dead <= 0) { // amber ring under the player
-    const k = G.pShield.hp / G.pShield.max; ctx.fillStyle = PAL[C.OR3]; ctx.globalAlpha = 0.35 + 0.4 * k;
-    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + t; ctx.fillRect(Math.round(p.x + Math.cos(a) * 9), Math.round(p.y - 2 + Math.sin(a) * 4), 1, 1); }
-    ctx.globalAlpha = 1;
-  }
 }
 
 // ---- 44c_ek.js
@@ -4374,21 +4346,17 @@ function ekHelp(K, dt) {
     const s = (e.boss ? 1e6 : 0) + (e.maxhp || e.hp) - d * 0.2; if (s > bs) { bs = s; best = e; }
   }
   if (!best) { K.cd = 0.3; return; }
-  K.cd = 1.6; K.flip = best.x < K.x;
+  K.cd = 1.6; CrewFX.cast(K); K.flip = best.x < K.x;
   best.exposed = EXPOSE_T;
   hurtEnemy(best, 18 * (1 + G.wave * 0.08), 0, 0, 0, 'crew');
-  (G.ekBeams || (G.ekBeams = [])).push({ x0: K.x + (K.flip ? -2 : 18) - 10, y0: K.y - 21, e: best, t: 0.18 });
-  FX.pop(best.x, best.y - (best.boss ? 50 : 24), 'ARMOUR OFF!', C.CY2); FX.sparks(best.x, best.y - 10, 8, 10, [C.WHITE, C.CY2, C.PALE], 90);
+  G.ekBeams.push({ x0: K.x + (K.flip ? -14 : 14), y0: K.y - 20, e: best, t: 0.27 });
+  CrewFX.emit('ek',best.x,CrewFX.targetY(best),.58);
+  FX.pop(best.x, CrewFX.targetY(best) - (best.boss ? 42 : 33), 'ARMOUR OFF!', C.CY2); FX.sparks(best.x, best.y - 10, 8, 10, [C.WHITE, C.CY2, C.PALE], 90);
   Audio.osc('sawtooth', 2400, 3200, 0.18, 0.03); Audio.osc('square', 1200, 1600, 0.12, 0.02, Audio.sfx, 0.05);
 }
 function ekTick(e, dt) { if (e.exposed > 0) e.exposed -= dt; }
 const ekDmgMult = e => (e.exposed > 0 ? EXPOSE_MULT : 1);
 function updateEkFx(dt) { if (G.ekBeams && G.ekBeams.length) { for (const b of G.ekBeams) b.t -= dt; G.ekBeams = G.ekBeams.filter(b => b.t > 0); } }
-function drawEkFx(ctx, t) {
-  for (const b of G.ekBeams || []) { ctx.fillStyle = PAL[Math.floor(t * 30) % 2 ? C.WHITE : C.CY2]; pxLine(ctx, Math.round(b.x0), Math.round(b.y0), Math.round(b.e.x), Math.round(b.e.y - 10)); }
-  // cracked-armour marker over exposed hostiles
-  if (Math.floor(t * 4) % 2) for (const e of G.enemies) if (e.exposed > 0 && !e.dead) { const y = Math.round(e.y - (e.boss ? 46 : e.r * 2 + 14)), x = Math.round(e.x); ctx.fillStyle = PAL[C.K]; ctx.fillRect(x - 2, y - 1, 5, 5); ctx.fillStyle = PAL[C.CY2]; ctx.fillRect(x - 1, y, 3, 3); ctx.fillStyle = PAL[C.K]; ctx.fillRect(x, y, 1, 2); }
-}
 
 // ---- 45_bosses.js
 // ============================================================================
@@ -5376,7 +5344,7 @@ function drawLevelUp(ctx, t) {
     // icon
     const ix = r.x + r.w / 2, iy = y + 30;
     ctx.fillStyle = PAL[C.MID]; ctx.fillRect(ix - 15, iy - 13, 30, 24); ctx.fillStyle = PAL[info.col]; ctx.fillRect(ix - 15, iy - 13, 30, 1); ctx.fillRect(ix - 15, iy + 10, 30, 1);
-    if (c.kind === 'helper') { const pc = HELPERS.find(h => h.id === c.id).port()[Math.floor(t * 2) % 2]; ctx.drawImage(pc, Math.round(ix - pc.width / 2), Math.round(iy - pc.height / 2) - 1); }
+    if(c.kind==='helper') CrewFX.card(ctx,c.id,ix,iy,t);
     else if (c.kind === 'wpn') drawSpr(ctx, ATLAS.weapons[c.id].frames[0], ix - 6, iy);
     else if (c.kind === 'evo') { ctx.fillStyle = PAL[C.OR3]; for (let j = 0; j < 8; j++) { const a = j / 8 * 6.28 + t * 2; ctx.fillRect(Math.round(ix + Math.cos(a) * 11), Math.round(iy + Math.sin(a) * 8), 2, 2); } text(ctx, 'EVO', ix, iy - 3, C.OR3, 'c'); }
     else if (c.id === 'orbs') { for (let j = 0; j < 3; j++) drawSpr(ctx, ATLAS.fx.coin[Math.floor(t * 10 + j) % 4], ix - 9 + j * 9, iy + 4 - (j % 2) * 5); }
@@ -7621,7 +7589,7 @@ const Deck = {
     g.drawImage(LOGO,m-Math.floor(LOGO.width/2),55);
     this.rect(g,m-101,94,202,16,'#091228');
     this.type(g,'A CYPHERPUNK NODE DEFENSE',m,102,10,this.cyan,'center',198);
-    this.type(g,'V27 DISTRICT BEATS',m,44,9,this.orange,'center');
+    this.type(g,'V28 CREW SIGNATURES',m,44,9,this.orange,'center');
     g.save(); g.globalCompositeOperation='lighter';
     Visual.glow(g,m,194,'#17cfec',89,0.58,30); g.restore();
     for(let i=0;i<4;i++) {
@@ -8138,6 +8106,518 @@ const SoundRoom = {
   }
 };
 
+// ---- 49m_crew_art.js
+'use strict';
+// V28. One CPU-backed sheet. Ten columns per strip, drawn in virtual pixels.
+// Paint all geometry at boot. No gradients, paths or extra canvases in combat.
+const CrewArt = {
+  strips:{}, accents:{
+    ped:'#ff86c7', jakk:'#cf93ff', piranya:'#3af8f3',
+    chit:'#ffc449', ek:'#5cffde', tum:'#ff9343'
+  },
+  bake() {
+    if(this.sheet) return;
+    const [sheet,g]=mkCanvas(960,824);
+    this.sheet=sheet;
+    const tau=Math.PI*2, ice='#eaffff', gold='#ffcb4d', white='#fffbe0';
+    let row=0;
+    const strip=(id,w,h,paint)=>{
+      if(row+h>sheet.height || w*10>sheet.width) throw Error('Crew sheet overflow '+id);
+      this.strips[id]={w,h,row};
+      for(let i=0;i<10;i++){
+        g.save(); g.translate(i*w,row); g.beginPath();g.rect(0,0,w,h);g.clip();
+        g.translate(w/2,h/2);
+        paint(i/10,i);g.restore();
+      }
+      row+=h;
+    };
+    const dot=(x,y,c,w=1,h=1)=>{
+      g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h);
+    };
+    const line=(x,y,u,v,c,width=1)=>{
+      g.fillStyle=c;pxLine(g,x,y,u,v,width);
+    };
+    const star=(x,y,r,c)=>{
+      dot(x-r,y,c,2*r+1,1);dot(x,y-r-1,c,1,2*r+3);dot(x,y,ice);
+    };
+    const aura=(x,y,r,c)=>{
+      const grad=g.createRadialGradient(x,y,0,x,y,r);
+      grad.addColorStop(0,c+'a2');grad.addColorStop(.44,c+'50');grad.addColorStop(1,c+'00');
+      dot(x-r,y-r,grad,r*2,r*2);
+    };
+    const oval=(x,y,r,k,c,dash=0)=>{g.fillStyle=c;pxRing(g,x,y,r,k,dash);};
+    function spray(u,r,c,n=10,aspect=.7) {
+      for(let j=0;j<n;j++) {
+        const a=j*tau/n+.32, q=r*(.38+.62*u)*(j%2?.74:1);
+        const x=q*Math.cos(a),y=q*Math.sin(a)*aspect+5*u*u;
+        if(j%3) line(x*.86,y*.86,x,y,c);
+        else star(x,y,(j+Math.floor(u*10))%3+1,c);
+      }
+    }
+    // Pink lotus viewed from above: two rings of pointed, gold-veined petals.
+    strip('ped',96,80,(u,i)=>{
+      const r=13+30*Math.sin(Math.min(1,u*1.72)*1.57);
+      aura(0,0,34,'#fe53a6');
+      oval(0,0,r,.66,'#ff9c79',3);
+      for(let j=0;j<12;j++) {
+        const a=tau*j/12+.19*u, dx=Math.cos(a),dy=Math.sin(a);
+        const l=r*(j%2?.72:.94);
+        for(let s=5;s<=l;s++){
+          const w=Math.ceil(Math.sin(Math.PI*(s-5)/(l-5))*4);
+          line(dx*s-dy*w,(dy*s+dx*w)*.66,dx*s+dy*w,(dy*s-dx*w)*.66,j%2?'#b8328acc':'#e94991bf');
+          dot(dx*s+dy*w,(dy*s-dx*w)*.66,'#ffb2e2');
+          if(s>l*.58) dot(dx*s-dy*w,(dy*s+dx*w)*.66,'#fff1c5');
+        }
+        line(dx*8,dy*5,dx*l*.78,dy*l*.51,'#ffd88f');
+        if(!(j%2)) star(dx*r,dy*r*.66,1+(i+j)%2,gold);
+      }
+      oval(0,0,r*.44,.68,white);oval(0,0,r*.37,.68,gold,2);
+    });
+    // Jakk's strands run through inset vertices rather than straight polygons.
+    const web=(r,spin,rings)=>{
+      for(let j=0;j<8;j++) {
+        const a=j*tau/8+spin,b=a+tau/8,dx=Math.cos(a),dy=Math.sin(a)*.84;
+        line(0,0,dx*r,dy*r,'#d9b4ff');
+        for(let m=1;m<=rings;m++){
+          const q=r*m/rings,mx=Math.cos((a+b)/2)*q*.8,my=Math.sin((a+b)/2)*q*.67;
+          line(dx*q,dy*q,mx,my,'#995dff');line(mx,my,Math.cos(b)*q,Math.sin(b)*q*.84,'#f3d3ff');
+        }
+        dot(dx*r,dy*r,ice,2,2);
+      }
+    };
+    strip('jakk',96,80,(u,i)=>{
+      const r=10+25*(1-(1-u)**4);
+      aura(0,0,r,'#8838ff');web(r,.38*u,3);spray(u,45,'#bf8bff',12);
+      for(let j=0;j<8;j++){
+        const a=j*tau/8+.38*u;
+        star(Math.cos(a)*r*(i%4)/4,Math.sin(a)*.84*r*(i%4)/4,1,ice);
+      }
+    });
+    // Breaking surf and two opposing rows of teeth. Impact on frame four.
+    strip('piranya',96,80,(u,i)=>{
+      const open=[13,11,8,4,0,1,3,6,9,12][i], r=20+Math.min(i,4);
+      aura(0,0,32,'#ff7129');spray(u,44,'#45f7fe',14,.65);
+      for(const d of [-1,1]){
+        for(let x=-r;x<=r;x++){
+          const h=Math.sqrt(1-(x/r)**2), y=d*(open+Math.round(h*10));
+          dot(x,y,'#fffbd4');dot(x,y+d,'#ff9d29');dot(x,y+d*2,'#ee481b');
+          const fang=6-Math.abs((x+25)%8-4)*1.55;
+          if(h>.38) line(x,y-d,x,y-d*Math.round(fang*h),x%8===2?'#94ddf9':ice);
+        }
+        const q=open+13;
+        line(-18,d*q,10,d*(q+4),'#2cceff');line(10,d*(q+4),21,d*q,ice);
+        star(d*26,d*open,2,'#ffbc36');
+      }
+      if(i===4||i===5) {line(-26,4,26,-5,white,2);star(0,0,7,gold);}
+    });
+    // Two mugs, bubbles and the clink flare. The amber shell is a separate strip.
+    strip('chit',96,80,(u,i)=>{
+      const spread=Math.round(Math.abs(i-3)*2.2);
+      aura(0,0,32,'#ff9615'); spray(u,42,gold,12);
+      for(const d of [-1,1]){
+        for(let y=0;y<18;y++){
+          const x=d*(spread+2+Math.floor(y*.26)),yy=y-8;
+          line(x,yy,x+d*11,yy,y<4||y>15?white:y<10?gold:'#db5912');
+          dot(x+d*2,yy,ice);dot(x+d*10,yy,'#ffef95');
+          if(y>4&&y<15)dot(x+d*14,yy,'#ffdf92',2);
+          if(y===5||y===14) line(x+11*d,yy,x+d*14,yy,white);
+        }
+        for(let j=0;j<6;j++){
+          const x=d*(8+j*4), y=-6-(i*3+j*11)%25;
+          oval(x,y,j%2+1,1,j%2?white:gold);
+        }
+      }
+      star(0,-9,i===3?9:3,white);
+    });
+    // A mint turbine splits a faceted armour plate down the middle.
+    strip('ek',96,80,(u,i)=>{
+      const a=u*1.7,r=17+u*16;
+      aura(0,0,32,'#08d7c9');spray(u,45,'#7cffe5',11,.72);
+      for(let j=0;j<8;j++) {
+        for(let l=0;l<11;l++){
+          const b=a+j*tau/8+l*.048,q=r-l*.54;
+          dot(Math.cos(b)*q,Math.sin(b)*q,l<3?ice:'#22dec8',2,2);
+        }
+      }
+      for(const d of [-1,1]) {
+        const dx=d*Math.round(u*u*22);
+        for(let y=-13;y<14;y++){
+          const w=12-Math.max(0,y-2), edge=dx+d*(2+Math.floor((y+15)%7/2));
+          line(edge,y,dx+w*d,y,y>5?'#194682':'#226b98');
+          dot(dx+w*d,y,'#68ffe2',2);dot(edge,y,white);
+          if(y===-13 || y===-10) line(edge,y,dx+w*d,y,ice);
+        }
+      }
+      if(i<5) star(0,0,6-i,'#a4fff7');
+    });
+    // Two swept wings and a raised diamond, distinct from red danger circles.
+    strip('tum',96,80,(u,i)=>{
+      const f=Math.sin(u*2.8);
+      aura(0,0,39,'#ff8926');oval(0,0,19+f*8,1,'#ffc049',3);
+      for(const d of [-1,1]){
+        for(let j=0;j<7;j++) {
+          const y=j*3-7,x=d*(13+Math.round((32-3*j)*f));
+          const h=Math.round(y-(18-j*2)*f);
+          line(7*d,y,x,h,'#d44b22',3);line(7*d,y,x,h,gold,2);
+          line(11*d,y,x,h-1,white);
+        }
+        line(0,-29,d*6,-21,gold); line(d*6,-21,0,-13,white);
+        star(d*13,-18,2,gold);
+      }
+      star(0,-21,2+i%2,white);spray(u,42,'#ffed85',9);
+    });
+    strip('heal',48,44,(u,i)=>{
+      aura(0,0,22,'#f959ab');
+      oval(0,12,10+u*10,.34,'#fff09d',2);
+      for(let j=0;j<5;j++){
+        const a=tau*j/5+u*1.3,x=Math.cos(a)*16,y=10+Math.sin(a)*6-u*22;
+        if(j%2) star(x,y,2,'#ff9ec7');
+        else {dot(x-2,y,'#74ffb4',5);dot(x,y-2,'#74ffb4',1,5);dot(x,y,ice);}
+      }
+    });
+    strip('net',30,28,(u,i)=>web(11+u,.16+Math.sin(i*.628)*.1,2));
+    strip('expose',30,24,(u,i)=>{
+      const r=10+Math.round(Math.sin(tau*u));
+      for(const s of [-1,1]){
+        line(s*r,-4,s*(r-3),-7,'#5fffed');line(s*r,4,s*(r-3),7,'#5fffed');
+        line(s*r,-4,s*r,4,'#049ba5');
+        for(let y=-5;y<=5;y++){
+          const w=5-Math.max(0,y-1);
+          line(s,y,s*w,y,y===-5?ice:'#28d9cd');dot(s*w,y,'#0c4767');
+        }
+      }
+      line(2,-6,-2,0,'#05192f',2);line(1,0,-1,5,'#05192f',2);
+      dot(2,-5,ice); if(i<3)star(5,-4,1,ice);
+    });
+    strip('guard',52,48,(u,i)=>{
+      for(let j=0;j<8;j++){
+        const a=j*tau/8+u*.78,c=i%5===j%5?white:'#ffd960';
+        const x=Math.cos(a)*17,y=Math.sin(a)*16;
+        for(let k=0;k<6;k++){
+          const b=tau*k/6,b2=b+tau/6;
+          line(x+5*Math.cos(b),y+5*Math.sin(b),x+5*Math.cos(b2),y+5*Math.sin(b2),k<3?'#ff922b':c);
+        }
+        dot(x,y,white);
+      }
+    });
+    strip('fizz',46,44,(u,i)=>{
+      for(let j=0;j<9;j++){
+        const a=j*tau/9, x=17*Math.cos(a), y=14+Math.sin(a)*4-((i*4+j*13)%34);
+        if(j%3) oval(x,y,1+j%2,1,j%2?gold:white);
+        else star(x,y,1,white);
+      }
+    });
+    strip('nova',40,36,(u,i)=>{
+      const r=Math.round(3+u*12);
+      aura(0,0,17,'#ff9634');spray(u,17,gold,8);
+      star(0,0,Math.max(1,8-i),white);oval(0,0,r,.78,'#ffb34c',2);
+    });
+    strip('lock',84,64,(u,i)=>{
+      const a=Math.sin(tau*u);
+      for(const s of [-1,1]){
+        line(s*34,-7,s*25,-19,'#35ebff');line(s*34,-7,s*34,8,'#5ba5ff');
+        line(s*34,8,s*18,21,'#67ffff');line(s*25,-19,s*10,-23,gold);
+        dot(s*34,Math.round(a*8),white,2,2);
+        for(let j=0;j<3;j++) dot(s*(28+j*2),12-i*3,gold);
+      }
+      dot(-7,-28,'#43260e',15,13);dot(-6,-27,gold,13,11);
+      dot(-4,-25,'#201730',9,7);dot(-5,-22,gold,11,6);dot(-1,-21,'#43260e',3,3);
+      star(6,-26,1,white);
+    });
+    strip('jet',56,32,(u,i)=>{
+      for(let j=0;j<4;j++){
+        const x=-25+(i*3+j*7)%22, y=j*5-8;
+        line(x,y,10,y+(j<2?3:-3),j===2?ice:'#37e7fc');
+        dot(x-2,y,ice);
+      }
+      for(let j=0;j<5;j++) dot(8+j*2,6-j*2,'#ffc446',2,2);
+    });
+    strip('cap',16,16,(u,i)=>{
+      const sy=.25+.67*Math.abs(Math.cos(tau*u));
+      oval(0,0,6,sy,'#60290e');oval(0,0,5,sy,white);oval(0,0,4,sy,gold);
+      dot(-2,-1,'#ff7524',5,3);star(2,-2,1,white);
+    });
+    this.height=row;
+  },
+  draw(g,key,i,x,y,alpha=1,scale=1) {
+    if(alpha<=0) return;
+    const a=this.strips[key], w=Math.round(a.w*scale),h=Math.round(a.h*scale);
+    g.globalAlpha=Math.min(1,alpha);
+    g.drawImage(this.sheet,clamp(Math.floor(i),0,9)*a.w,a.row,a.w,a.h,
+      Math.round(x-w/2),Math.round(y-h/2),w,h);
+    g.globalAlpha=1;
+  }
+};
+
+// ---- 49n_crew_fx.js
+'use strict';
+// Rendering-only support lifecycle. No gameplay timers, random numbers, or
+// particle slots are consumed. A cast may coexist with an emergency rescue.
+const CrewFX = {
+  active:[], pool:[], poses:{}, limit:14,
+  bake() {
+    CrewArt.bake();
+    // Extend the original walk silhouettes for reach, recoil and recovery.
+    const painters={ped:paintPed,jakk:paintJakk,piranya:paintPiranya,chit:paintChit,ek:paintEk,tum:paintTum};
+    for(const [id,paint] of Object.entries(painters)){
+      this.poses[id]=[0,1,2].map(f=>{
+        const fish=id==='piranya', p=new Pnt(36,38), base=paint(0,false,fish && f!==2);
+        const y0=37-(fish?25:31), reach=[1,4,2][f];
+        for(let y=0;y<base.h;y++) for(let x=0;x<base.w;x++){
+          if((id==='jakk'||id==='ek'||id==='chit') && x>=15 && y>=14 && y<=22)continue;
+          const lean=fish?(y<17?reach:1):y<15&&id==='tum'?f===1?2:1:0;
+          p.set(8+x+lean,y0+y,base.get(x,y),base.e[y*base.w+x]);
+        }
+        if(id==='ped'){
+          for(const d of [-1,1]){
+            // Open arms, gold bangles and twin trails of prayer beads.
+            for(let j=0;j<6;j++) {
+              const x=18+d*(5+j),y=22-Math.round(j*reach/4);
+              p.rect(x,y,2,4,j<4?C.PNK:C.SK2);p.set(x,y+3,C.PNK0);
+              if(j===4)p.rect(x,y,2,4,C.OR2);
+              p.set(18+d*(6+j),28+Math.round(Math.sin(j*.7)*2),C.OR3,true);
+            }
+          }
+          p.rect(16,22,4,2,C.PNK0);p.set(18,22,C.OR3,true);
+        } else if(fish){
+          // Swept dorsal and tail fins.
+          for(let j=0;j<8;j++){
+            p.rect(7+j,9+Math.floor(j*.5),1,3,C.OR1);
+            p.set(7+j,9+Math.floor(j*.5),C.OR3,true);
+            p.rect(6+j,27+Math.round(Math.sin(j*.83)),1,4,C.BTC);
+            p.set(6+j,28,C.OR3,true);
+          }
+        } else if(id==='tum'){
+          for(let j=0;j<6;j++)p.set(13+j,13,C.RD2,true);
+          p.set(16,13,C.WHITE,true);p.set(21,23,C.OR3,true);
+        } else {
+          const x=24+reach,y=21-(f===1?1:0);
+          p.rect(22,y,reach+3,4,id==='jakk'?C.PALE:id==='ek'?C.BLU:C.MID);
+          p.rect(x,y,3,3,id==='jakk'?C.WHITE:C.SK2);
+          if(id==='jakk'){
+            p.rect(13,14,10,1,C.MAG); p.set(20,14,C.WHITE,true);
+            p.rect(x-2,y-1,3,5,C.PU1);p.rect(x-1,y,2,3,C.MAG);p.set(x,y,C.WHITE,true);
+            p.rect(x+2,y-1,3,1,C.WHITE);p.rect(x+2,y+3,3,1,C.WHITE);
+          } else if(id==='chit'){
+            p.rect(x,y-6,5,7,C.BTC);p.rect(x+1,y-5,1,6,C.OR3);
+            p.rect(x,y-7,5,2,C.WHITE);p.rect(x+1,y-8,2,1,C.WHITE);
+            p.set(x+4,y-1,C.OR3,true);p.set(21,14,C.WHITE,true);
+          } else {
+            p.rect(x,y-3,2,5,C.PALE);p.rect(x,y-4,5,3,C.SL5);
+            p.rect(x,y-4,5,1,C.WHITE);p.rect(x+4,y-3,3,1,C.CY);
+            p.set(x+6,y-3,C.WHITE,true);p.set(21,14,C.CY2,true);
+          }
+        }
+        return mkSpr(p.outline(C.K),18,37);
+      });
+    }
+    for(const id of Object.keys(this.poses)) {
+      const a=id==='tum'?ATLAS.tum:ATLAS.crew[id];
+      for(const s of [...a.idle,...a.walk,...this.poses[id]]) this.rim(s,id);
+    }
+    for(let i=0;i<this.limit;i++) this.pool.push({});
+  },
+  // Reuse the existing emissive pass and mirrored frames for a fine rim at night.
+  rim(s,id) {
+    for(const [key,base] of [['e','c'],['ef','f']]){
+      const img=s[base], {w,h}=s, a=img.getContext('2d').getImageData(0,0,w,h).data;
+      s[key] ||= mkCanvas(w,h)[0];
+      const g=s[key].getContext('2d');g.save();
+      g.globalCompositeOperation='destination-over'; g.fillStyle=CrewArt.accents[id];
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const j=(y*w+x)*4+3;
+        if(a[j] && (!y || !a[j-w*4] || ((!x||!a[j-4]) && y%4!==3)))g.fillRect(x,y,1,1);
+      }
+      g.globalAlpha=.53;g.drawImage(img,0,0);g.restore();
+    }
+  },
+  reset() {
+    while(this.active.length)this.pool.push(this.active.pop());
+    G.ekBeams=[];
+  },
+  emit(id,x,y,duration,scale=1) {
+    if(!this.pool.length)return;
+    const a=this.pool.pop();
+    a.id=id;a.x=x;a.y=y;a.age=0;a.duration=duration;a.scale=scale;
+    this.active.push(a);
+  },
+  tick(dt) {
+    for(let i=this.active.length-1;i>=0;i--) {
+      const a=this.active[i];
+      if((a.age+=dt)>=a.duration) {
+        const tail=this.active.pop(); if(i<this.active.length) this.active[i]=tail;
+        this.pool.push(a);
+      }
+    }
+    if(G.crew?.cast>0)G.crew.cast-=dt;
+    if(G.tum?.cast>0)G.tum.cast-=dt;
+  },
+  cast(k) { k.cast=.32; },
+  sprite(k,id,t) {
+    if(k.cast>0) return this.poses[id][k.cast>.255?0:k.cast>.13?1:2];
+    const a=id==='tum'?ATLAS.tum:ATLAS.crew[id];
+    return k.moving?a.walk[Math.floor(t*(id==='piranya'?12:8))%4]:a.idle[Math.floor(t*2)%2];
+  },
+  targetY(e) {
+    return e.y-(e.z||e.hz||0)-(e.boss?(e.type==='printer'?19:33):e.type==='enforcer'?17:9);
+  },
+  // Keep the bite area and simultaneous rescue names clear of hit numbers.
+  label(g,k,id) {
+    const tum=id==='tum', below=id==='piranya' || (id==='chit' && G.pShield && G.pShield.t>59) || (tum && G.crew && Math.abs(G.crew.x-k.x)<55 && Math.abs(G.crew.y-k.y)<19);
+    const y=Math.round(k.y)+(below?8:-41), x=Math.round(k.x);
+    const name=tum?'AJARN TUM':CREW[id].name;
+    const w=Math.round(textW(name)*.5)+4;
+    g.fillStyle='#050a19cf';g.fillRect(x-w,y-2,w*2,11);
+    g.fillStyle=CrewArt.accents[id];g.fillRect(x-w,y-2,1,11);g.fillRect(x+w,y-2,1,11);
+    text(g,name,x,y,tum?C.OR3:CREW[id].col,'c');
+  },
+  // Ground seals stay below scenery, operators, enemies and attack telegraphs.
+  ground(g,t,visible) {
+    const k=G.crew;
+    if(k && visible(k.x,k.y)) {
+      if(k.id==='piranya' && k.moving && k.state!=='leave'){
+        g.save();g.translate(Math.round(k.x),Math.round(k.y-8)); if(k.flip)g.scale(-1,1);
+        CrewArt.draw(g,'jet',t*25%10,-9,0,.88);g.restore();
+      }
+      if(k.state==='help'){
+        g.fillStyle=CrewArt.accents[k.id]; g.globalAlpha=.7;
+        pxRing(g,k.x,k.y,11,.34,3);g.globalAlpha=1;
+      }
+    }
+    for(const a of this.active) if((a.id==='ped'||a.id==='tum') && visible(a.x,a.y,100)){
+      const u=a.age/a.duration;
+      if(a.id==='ped') CrewArt.draw(g,'ped',u*10,a.x,a.y,.95*(1-u**3),1.48);
+      else {
+        CrewArt.draw(g,'tum',u*10,a.x,a.y,Math.min(1,(1-u)*3),a.scale);
+        const r=Math.round(90*(1-(1-u)**4));
+        g.globalAlpha=.9*(1-u);
+        g.fillStyle='#ffd663';pxRing(g,a.x,a.y,r,.62,5);
+        g.fillStyle='#ff742e';pxRing(g,a.x,a.y,r*.89,.62,3);g.globalAlpha=1;
+      }
+    }
+  },
+  // This runs once per visible affected hostile from the existing draw queue.
+  status(g,e,t) {
+    if(e.dead)return;
+    const x=Math.round(e.x),y=Math.round(this.targetY(e));
+    if(e.web>0) {
+      // A compact marker replaces dense overlapping webs at the lowest tier.
+      if(Visual.level===0 && !e.boss && G.enemies.length>=75){
+        g.fillStyle='#d3adff';pxLine(g,x-4,y-4,x+4,y+4);pxLine(g,x-4,y+4,x+4,y-4);
+        g.fillStyle='#ffffff';g.fillRect(x-1,y-1,3,3);
+      } else CrewArt.draw(g,'net',(t*9)%10,x,y,Math.min(.78,e.web*2),e.boss?1.54:e.r>9?1.1:.78);
+    }
+    if(e.exposed>0) {
+      const top=y-(e.boss?27:e.type==='enforcer'?22:17);
+      CrewArt.draw(g,'expose',t*10%10,x,top,Math.min(1,e.exposed*3),.85);
+      g.fillStyle='#062639';g.fillRect(x-8,top+7,16,2);
+      g.fillStyle='#6cffe1';g.fillRect(x-8,top+7,Math.ceil(16*e.exposed/EXPOSE_T),1);
+    }
+  },
+  // Helix or twin ray. A bounded number of screen-space segments at Low.
+  beam(g,x,y,ex,ey,t,k,drill) {
+    const dx=ex-x,dy=ey-y,d=Math.max(1,Math.hypot(dx,dy)),tier=Visual.level;
+    const edge=drill?'#08fff1':'#ff682a', deep=drill?'#0087d8':'#e61b4c';
+    g.globalAlpha=k*.68;g.fillStyle=deep;pxLine(g,x-1,y-1,ex-1,ey-1,3);
+    g.globalAlpha=k; g.fillStyle='#fffbe7';pxLine(g,x,y,ex,ey);
+    const steps=Math.ceil(d/(tier?3:6));
+    for(let side=-1;side<=1;side+=2){
+      let lx=x,ly=y;
+      for(let i=1;i<=steps;i++) {
+        const q=i/steps,w=side*(drill?Math.sin(q*d*.31-t*42)*4:2.8)*Math.sin(q*3.14);
+        const u=x+dx*q-w*dy/d,v=y+dy*q+w*dx/d;
+        g.fillStyle=side>0?edge:deep;
+        pxLine(g,lx,ly,u,v);lx=u;ly=v;
+      }
+    }
+    g.globalAlpha=1;
+    CrewArt.draw(g,'nova',t*45%5,ex,ey,k,.73);
+  },
+  tracer(g,b,web,t) {
+    const x=Math.round(b.x),y=Math.round(b.y), span=Math.min(web?1-b.life:.9-b.life,.115);
+    const dx=b.vx*span,dy=b.vy*span;
+    g.fillStyle=web?'#9847f2':'#ff772a';pxLine(g,x-dx,y-dy,x,y,2);
+    g.fillStyle=web?'#f4d6ff':'#ffef8c';pxLine(g,x-dx,y-dy,x,y);
+    for(let i=1;i<=4;i++){
+      const w=Math.sin(t*20+i*2)*3;
+      g.fillRect(Math.round(x-dx*i*.24+w),Math.round(y-dy*i*.24-w),2,2);
+    }
+    CrewArt.draw(g,web?'net':'cap',web?t*18%10:b.spin%10,x,y,1,web?.47:.78);
+  },
+  ward(g,p,t) {
+    const f=t*12%10;
+    if(G.dharmaT>0) CrewArt.draw(g,'heal',f,p.x,p.y-9,.74,.83);
+    else if(G.beerT>0) CrewArt.draw(g,'fizz',f,p.x,p.y-8,.79,.85);
+    if(G.pShield?.hp>0) {
+      const v=G.pShield.hp/G.pShield.max, n=Math.ceil(10*v);
+      CrewArt.draw(g,'guard',f,p.x,p.y-11,.32+.48*v);
+      for(let i=0;i<10;i++){
+        g.fillStyle=i<n?'#ffdc6c':'#683b22';
+        g.fillRect(Math.round(p.x)-14+i*3,Math.round(p.y)+7,2,2);
+      }
+    }
+  },
+  draw(g,t,visible) {
+    const k=G.crew, tier=Visual.level, p=G.player;
+    if(G.hodlT>0) for(const n of G.nodes) if(n.state==='alive' && visible(n.x,n.y))
+      CrewArt.draw(g,'lock',t*11%10,n.x,n.y-19,Math.min(.94,G.hodlT*2));
+    if(p.dead<=0)this.ward(g,p,t);
+    if(G.pint) CrewArt.draw(g,'fizz',t*12%10,G.pint.x,G.pint.y-10,.96,.82);
+    if(G.gift) CrewArt.draw(g,'nova',t*9%10,G.gift.x,G.gift.y-12,.66);
+    if(k && k.state==='help' && k.cd>0 && k.cd<.26 && k.id!=='piranya'){
+      const r=1-k.cd/.26,x=k.x+(k.flip?-7:7),y=k.y-16;
+      g.fillStyle=CrewArt.accents[k.id];pxRing(g,x,y,2+5*(1-r),1,2);
+      g.fillStyle='#ffffff';g.fillRect(Math.round(x),Math.round(y),2,2);
+    }
+    for(const w of G.webs)this.tracer(g,w,true,t);
+    for(const c of G.caps)this.tracer(g,c,false,t);
+    for(const b of G.ekBeams) this.beam(g,b.x0,b.y0,b.e.x,this.targetY(b.e),t,Math.min(1,b.t*9),true);
+    for(const b of G.lasers) this.beam(g,b.x0,b.y0,b.x1,b.y1,t,Math.min(1,b.life*13),false);
+    for(const a of this.active){
+      if(a.id==='tum'||!visible(a.x,a.y,78))continue;
+      const u=a.age/a.duration, alpha=Math.min(1,(1-u)*3), f=u*10;
+      if(a.id==='ped') {
+        // Petals fan upward from the healer. Keep the centre clear for the face.
+        for(let i=-1;i<=1;i+=2) CrewArt.draw(g,'heal',f,a.x+i*(12+u*21),a.y-10-u*28,alpha,.82);
+        continue;
+      }
+      const y=a.y-(a.id==='chit'?u*17:a.id==='heal'?u*10:0);
+      CrewArt.draw(g,a.id,f,a.x,y,alpha,a.scale);
+      if(tier && (a.id==='piranya'||a.id==='ek'||a.id==='jakk'||a.id==='chit')) {
+        g.save();g.globalCompositeOperation='lighter';
+        Visual.glow(g,a.x,y,CrewArt.accents[a.id],tier===2?50:38,.33*alpha,29);
+        g.restore();
+      }
+    }
+  },
+  // Keep simultaneous radio messages away from the reticle, boss and node HUD.
+  dialogue(g,t,tk,id,y) {
+    const x=5, w=Math.min(178,Math.round(VW*.31)), col=CrewArt.accents[id];
+    const name=id==='tum'?'AJARN TUM':CREW[id].name;
+    const rows=Deck.wrap(tk.msg,9,w-43), h=rows.length>1?42:34;
+    g.globalAlpha=Math.min(1,tk.t*4);
+    HUD.frame(g,x,y,w,h,col);
+    const cy=y+Math.floor(h/2), a=id==='tum'?ATLAS.tum:ATLAS.crew[id];
+    CrewArt.draw(g,id,3+t*4%5,x+19,cy,g.globalAlpha*.72,.36);
+    const s=a.idle[Math.floor(t*2)%2];
+    g.globalAlpha=Math.min(1,tk.t*4);
+    g.drawImage(s.c,1,0,18,17,x+6,cy-12,26,25);
+    Deck.type(g,name,x+37,y+9,10,col,'left',w-44);
+    Deck.type(g,rows[0],x+37,y+22,9,Deck.ink,'left',w-42);
+    if(rows.length>1) Deck.type(g,rows.slice(1).join(' '),x+37,y+33,9,Deck.ink,'left',w-42);
+    Deck.rect(g,x+2,y+h-2,Math.round((w-2)*tk.t/4),1,col);
+    g.globalAlpha=1;
+  },
+  card(g,id,x,y,t) {
+    const a=ATLAS.crew[id], f=t*7%10;
+    g.save(); g.beginPath();g.rect(Math.floor(x)-49,y-21,98,38);g.clip();
+    CrewArt.draw(g,id,2+Math.floor(f*.6),x,y-2,.78,.8);
+    const s=f>6?this.poses[id][1]:a.idle[Math.floor(t*2)%2];
+    drawSpr(g,s,x,y+14);drawSprE(g,s,x,y+14);
+    g.restore();
+  }
+};
+
 // ---- 50_game.js
 // ============================================================================
 // Game — state, waves, Bitcoin economy, halving, terminal UI, renderer, loop
@@ -8167,7 +8647,7 @@ const SHOP = [
 
 const G = {
   state: 'title', t: 0, cam: { x: 0, y: 0, tx: 0, ty: 0, trauma: 0, kx: 0, ky: 0 }, hitstop: 0,
-  reset() { Combat.reset(); this.caps = []; this.pint = null; this.beerT = 0; this.pShield = null; this.crew = null; this.crewCall = 0; this.crewTalk = null; this.webs = []; this.dharmaT = 0; this.tum = null; this.gift = null; this.lasers = []; this.hodlT = 0; this.tumCall = 0; this.tumTalk = null; Weather.reset();
+  reset() { Combat.reset(); CrewFX.reset(); this.caps = []; this.pint = null; this.beerT = 0; this.pShield = null; this.crew = null; this.crewCall = 0; this.crewTalk = null; this.webs = []; this.dharmaT = 0; this.tum = null; this.gift = null; this.lasers = []; this.hodlT = 0; this.tumCall = 0; this.tumTalk = null; Weather.reset();
     this.enemies = []; this.proj = []; this.parts = []; this.picks = []; this.flashes = []; this.pops = []; this.rings = []; this.arcs = []; this.swings = [];
     this.player = makePlayer(); this.upg = {}; this.turrets = []; this.buddy = null; this.nades = []; this.beams = []; this.timers = []; this.boss = null; this.bossPending=null; this.bossT=0; this.cards = null; this.pendingLv = 0; this.sats = 40; this.hashParts = 0; this.epoch = 0; this.wave = 0;
     this.hazards = []; this.buildHint = null; makeNodes();
@@ -8306,7 +8786,7 @@ const G = {
     if (!frozen) updateHazards(dt);
     if (!frozen && World.layout && World.layout.tick) World.layout.tick(dt);
     if (!frozen) Weather.update(dt);
-    if (!frozen && this.state === 'play') { updateTum(dt); updateGifts(dt); updateCrew(dt); progUpdate(dt); }
+    if (!frozen && this.state === 'play') { CrewFX.tick(dt); updateTum(dt); updateGifts(dt); updateCrew(dt); progUpdate(dt); }
     separateEnemies(); this.latchedN = this.enemies.filter(e => e.latched).length;
     this.enemies = this.enemies.filter(e => !e.dead);
     for (const b of this.proj) updateProj(b, dt); this.proj = this.proj.filter(b => b.life > 0);
@@ -8493,7 +8973,7 @@ function render(alpha) {
     const s = enemySprite(e), z = e.type === 'wraith' ? 3 + Math.round(Math.sin(e.t * 4) * 1.5) : e.fly ? Math.round(e.z) : e.hz ? Math.round(e.hz) : 0;
     if (e.type === 'aidecoy') {
       shadows.push([e.x,e.y,12]);
-      addDraw(e.y, () => {}, g => Threat.decoy(g,e,s,z), false);
+      addDraw(e.y, () => {}, g => { Threat.decoy(g,e,s,z); if(e.web>0||e.exposed>0) CrewFX.status(g,e,t); }, false);
       continue;
     }
     const jx = (e.type === 'enforcer' || e.type === 'printer') && (e.state === 'wind' || e.state === 'print') ? (Math.floor(t * 30) % 2 ? 1 : -1) : 0;
@@ -8506,7 +8986,10 @@ function render(alpha) {
         drawSpr(g, s, e.x + jx, e.y - z, e.flip, true);
         g.globalAlpha = 1;
       }
-    }, g => drawSprE(g, s, e.x + jx, e.y - z, e.flip), true);
+    }, g => {
+      drawSprE(g,s,e.x+jx,e.y-z,e.flip);
+      if(e.web>0||e.exposed>0) CrewFX.status(g,e,t);
+    }, true);
   }
   for (const tu of G.turrets) {
     shadows.push([tu.x, tu.y, 6]);
@@ -8523,7 +9006,7 @@ function render(alpha) {
     addDraw(k.y, g => drawSpr(g, s, k.x, k.y - bob), g => drawSprE(g, s, k.x, k.y - bob), false);
   }
   // Circuit traces sit on the floor, occluded by enemies and props.
-  if (G.state === 'play') Visual.traces(ctx, t, camX, camY);
+  if (G.state === 'play') { Visual.traces(ctx,t,camX,camY); CrewFX.ground(ctx,t,inView); }
   // shadows (under everything sorted)
   Visual.castShadow(ctx, p);
   for (const [x, y, r] of shadows) { const s = ATLAS.fx.shadow[r] || ATLAS.fx.shadow[6]; ctx.globalAlpha = 0.5; drawSpr(ctx, s, x, y + 1); }
@@ -8565,7 +9048,6 @@ function render(alpha) {
   ctx.globalCompositeOperation = 'source-over';
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
   // ---- EMISSIVE pass (unaffected by darkness)
-  drawTumFx(ctx, t); drawCrewFx(ctx, t);
   ctx.drawImage(World.facadeE, 0, 0);
   for (const s of World.signs) { const f = signFlicker(s, t); if (f < 1) { ctx.globalAlpha = 1 - f; ctx.fillStyle = PAL[C.K]; ctx.fillRect(s.x - 18, s.y - 7, 36, 13); ctx.globalAlpha = 1; } }
   for (const d of L) if (d.efn) d.efn(ctx);
@@ -8573,6 +9055,9 @@ function render(alpha) {
   District.luminance(ctx,camX,camY,t);
   Visual.neon(ctx, t, camX, camY);
   drawSkills(ctx, t);
+  if(G.state==='play' || G.state==='over') {
+    CrewFX.draw(ctx,t,inView); drawTumFx(ctx,t); drawCrewFx(ctx,t);
+  }
   for (const b of G.proj) if (b.owner !== 'e' && inView(b.x, b.y - b.z, 24)) drawProjGlow(ctx, b);
   for (const q of G.parts) {
     if (!q.em || !inView(q.x, q.y - q.z, 8)) continue;
@@ -8913,7 +9398,8 @@ function drawHUD(ctx, t, camX, camY) {
       if(G.banners.length && (G.boss || i>0)) return;
       ctx.globalAlpha = Math.min(1, b.t * 3, (b.max - b.t) * 6);
       const x=VW-(Touch.on?39:8), y=ty0+i*12;
-      const width=Math.min(x-12,textW(b.msg)+12);
+      const left=G.crewTalk||G.tumTalk?Math.min(178,Math.round(VW*.31))+14:12;
+      const width=Math.min(x-left,textW(b.msg)+12);
       Deck.rect(ctx,x-width,y-5,width,12,'rgba(5,12,26,.85)');
       Deck.type(ctx,b.msg,x-4,y+1,9,PAL[b.col],'right',width-6);
       ctx.globalAlpha = 1;
@@ -9019,7 +9505,7 @@ function frame(now) {
 
 function boot() {
   DISP = document.getElementById('game'); DX = DISP.getContext('2d');
-  Outfit.init(); bakeAtlas(); bakeRadar(); Combat.bake(); Threat.bake(); World.build(); initRender();
+  Outfit.init(); bakeAtlas(); bakeRadar(); Combat.bake(); Threat.bake(); CrewFX.bake(); World.build(); initRender();
   G.reset(); G.state = 'title';
   // title camera: drift around node
   G.cam.x = World.node.x - VW / 2; G.cam.y = World.node.y - VH / 2 - 30;

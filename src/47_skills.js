@@ -196,7 +196,7 @@ function drawLevelUp(ctx, t) {
     // icon
     const ix = r.x + r.w / 2, iy = y + 30;
     ctx.fillStyle = PAL[C.MID]; ctx.fillRect(ix - 15, iy - 13, 30, 24); ctx.fillStyle = PAL[info.col]; ctx.fillRect(ix - 15, iy - 13, 30, 1); ctx.fillRect(ix - 15, iy + 10, 30, 1);
-    if (c.kind === 'helper') { const pc = HELPERS.find(h => h.id === c.id).port()[Math.floor(t * 2) % 2]; ctx.drawImage(pc, Math.round(ix - pc.width / 2), Math.round(iy - pc.height / 2) - 1); }
+    if(c.kind==='helper') CrewFX.card(ctx,c.id,ix,iy,t);
     else if (c.kind === 'wpn') drawSpr(ctx, ATLAS.weapons[c.id].frames[0], ix - 6, iy);
     else if (c.kind === 'evo') { ctx.fillStyle = PAL[C.OR3]; for (let j = 0; j < 8; j++) { const a = j / 8 * 6.28 + t * 2; ctx.fillRect(Math.round(ix + Math.cos(a) * 11), Math.round(iy + Math.sin(a) * 8), 2, 2); } text(ctx, 'EVO', ix, iy - 3, C.OR3, 'c'); }
     else if (c.id === 'orbs') { for (let j = 0; j < 3; j++) drawSpr(ctx, ATLAS.fx.coin[Math.floor(t * 10 + j) % 4], ix - 9 + j * 9, iy + 4 - (j % 2) * 5); }

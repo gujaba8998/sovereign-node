@@ -1,8 +1,8 @@
 'use strict';
 // ============================================================================
-// Helper roster + pre-game helper select. To add a new helper: add an entry
+// Helper roster and legacy selection helpers. To add a new helper: add an entry
 // here, art in bakeCrew (or its own bake), and behaviour in CREW / 43_crew.js.
-// The chosen helpers take turns: one arrives per wave from wave 2.
+// The chosen helpers take turns: one arrives on odd waves from wave 3.
 // ============================================================================
 const HELPERS = [
   { id: 'ped', name: "P'PED", col: C.PNK, role: ['HEAL + DMG BUFF', 'REPAIRS NODES'], port: () => ATLAS.crew.ped.port, idle: () => ATLAS.crew.ped.idle },

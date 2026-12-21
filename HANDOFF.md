@@ -1,7 +1,7 @@
 # HANDOFF — Sovereign Node
 
 Context for whoever (human or AI) picks this up next. Rules and how-to are in [`CLAUDE.md`](CLAUDE.md); this file is the
-*why*: what was asked, what was decided, and what is still open. Last updated 2026-12-21 (state: v27).
+*why*: what was asked, what was decided, and what is still open. Last updated 2026-12-21 (state: v28).
 
 ## What the game is
 
@@ -63,7 +63,8 @@ Notes that are easy to get wrong:
 | v24.1 | 6c31aff | Depth fix. The operator is drawn after lighting for readability, so props and nodes in front now cut it out and show a cyan x-ray silhouette (v21 behaviour restored). `qa/visual.js` exits fullscreen before the rotation check and asserts occlusion. |
 | v25 | 4a7e534 | Living Districts. District-specific plazas, changing light, weather and water. Title screen wardrobe (C) has 625 combinations and uses `sovereign-node-outfit-v1`. Atlas sprites are rebuilt on apply. Run `qa/districts.js` to check persistence and framing. |
 | v26 | 72f4fd3 | Command Deck. New title, stage cards, wardrobe, vault, level picks, results, HUD and mobile controls. The shop has three tabs and an explicit Buy action. `qa/menus.js` exercises all 18 products, purchase limits, gestures, keyboard, vault persistence and modal transitions. |
-| v27 | District Beats | Four original adaptive scores, seven distinct weapon sounds, spatial hostile warnings, boss motifs, and Sound Room (J). Music mute preference preserved. Separate volume keys use the sovereign-node-level- prefix. Audio buffers are generated on demand and warmed in idle time. See qa/audio.js, qa/score.js and qa/audio-bench.js. New games also clear any pending boss. |
+| v27 | 4e19bea | District Beats. Four original adaptive scores, seven distinct weapon sounds, spatial hostile warnings, boss motifs, and Sound Room (J). Music mute preference preserved. Separate volume keys use the sovereign-node-level- prefix. Audio buffers are generated on demand and warmed in idle time. See qa/audio.js, qa/score.js and qa/audio-bench.js. New games also clear any pending boss. |
+| v28 | Crew Signatures | Six support effects, cast poses, night outlines, status marks, dialogue and beacon cards. CrewArt uses a shared CPU sheet. CrewFX reuses 14 transient slots. Ajarn Tum remains crisis-only. Check qa/crew.js and run qa/audio-bench.js with CREW=jakk or CREW=ek for simultaneous helpers under load. |
 
 Systems that were removed on purpose (don't bring back without asking): pre-run helper select screen (replaced by Helper
 Beacons; `openCrewSel` now just starts the run), Tum on a fixed even-wave schedule, bleeped P'Chit catchphrase.
@@ -72,7 +73,7 @@ Beacons; `openCrewSel` now just starts the run), Tum on a fixed even-wave schedu
 
 1. **No outside playtest yet.** All difficulty feedback is from the owner, who knows the game. Get 3-5 other players before more balance changes.
 2. **v20 stutter fix not confirmed** on the owner's Windows machine.
-3. Run v27 on physical Android devices for a full run. Compare Auto and Low during waves 15–21 and check audio balance on small speakers, touch, heat, stability and Thai text. The desktop touch simulation does not measure device thermals.
+3. Run v28 on physical Android devices for a full run. Compare Auto and Low during waves 15–21 and check audio balance on small speakers, touch, heat, stability and Thai text. The desktop touch simulation does not measure device thermals.
 4. QA bot (`qa/smoke.js`) is dumb; use it for crash checks only. Earlier sessions also used a fast `G.update` loop sim and a CDP CPU-throttled profiler; those scripts were never committed, so rebuild them if needed.
 5. Paid unlocks via Lightning would need a server (LNbits/BTCPay) and a Thai legal check.
 6. itch.io release not done. LICENSE names GitHub Pages as the only official link; add itch.io there if it ships.

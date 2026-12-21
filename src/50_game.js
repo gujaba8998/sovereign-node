@@ -26,7 +26,7 @@ const SHOP = [
 
 const G = {
   state: 'title', t: 0, cam: { x: 0, y: 0, tx: 0, ty: 0, trauma: 0, kx: 0, ky: 0 }, hitstop: 0,
-  reset() { Combat.reset(); this.caps = []; this.pint = null; this.beerT = 0; this.pShield = null; this.crew = null; this.crewCall = 0; this.crewTalk = null; this.webs = []; this.dharmaT = 0; this.tum = null; this.gift = null; this.lasers = []; this.hodlT = 0; this.tumCall = 0; this.tumTalk = null; Weather.reset();
+  reset() { Combat.reset(); CrewFX.reset(); this.caps = []; this.pint = null; this.beerT = 0; this.pShield = null; this.crew = null; this.crewCall = 0; this.crewTalk = null; this.webs = []; this.dharmaT = 0; this.tum = null; this.gift = null; this.lasers = []; this.hodlT = 0; this.tumCall = 0; this.tumTalk = null; Weather.reset();
     this.enemies = []; this.proj = []; this.parts = []; this.picks = []; this.flashes = []; this.pops = []; this.rings = []; this.arcs = []; this.swings = [];
     this.player = makePlayer(); this.upg = {}; this.turrets = []; this.buddy = null; this.nades = []; this.beams = []; this.timers = []; this.boss = null; this.bossPending=null; this.bossT=0; this.cards = null; this.pendingLv = 0; this.sats = 40; this.hashParts = 0; this.epoch = 0; this.wave = 0;
     this.hazards = []; this.buildHint = null; makeNodes();
@@ -165,7 +165,7 @@ const G = {
     if (!frozen) updateHazards(dt);
     if (!frozen && World.layout && World.layout.tick) World.layout.tick(dt);
     if (!frozen) Weather.update(dt);
-    if (!frozen && this.state === 'play') { updateTum(dt); updateGifts(dt); updateCrew(dt); progUpdate(dt); }
+    if (!frozen && this.state === 'play') { CrewFX.tick(dt); updateTum(dt); updateGifts(dt); updateCrew(dt); progUpdate(dt); }
     separateEnemies(); this.latchedN = this.enemies.filter(e => e.latched).length;
     this.enemies = this.enemies.filter(e => !e.dead);
     for (const b of this.proj) updateProj(b, dt); this.proj = this.proj.filter(b => b.life > 0);
@@ -352,7 +352,7 @@ function render(alpha) {
     const s = enemySprite(e), z = e.type === 'wraith' ? 3 + Math.round(Math.sin(e.t * 4) * 1.5) : e.fly ? Math.round(e.z) : e.hz ? Math.round(e.hz) : 0;
     if (e.type === 'aidecoy') {
       shadows.push([e.x,e.y,12]);
-      addDraw(e.y, () => {}, g => Threat.decoy(g,e,s,z), false);
+      addDraw(e.y, () => {}, g => { Threat.decoy(g,e,s,z); if(e.web>0||e.exposed>0) CrewFX.status(g,e,t); }, false);
       continue;
     }
     const jx = (e.type === 'enforcer' || e.type === 'printer') && (e.state === 'wind' || e.state === 'print') ? (Math.floor(t * 30) % 2 ? 1 : -1) : 0;
@@ -365,7 +365,10 @@ function render(alpha) {
         drawSpr(g, s, e.x + jx, e.y - z, e.flip, true);
         g.globalAlpha = 1;
       }
-    }, g => drawSprE(g, s, e.x + jx, e.y - z, e.flip), true);
+    }, g => {
+      drawSprE(g,s,e.x+jx,e.y-z,e.flip);
+      if(e.web>0||e.exposed>0) CrewFX.status(g,e,t);
+    }, true);
   }
   for (const tu of G.turrets) {
     shadows.push([tu.x, tu.y, 6]);
@@ -382,7 +385,7 @@ function render(alpha) {
     addDraw(k.y, g => drawSpr(g, s, k.x, k.y - bob), g => drawSprE(g, s, k.x, k.y - bob), false);
   }
   // Circuit traces sit on the floor, occluded by enemies and props.
-  if (G.state === 'play') Visual.traces(ctx, t, camX, camY);
+  if (G.state === 'play') { Visual.traces(ctx,t,camX,camY); CrewFX.ground(ctx,t,inView); }
   // shadows (under everything sorted)
   Visual.castShadow(ctx, p);
   for (const [x, y, r] of shadows) { const s = ATLAS.fx.shadow[r] || ATLAS.fx.shadow[6]; ctx.globalAlpha = 0.5; drawSpr(ctx, s, x, y + 1); }
@@ -424,7 +427,6 @@ function render(alpha) {
   ctx.globalCompositeOperation = 'source-over';
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
   // ---- EMISSIVE pass (unaffected by darkness)
-  drawTumFx(ctx, t); drawCrewFx(ctx, t);
   ctx.drawImage(World.facadeE, 0, 0);
   for (const s of World.signs) { const f = signFlicker(s, t); if (f < 1) { ctx.globalAlpha = 1 - f; ctx.fillStyle = PAL[C.K]; ctx.fillRect(s.x - 18, s.y - 7, 36, 13); ctx.globalAlpha = 1; } }
   for (const d of L) if (d.efn) d.efn(ctx);
@@ -432,6 +434,9 @@ function render(alpha) {
   District.luminance(ctx,camX,camY,t);
   Visual.neon(ctx, t, camX, camY);
   drawSkills(ctx, t);
+  if(G.state==='play' || G.state==='over') {
+    CrewFX.draw(ctx,t,inView); drawTumFx(ctx,t); drawCrewFx(ctx,t);
+  }
   for (const b of G.proj) if (b.owner !== 'e' && inView(b.x, b.y - b.z, 24)) drawProjGlow(ctx, b);
   for (const q of G.parts) {
     if (!q.em || !inView(q.x, q.y - q.z, 8)) continue;
@@ -772,7 +777,8 @@ function drawHUD(ctx, t, camX, camY) {
       if(G.banners.length && (G.boss || i>0)) return;
       ctx.globalAlpha = Math.min(1, b.t * 3, (b.max - b.t) * 6);
       const x=VW-(Touch.on?39:8), y=ty0+i*12;
-      const width=Math.min(x-12,textW(b.msg)+12);
+      const left=G.crewTalk||G.tumTalk?Math.min(178,Math.round(VW*.31))+14:12;
+      const width=Math.min(x-left,textW(b.msg)+12);
       Deck.rect(ctx,x-width,y-5,width,12,'rgba(5,12,26,.85)');
       Deck.type(ctx,b.msg,x-4,y+1,9,PAL[b.col],'right',width-6);
       ctx.globalAlpha = 1;
@@ -878,7 +884,7 @@ function frame(now) {
 
 function boot() {
   DISP = document.getElementById('game'); DX = DISP.getContext('2d');
-  Outfit.init(); bakeAtlas(); bakeRadar(); Combat.bake(); Threat.bake(); World.build(); initRender();
+  Outfit.init(); bakeAtlas(); bakeRadar(); Combat.bake(); Threat.bake(); CrewFX.bake(); World.build(); initRender();
   G.reset(); G.state = 'title';
   // title camera: drift around node
   G.cam.x = World.node.x - VW / 2; G.cam.y = World.node.y - VH / 2 - 30;

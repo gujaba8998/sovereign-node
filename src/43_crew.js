@@ -1,8 +1,7 @@
 'use strict';
 // ============================================================================
 // CREW — three more friendly helpers (nicknames only, with their consent).
-// One helper per odd wave from wave 3 (Ajarn Tum owns the even waves), so
-// at most one friend is on screen at a time.
+// One regular visitor on odd waves. A rescue can occur alongside a visitor.
 //   P'PED    dharma support: heal pulse, node repair, +25% damage blessing
 //   JAKK GD  web shooter: webbed hostiles move at 45% speed
 //   PIRANYA  orange piranha mascot: dashes and chomps, loves scam coins/hackers
@@ -155,21 +154,24 @@ function updateCrew(dt) {
       K.cd = 2.6; G.dharmaT = 3.2;
       if (p.dead <= 0) p.hp = Math.min(p.maxhp, p.hp + 6 + G.wave * 0.5);
       for (const N of G.nodes) if (N.state === 'alive') N.hp = Math.min(N.maxHp, N.hp + N.maxHp * 0.015);
-      FX.ring(K.x, K.y - 6, 70, C.OR3, 0.6); FX.ring(p.x, p.y - 6, 18, C.GR2, 0.4);
+      CrewFX.cast(K); CrewFX.emit('ped',K.x,K.y,.82);
+      for (const N of G.nodes) if(N.state==='alive') CrewFX.emit('heal',N.x,N.y-20,.78,1.24);
       Audio.osc('sine', 392, 392, 0.5, 0.05); Audio.osc('sine', 588, 588, 0.5, 0.035, Audio.sfx, 0.08);
     }
     if (K.id === 'jakk' && K.cd <= 0) {
       const e = nearestEnemy(K.x, K.y, 180, e => e.web > 0.8 ? 4 : 1);
-      if (e) { K.cd = 0.8; K.flip = e.x < K.x; const a = Math.atan2(e.y - 8 - (K.y - 18), e.x - K.x); G.webs.push({ x: K.x + (K.flip ? -6 : 6), y: K.y - 18, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, life: 1, x0: K.x, y0: K.y - 18 }); Audio.osc('triangle', 1400, 500, 0.08, 0.05); }
+      if (e) { K.cd = 0.8; CrewFX.cast(K); K.flip = e.x < K.x; const a = Math.atan2(e.y - 8 - (K.y - 18), e.x - K.x); G.webs.push({ x: K.x + (K.flip ? -6 : 6), y: K.y - 18, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, life: 1 }); Audio.osc('triangle', 1400, 500, 0.08, 0.05); }
       else K.cd = 0.3;
     }
     if (K.id === 'piranya' && target && K.chompT <= 0 && dist(K.x, K.y, target.x, target.y) < target.r + 10) {
-      K.chompT = 0.45;
+      K.chompT = 0.45; CrewFX.cast(K);
+      CrewFX.emit('piranya',target.x,CrewFX.targetY(target),.42);
+      if(p.dead<=0) CrewFX.emit('heal',p.x,p.y-10,.32,.7);
       const tasty = target.type === 'scam' || target.type === 'hacker';
       const dmg = target.boss ? 45 : tasty ? 9999 : 70 * (1 + G.wave * 0.1);
       hurtEnemy(target, dmg, (target.x - K.x) / (d || 1), 0, 120, 'crew');
       if (p.dead <= 0) p.hp = Math.min(p.maxhp, p.hp + 2);
-      FX.pop(target.x, target.y - 20, tasty ? 'YUM!' : 'CHOMP!', C.OR3); FX.sparks(target.x, target.y - 6, 6, 10, [C.WHITE, C.BTC, C.OR3], 90);
+      FX.pop(target.x, CrewFX.targetY(target)-31, tasty ? 'YUM!' : 'CHOMP!', C.OR3); FX.sparks(target.x, target.y - 6, 6, 10, [C.WHITE, C.BTC, C.OR3], 90);
       Audio.osc('square', 220, 90, 0.08, 0.06);
     }
     if (K.id === 'chit') chitHelp(K, dt);
@@ -185,7 +187,7 @@ function updateWeb(w, dt) {
     if (dist2(e.x, e.y - 8, w.x, w.y) < (e.r + 5) * (e.r + 5)) {
       for (const o of G.enemies) if (!o.dead && dist2(o.x, o.y, e.x, e.y) < 26 * 26) o.web = Math.max(o.web || 0, o === e ? 4 : 2.5);
       hurtEnemy(e, 10 * (1 + G.wave * 0.05), 0, 0, 0, 'crew');
-      FX.ring(e.x, e.y - 6, 22, C.WHITE, 0.3); w.life = 0; return;
+      CrewFX.emit('jakk',e.x,CrewFX.targetY(e),.47); w.life = 0; return;
     }
   }
 }
@@ -197,38 +199,21 @@ function applyWeb(e, dt) {
 function drawCrewWorld(addDraw, shadows, t) {
   drawChitWorld(addDraw, shadows, t);
   const K = G.crew; if (!K) return;
-  const A = ATLAS.crew[K.id], s = K.chompT > 0.25 && A.chomp ? A.chomp : K.moving ? A.walk[Math.floor(t * (K.id === 'piranya' ? 12 : 8)) % 4] : A.idle[Math.floor(t * 2) % 2];
+  const s=CrewFX.sprite(K,K.id,t);
   shadows.push([K.x, K.y, 6]);
   addDraw(K.y, g => drawSpr(g, s, K.x, K.y, K.flip), g => drawSprE(g, s, K.x, K.y, K.flip), true);
 }
 function drawCrewFx(ctx, t) {
-  drawChitFx(ctx, t); drawEkFx(ctx, t);
-  for (const w of G.webs) { ctx.fillStyle = PAL[C.PALE]; pxLine(ctx, w.x0, w.y0, w.x, w.y); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(Math.round(w.x) - 1, Math.round(w.y) - 1, 3, 3); w.x0 += (w.x - w.x0) * 0.25; w.y0 += (w.y - w.y0) * 0.25; }
-  // webs stuck on hostiles
-  ctx.fillStyle = PAL[C.PALE];
-  for (const e of G.enemies) {
-    if (!(e.web > 0) || e.dead) continue;
-    const x = Math.round(e.x), y = Math.round(e.y - 8 - (e.z || 0) * 0.6), r = Math.min(9, e.r + 2);
-    ctx.globalAlpha = Math.min(1, e.web) * 0.8;
-    ctx.fillRect(x - r, y, r * 2 + 1, 1); ctx.fillRect(x, y - r, 1, r * 2 + 1);
-    for (let i = -r + 2; i <= r - 2; i += 2) { ctx.fillRect(x + i, y + i, 1, 1); ctx.fillRect(x + i, y - i, 1, 1); }
-    ctx.globalAlpha = 1;
-  }
-  const K = G.crew;
-  if (K) text(ctx, CREW[K.id].name, K.x, Math.round(K.y) - (K.id === 'piranya' ? 34 : 40), CREW[K.id].col, 'c');
-  if (G.dharmaT > 0 && G.player.dead <= 0 && Math.floor(t * 4) % 2) { const p = G.player; ctx.fillStyle = PAL[C.OR3]; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 30, 3, 1); ctx.fillRect(Math.round(p.x), Math.round(p.y) - 31, 1, 3); }
+  drawChitFx(ctx,t);
+  const K=G.crew;
+  if(K) CrewFX.label(ctx,K,K.id);
 }
-function drawCrewHUD(ctx, t) {
-  const tk = G.crewTalk; if (!tk) return;
-  const w = 220, x = Math.round(VW / 2 - w / 2), y = G.boss && !G.boss.dead ? VH - 80 : 44, a = Math.min(1, tk.t * 3), col = CREW[tk.id].col;
-  ctx.globalAlpha = a; panel(ctx, x, y, w, 34, col, C.K, 0.9);
-  ctx.drawImage(ATLAS.crew[tk.id].port[Math.floor(t * 4) % 2], x + 2, y + 2);
-  text(ctx, CREW[tk.id].name, x + 37, y + 6, col); text(ctx, tk.msg, x + 37, y + 18, C.WHITE);
-  ctx.globalAlpha = 1;
+function drawCrewHUD(ctx,t) {
+  if(G.crewTalk) CrewFX.dialogue(ctx,t,G.crewTalk,G.crewTalk.id,G.tumTalk?124:79);
 }
 function crewLights(L) {
   const K = G.crew;
-  if (K) { L(K.x, K.y - 12, 34, K.id === 'jakk' ? 'mg' : 'or', 0.45); if (K.id === 'ped') L(K.x, K.y - 8, 60, 'or', 0.25 + 0.15 * Math.sin(G.t * 3)); }
+  if (K) { L(K.x, K.y - 12, 34, K.id==='jakk'?'mg':K.id==='ek'||K.id==='piranya'?'cy':'or', 0.45); if (K.id === 'ped') L(K.x, K.y - 8, 60, 'or', 0.25 + 0.15 * Math.sin(G.t * 3)); }
   for (const w of G.webs) L(w.x, w.y, 16, 'wh', 0.5);
   if (G.dharmaT > 0 || G.beerT > 0) L(G.player.x, G.player.y - 10, 26, 'or', 0.35);
   if (G.pint) L(G.pint.x, G.pint.y - 6, 26, 'or', 0.7);
