@@ -178,3 +178,9 @@ A second mode for Thailand (toggle **MODE** on the country screen, or open with 
 - **51% attack.** If the state goes past half it orphans your newest blocks, closes the shop and brings back killed hostiles as double spends. Your nodes still reject its fake coins.
 - **State mining farms** on waves 3, 6 and 9. Destroy them to cut the state's hashrate. Survive 12 waves to win. You lose only when every node is dead.
 - **Bitcoin notes** appear as things happen, and a "Don't trust, verify" statue shields and repairs your nodes.
+
+## v30: Hashwar in every country
+Hashwar now runs in Japan, El Salvador and the USA as well as Thailand. Pick the mode, then any country.
+- **Own map for each country.** Miners, node plates, state farms and the statue sit in different places: a garden path in Tokyo, a boardwalk along the beach in San Salvador, city avenues in New York.
+- **Own final boss on wave 12.** CBDC Leviathan in Thailand and El Salvador, A.G.I. Overmind in Japan, Q-Breaker in the USA.
+- Each country keeps its usual traits, storms, best wave and a separate Hashwar star. A local Bitcoin note appears on wave 2.

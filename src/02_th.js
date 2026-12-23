@@ -6,7 +6,7 @@ TH_DICT = {
   'FX: AUTO': 'ภาพ: อัตโนมัติ', 'FX: HIGH': 'ภาพ: สูง',
   'FX: MEDIUM': 'ภาพ: กลาง', 'FX: LOW': 'ภาพ: ประหยัด',
   'SHIELD': 'โล่', 'MAIN': 'หลัก', 'NODE': 'โหนด',
-  'V29 HASHWAR': 'V29 สงครามแฮช',
+  'V30 HASHWAR': 'V30 สงครามแฮช',
   'AUDIO': 'เสียง', 'SOUND ROOM': 'ห้องฟังเสียง', 'MUSIC': 'เพลง', 'EFFECTS': 'เอฟเฟกต์',
   'SCORES': 'เพลงประจำด่าน', 'FOES': 'ศัตรู', 'BOSSES': 'บอส', 'REST': 'พักระหว่างเวฟ',
   'COMBAT': 'ต่อสู้', 'BOSS FIGHT': 'สู้บอส', 'ALERT': 'เสียงเตือน', 'DEFEAT': 'ถูกกำจัด',
@@ -248,9 +248,8 @@ TH_PAT = [
 
 // ---- HASHWAR (V29)
 Object.assign(TH_DICT, {
-  'MODE: CLASSIC': 'โหมด: ดั้งเดิม', 'MODE: HASHWAR': 'โหมด: Hashwar', 'CLASSIC ONLY': 'เฉพาะโหมดดั้งเดิม',
+  'MODE: CLASSIC': 'โหมด: ดั้งเดิม', 'MODE: HASHWAR': 'โหมด: Hashwar',
   'REPAIR MINERS. LINK THEM TO NODES. STOP THE 51% ATTACK.': 'ซ่อมเครื่องขุด ต่อเข้ากับโหนด หยุดการโจมตี 51%',
-  '12 WAVES   STATE MINING FARMS ON WAVES 3, 6, 9': '12 เวฟ   ฟาร์มขุดของรัฐโผล่เวฟ 3, 6, 9',
   'KEEP MORE THAN HALF OF THE HASHRATE': 'รักษากำลังขุดให้เกินครึ่งไว้',
   'STAND NEXT TO A BROKEN MINER TO REPAIR IT': 'ยืนข้างเครื่องขุดที่พัง เพื่อซ่อม',
   'A MINER NEAR A NODE RUNS AT FULL POWER AND TOUGHENS THE NODE': 'เครื่องขุดใกล้โหนดจะแรงเต็มที่ และทำให้โหนดทนขึ้น',
@@ -274,6 +273,9 @@ Object.assign(TH_DICT, {
   '+1 DRONE. THEY KEEP': 'เพิ่มโดรน 1 ตัว', 'REPAIRING EVEN WHEN': 'และซ่อมต่อได้', 'HOSTILES ARE NEAR.': 'แม้มีศัตรูอยู่ใกล้',
   'DRONE NEEDS COVER': 'โดรนต้องการคนคุ้มกัน',
   // bitcoin notes: keep them short and true
+  'Satoshi Nakamoto is a Japanese name, but nobody knows who Satoshi really was, or if it was one person.': 'ซาโตชิ นากาโมโตะ เป็นชื่อญี่ปุ่น แต่ไม่มีใครรู้ว่าตัวจริงคือใคร หรือมีคนเดียวหรือเปล่า',
+  'In 2021 El Salvador was the first country to make bitcoin legal tender. Since 2025 shops choose whether to accept it.': 'ปี 2021 เอลซัลวาดอร์เป็นประเทศแรกที่ให้ Bitcoin ใช้ชำระหนี้ได้ตามกฎหมาย ตั้งแต่ปี 2025 ร้านค้าเลือกเองว่าจะรับหรือไม่',
+  'In 2021 China banned mining and about half the hashrate vanished. Bitcoin kept running, and the US became the largest miner.': 'ปี 2021 จีนแบนการขุด กำลังขุดหายไปราวครึ่งหนึ่ง แต่ Bitcoin ยังเดินต่อ และสหรัฐฯ กลายเป็นแหล่งขุดใหญ่สุด',
   'More hashrate does not make more bitcoin. It wins you a bigger share of the same blocks.': 'กำลังขุดเพิ่มไม่ได้ทำให้มี Bitcoin มากขึ้น แค่ทำให้คุณได้ส่วนแบ่งบล็อกมากขึ้น',
   'Miners propose blocks. Nodes check them and throw away any block that breaks the rules.': 'นักขุดเป็นคนเสนอบล็อก ส่วนโหนดเป็นคนตรวจ บล็อกไหนผิดกฎ โหนดจะทิ้งทันที',
   'A 51% attacker can undo recent payments and block transactions. They cannot spend your coins without your keys.': 'คนที่มีกำลังขุด 51% ย้อนธุรกรรมล่าสุดหรือกันธุรกรรมได้ แต่ใช้เหรียญของคุณไม่ได้ถ้าไม่มีคีย์',
@@ -295,6 +297,7 @@ Object.assign(TH_DICT, {
   'Miners cannot change the rules alone. People choose the rules by choosing which node software to run.': 'นักขุดเปลี่ยนกฎเองไม่ได้ ผู้คนเลือกกฎด้วยการเลือกซอฟต์แวร์โหนดที่ตัวเองรัน',
 });
 TH_PAT.unshift(
+  [/^12 WAVES   STATE FARMS ON 3, 6, 9   FINAL BOSS (.+)$/, '12 เวฟ   ฟาร์มรัฐเวฟ 3, 6, 9   บอสท้าย $1'],
   [/^51% ATTACK IN (\d+)$/, 'โจมตี 51% ใน $1 วิ'],
   [/^YOU (\d+)%$/, 'เรา $1%'], [/^STATE (\d+)%$/, 'รัฐ $1%'],
   [/^\+(-?\d+)% HASH SHARE$/, 'ส่วนแบ่งแฮช +$1%'],

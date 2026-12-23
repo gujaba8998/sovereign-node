@@ -66,7 +66,7 @@ There is no bundler, no npm dependencies, no modules: every file shares one glob
 | `49k_hud.js` | Operator, wave, boss, wallet, weather and node instruments |
 | `49l_sound_room.js` | V27 previews and separate effects and music levels (J from title) |
 | `49m_crew_art.js`, `49n_crew_fx.js` | V28 baked support effects, cast poses, status art, dialogue and beacon cards |
-| `49o_hashwar.js` | V29 Hashwar mode: `HW` state, wider map layout, rigs, hash share, 51% attack, state farm, Bitcoin notes, minimap and rig art |
+| `49o_hashwar.js` | V29 Hashwar mode: `HW` state, `HW_MAPS` (plates, rigs, farms and statue per country), wider map layouts, rigs, hash share, 51% attack, state farm, Bitcoin notes, minimap and rig art |
 | `49p_shrine.js` | Pixel redraw of the owner's own figurine. Keep it respectful: never damageable, never an enemy or a joke |
 | `50_game.js` | `G` game state machine, main loop, render passes, shop inventory, `setupAutotest()` |
 
@@ -111,6 +111,8 @@ Mobile matters: the owner plays on Android Chrome (Xiaomi) and Windows. Test tou
 ## Hashwar rules (V29)
 
 - `HW.want` is the menu choice, `HW.on` is the running mode. Classic code paths must stay unchanged when `HW.on` is false.
+- Every country has its own plan in `HW_MAPS` and `LAYOUTS.hw_<id>`: 5 plates, 10 rigs, each rig within `HW.RANGE` of a plate. `qa/hashwar.js` checks reachability and clutter for all four, so run it after moving anything. Nothing may cover the statue.
+- Hashwar wins live in `Meta.d.hwWins`, best waves in `sbest.hw` (Thailand) and `sbest.hw_<id>`.
 - Keep the Bitcoin facts true: hashrate only changes the share of blocks, a 51% attack can reorg, censor and double-spend, and it can never take keys, mint past 21M or change rules. **The run ends only when every node is dead** (owner's decision).
 - `SKILLS.mech` (repair drones) has `hashwar: true`, so classic never offers it. Drones stay slower than the operator and need cover until evolved, so repairing by hand still matters.
 - Notes (`HW_FACTS`, `HW_FACTS_WAVE`) are short and checkable, each with an exact-match Thai entry.

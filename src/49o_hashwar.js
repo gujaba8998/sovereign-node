@@ -1,6 +1,6 @@
 'use strict';
 // ============================================================================
-// HASHWAR mode (V29, Thailand only): repair scattered mining rigs, link them to
+// HASHWAR mode (V29, every country since V30): repair scattered mining rigs, link them to
 // nodes, keep more than half of the hashrate. Classic mode never touches this.
 //
 // The rules follow Bitcoin on purpose. Keep them true when you rebalance:
@@ -10,11 +10,38 @@
 //  - so the run is lost only when every node is dead
 // ============================================================================
 // district-local coordinates (x -288..864, y 88..1152)
-const HW_NODES = [{ x: 288, y: 318, cost: 0 }, { x: -130, y: 430, cost: 120 }, { x: 700, y: 430, cost: 120 }, { x: 70, y: 870, cost: 160 }, { x: 520, y: 870, cost: 160 }];
-const HW_RIGS = [[414, 216], [104, 214], [-200, 250], [-214, 600], [778, 250], [778, 610], [-90, 985], [196, 985], [414, 1010], [690, 985]];
-const HW_FARMS = [[-215, 790], [790, 790], [296, 1085], [-225, 120], [800, 130]];
-const HW_SHRINE = [288, 690];
-const HW_PAVILIONS = [[-215, 890], [790, 890], [296, 905], [-215, 420], [800, 420]];
+// Every country has 5 nodes and 10 rigs, each rig within HW.RANGE of a node plate; only the plan differs.
+const hwNodes = (...a) => [[288, 318, 0], ...a].map(([x, y, cost]) => ({ x, y, cost }));
+const HW_MAPS = {
+  // Bangkok: two rings around the khlong
+  th: {
+    nodes: hwNodes([-130, 430, 120], [700, 430, 120], [70, 870, 160], [520, 870, 160]),
+    rigs: [[414, 216], [104, 214], [-200, 250], [-214, 600], [778, 250], [778, 610], [-90, 985], [196, 985], [414, 1010], [690, 985]],
+    farms: [[-215, 790], [790, 790], [296, 1085], [-225, 120], [800, 130]], shrine: [288, 690],
+    pavilions: [[-215, 890], [790, 890], [296, 905], [-215, 420], [800, 420]],
+  },
+  // Tokyo: a winding garden path, plates staggered down the map
+  jp: {
+    nodes: hwNodes([-140, 380, 120], [690, 560, 120], [150, 700, 160], [470, 930, 160]),
+    rigs: [[414, 216], [104, 214], [-210, 230], [-220, 520], [-20, 560], [780, 420], [790, 700], [40, 830], [600, 1040], [370, 1040]],
+    farms: [[-215, 790], [790, 880], [160, 1085], [-225, 120], [800, 130]], shrine: [280, 870],
+    pavilions: [[-215, 900], [790, 1010], [230, 1040], [-215, 660], [790, 300]],
+  },
+  // San Salvador: everything strung out along the beach
+  sv: {
+    nodes: hwNodes([-150, 400, 120], [710, 400, 120], [20, 760, 160], [560, 760, 160]),
+    rigs: [[414, 216], [104, 214], [-215, 240], [-230, 560], [790, 240], [800, 560], [-90, 900], [170, 880], [430, 900], [690, 900]],
+    farms: [[-215, 780], [800, 780], [290, 810], [-225, 120], [800, 130]], shrine: [290, 990],
+    pavilions: [[-215, 420], [800, 420]],
+  },
+  // New York: city blocks, plates pulled apart to opposite corners
+  us: {
+    nodes: hwNodes([-150, 560, 120], [720, 360, 120], [120, 930, 160], [660, 900, 160]),
+    rigs: [[414, 216], [104, 214], [-220, 370], [-230, 700], [0, 620], [790, 210], [800, 500], [10, 1040], [250, 1030], [720, 1030]],
+    farms: [[-215, 900], [800, 700], [450, 1080], [-225, 120], [800, 130]], shrine: [370, 720],
+    pavilions: [[-215, 1010], [790, 620], [440, 940]],
+  },
+};
 
 // Short, checkable facts. Thai versions live in TH_DICT like every other string.
 const HW_FACTS = {
@@ -27,6 +54,10 @@ const HW_FACTS = {
   farm: 'Mining is safest when it is spread out. In 2014 one pool came close to 51%, so miners moved away from it.',
   halving: 'Every 210,000 blocks, about four years, the new bitcoin in each block is cut in half.',
   shrine: 'Don\'t trust, verify. A full node checks every rule itself, from the first block to the latest.',
+  // one local note per country, shown early in the run
+  jp: 'Satoshi Nakamoto is a Japanese name, but nobody knows who Satoshi really was, or if it was one person.',
+  sv: 'In 2021 El Salvador was the first country to make bitcoin legal tender. Since 2025 shops choose whether to accept it.',
+  us: 'In 2021 China banned mining and about half the hashrate vanished. Bitcoin kept running, and the US became the largest miner.',
 };
 const HW_FACTS_WAVE = [
   'Difficulty adjusts every 2,016 blocks, about two weeks, to keep blocks near 10 minutes apart.',
@@ -56,6 +87,9 @@ const HW = {
   rigs: [], drones: [], chain: [], seen: {}, facts: [],
 
   // ---- map
+  get map() { return HW_MAPS[World.stage.id]; },
+  bestKey(id) { return id === 'th' ? 'hw' : 'hw_' + id; }, // Thailand keeps the key it shipped with
+  wins() { const d = Meta.d; if (!d.hwWins) d.hwWins = d.hwWin ? { th: true } : {}; return d.hwWins; },
   gates() {
     const L = OX, S = WORLD;
     return [
@@ -66,10 +100,30 @@ const HW = {
     ];
   },
   decor(W, P, A) {
+    const M = this.map;
+    this.rigProps = M.rigs.map(([x, y]) => W.addProp('rig', x, y, ATLAS.hw.rig.broken[0], [22, 7], { shoot: false, friendly: true, animRate: 6 }));
+    W.shrine = W.addProp('shrine', M.shrine[0], M.shrine[1], ATLAS.hw.shrine, [78, 9], { shoot: false, friendly: true });
+    return W.stage.id === 'th' ? this.decorTh(W, P, A) : this.decorAway(W, P, A);
+  },
+  // Tokyo, San Salvador and New York share one scatter list; spots that crowd a rig, plate, farm, statue or gate lane are skipped.
+  decorAway(W, P, A) {
+    const M = this.map, id = W.stage.id, keep = [...M.rigs, ...M.farms, ...[0, 50, 100].map(h => [M.shrine[0], M.shrine[1] - h]), /* nothing in front of or above the statue */ ...M.nodes.map(n => [n.x, n.y])], used = [];
+    const clear = (x, y, r) => keep.every(([a, b]) => Math.abs(a - x) > r + 34 || Math.abs(b - y) > r * 0.6 + 34) && used.every(([a, b]) => dist(a, b, x, y) > r + 26);
+    const put = (list, n, r, f) => { for (const s of list) { if (n <= 0) return; if (clear(s[0], s[1], r)) { used.push(s); f(s, --n); } } };
+    const tree = (x, y) => id === 'jp' ? W.addProp('tree', x, y, A.sakura, [8, 5]) : id === 'sv' ? W.addProp('tree', x, y, A.palm[0], [6, 4], { anim: A.palm, animRate: 1.2 }) : W.addProp('hydrant', x, y, A.hydrant, [6, 4], { shoot: false });
+    const local = { jp: (x, y) => W.addProp('lantern', x, y, A.lantern, [8, 4], { shoot: false }), sv: (x, y) => W.addProp('surf', x, y, A.surf[md(x, 3)], [6, 3], { shoot: false }), us: (x, y) => W.addProp('car', x, y, A.taxi, [46, 13], { flip: x > 300 }) }[id];
+    put([[-218, 690], [812, 640], [292, 780], [-208, 990], [602, 690], [-18, 1100], [792, 990], [452, 790]], 4, 46, ([x, y]) => W.addRoof(x - 42, y - 20, 84, 40, 30, id === 'sv' ? 'thatch' : id === 'us' ? 'bus' : 'market'));
+    put([[-240, 340], [660, 250], [840, 700], [-250, 1040], [600, 960], [-110, 700], [380, 640], [730, 780], [90, 640], [500, 1090], [-120, 1080], [260, 620]], 9, 18, ([x, y]) => tree(x, y));
+    put([[-160, 690], [560, 640], [380, 840], [90, 1090], [840, 350], [-110, 250], [660, 700], [-260, 460], [300, 1090], [840, 980]], 7, 26, ([x, y]) => local(x, y));
+    put([[-60, 640], [500, 850], [820, 880], [-160, 830], [640, 1100]], 3, 18, ([x, y]) => W.addProp('cart', x, y, A.cart[id === 'us' ? 1 : 0], [24, 8]));
+    put([[-110, 330], [680, 460], [120, 800], [470, 700], [230, 940], [560, 560], [-40, 960]], 5, 14, ([x, y]) => W.addProp('barrier', x, y, P.barrierS, [18, 8], { shoot: false }));
+    put([[-230, 480], [830, 500], [330, 600], [610, 820], [-10, 700], [320, 1000]], 4, 14, ([x, y]) => W.addProp('crate', x, y, P.crate, [16, 9]));
+    const lamps = []; put([[-90, 260], [650, 220], [-90, 560], [660, 600], [-90, 730], [200, 740], [430, 730], [660, 730], [-160, 900], [330, 960], [740, 960], [60, 1080], [540, 1080], [380, 600]], 13, 8, ([x, y], n) => lamps.push([x, y, n % 2]));
+    return lamps;
+  },
+  decorTh(W, P, A) {
     // canal collision: the classic district only covers the middle of this longer canal
     W.addProp('water', -180, 540, null, [216, 24], { shoot: false }); W.addProp('water', -78, 540, null, [16, 24], { shoot: false });
-    this.rigProps = HW_RIGS.map(([x, y]) => W.addProp('rig', x, y, ATLAS.hw.rig.broken[0], [22, 7], { shoot: false, friendly: true, animRate: 6 }));
-    W.shrine = W.addProp('shrine', HW_SHRINE[0], HW_SHRINE[1], ATLAS.hw.shrine, [78, 9], { shoot: false, friendly: true });
     for (const [x, y] of [[-240, 340], [660, 300], [840, 700], [-250, 1040], [600, 1090]]) W.addProp('car', x, y, A.tuktuk, [34, 10], { flip: x > 300 });
     for (const [x, y] of [[-160, 690], [730, 700], [380, 840], [10, 1060]]) W.addProp('cart', x, y, A.cart[0], [24, 8]);
     for (const [x, y] of [[-230, 480], [830, 500], [180, 800], [610, 960], [-10, 660], [560, 680], [320, 1000]]) W.addProp('crate', x, y, P.crate, [16, 9]);
@@ -96,7 +150,7 @@ const HW = {
     G.toasts.forEach(b => { b.tutorial = true; });
   },
   pace() { return this.on ? (G.phase === 'inter' ? 1.35 : 1.12) : 1; }, // longer walks than classic
-  bossAt(w) { return w === this.FINAL ? 'cbdc' : w === 5 || w === 10 ? 'printer' : null; },
+  bossAt(w) { return w === this.FINAL ? World.stage.bigs[0] : w === 5 || w === 10 ? 'printer' : null; },
 
   // ---- hashrate
   linkOf(r) { let b = null, bd = this.RANGE; for (const n of G.nodes) if (n.state === 'alive') { const d = dist(n.x, n.y, r.x, r.y); if (d < bd) { bd = d; b = n; } } return b; },
@@ -263,6 +317,7 @@ const HW = {
   // ---- hostiles
   enlist(e) { if (e.type === 'wraith' && G.wave >= 2 && Math.random() < 0.25) e.raid = true; },
   waveStart(w) {
+    if (w === 2 && HW_FACTS[World.stage.id]) this.fact(World.stage.id);
     if (w >= 4 && w % 2 === 0) { // abandoned rigs get picked up by the state
       const free = this.rigs.filter(r => r.state === 'broken' && dist(r.x, r.y, G.player.x, G.player.y) > 200);
       if (free.length) { this.setRig(pick(free), 'foe'); G.toast('THE STATE SEIZED AN ABANDONED MINER', C.RD2, 4); }
@@ -271,7 +326,7 @@ const HW = {
   },
   spawnFarm(w) {
     if (this.farm && !this.farm.dead) return;
-    const [x, y] = pick(HW_FARMS), hp = 420 + w * 95;
+    const [x, y] = pick(this.map.farms), hp = 420 + w * 95;
     const e = { type: 'farm', x: x + OX, y, hx: x + OX, hy: y, entry: { x: x + OX, y }, entered: true, kvx: 0, kvy: 0, kbRes: 1, flash: 0, stun: 0, t: 0, dead: false, elite: false, flip: false, atk: 0, hp, maxhp: hp, r: 20, spd: 0, sats: 0, hb: [27, 44, 3], hash: 25, guardT: 5 };
     G.enemies.push(e); this.farm = e;
     G.toast('STATE MINING FARM ONLINE - FOLLOW THE RED ARROW', C.RD2, 6); this.fact('farm');
@@ -439,11 +494,11 @@ const HW = {
 
 // Thailand, wider: the classic khlong district in the middle, a ring road,
 // rig pads and green outskirts around it.
-LAYOUTS.hw = Object.assign({}, LAYOUTS.th, {
+LAYOUTS.hw_th = Object.assign({}, LAYOUTS.th, {
   zone(x, y) {
     const lane = (x >= -70 && x < -30) || (x >= 600 && x < 640);
     if (y >= 516 && y < 540 && x < 250) return lane ? 'bridge' : LAYOUTS.th.zone(x, y);
-    for (const [rx, ry] of HW_RIGS) if (Math.abs(x - rx) < 27 && Math.abs(y - ry + 4) < 15) return 'rigpad';
+    for (const [rx, ry] of HW_MAPS.th.rigs) if (Math.abs(x - rx) < 27 && Math.abs(y - ry + 4) < 15) return 'rigpad';
     const z = LAYOUTS.th.zone(x, y); if (z) return z;
     if (y >= 168 && (lane || (y >= 740 && y < 780))) return 'lane';
     if (y > 168 && (x < -100 || x > 676 || y > 790 + fbm(x / 30, 3, 5) * 60) && fbm(x / 60, y / 60, 21) > 0.5) return 'grass';
@@ -461,6 +516,33 @@ LAYOUTS.hw = Object.assign({}, LAYOUTS.th, {
     return LAYOUTS.th.floor(z, x, y, n, g);
   },
 });
+
+// The other three keep their classic district in the middle and get their own paths and outskirts.
+function hwAway(id, lane, wild) {
+  const B = LAYOUTS[id], M = HW_MAPS[id], S = M.shrine;
+  LAYOUTS['hw_' + id] = Object.assign({}, B, {
+    zone(x, y) {
+      for (const [rx, ry] of M.rigs) if (Math.abs(x - rx) < 27 && Math.abs(y - ry + 4) < 15) return 'rigpad';
+      const z = B.zone(x, y); if (z && z !== 'sand') return z;
+      const e = ((x - S[0]) / 92) ** 2 + ((y - S[1]) / 40) ** 2; if (e < 1) return e < 0.88 ? 'court' : 'courtrim';
+      if (y >= 168 && ((x >= -70 && x < -30) || (x >= 600 && x < 640) || (y >= 740 && y < 780))) return 'lane';
+      if (z) return z;
+      if (y > 168 && (x < -100 || x > 676 || y > 790 + fbm(x / 30, 3, 5) * 60) && fbm(x / 60, y / 60, 21) > 0.5) return 'wild';
+    },
+    floor(z, x, y, n, g) {
+      if (z === 'rigpad') return (md(x, 9) === 0 || md(y, 9) === 0) ? C.K : Pnt.rampAt([C.SL1, C.SL2, C.SL3, C.SL4], 0.4 + n * 0.4, x, y);
+      if (z === 'courtrim') return Pnt.rampAt([C.SL4, C.SL5, C.SL6], 0.3 + n * 0.5, x, y);
+      if (z === 'court') return Pnt.rampAt([C.SL2, C.SL3, C.SL4, C.SL5], 0.4 + Math.sin(Math.hypot(x - S[0], (y - S[1]) * 2.2) * 0.8) * 0.2 + (g - 0.5) * 0.3, x, y); // raked rings
+      if (z === 'wild') return Pnt.rampAt(wild, 0.2 + n * 0.6 + (g - 0.5) * 0.45, x, y);
+      if (z === 'lane') { const v = y < 740 || y >= 780; return lane(v ? md(x + 70, 670) : y - 740, v ? y : x, n, g, x, y); }
+      return B.floor(z, x, y, n, g);
+    },
+  });
+}
+// lane painters: a = across (0..39), b = along
+hwAway('jp', (a, b, n, g, x, y) => a < 2 || a > 37 ? C.SL5 : (md(b, 14) === 0 || md(a + (md(b, 28) < 14 ? 0 : 9), 18) === 0) ? C.K : Pnt.rampAt([C.SL2, C.SL3, C.SL4], 0.3 + n * 0.5 + (g - 0.5) * 0.2, x, y), [C.K, C.GR0, C.GR0, C.GR1]); // flagstones, moss
+hwAway('sv', (a, b, n, g, x, y) => a < 2 || a > 37 ? C.BR1 : md(b, 7) === 0 ? C.K : Pnt.rampAt([C.BR1, C.BR2, C.BR2, C.OR1], 0.3 + n * 0.4 + (g - 0.5) * 0.25, x, y), [C.K, C.GR0, C.GR1, C.GR1]); // boardwalk, jungle
+hwAway('us', (a, b, n, g, x, y) => a < 2 || a > 37 ? C.SL5 : (a === 19 || a === 20) && md(b, 28) < 14 ? C.OR2 : Pnt.rampAt([C.K, C.MID, C.SL1, C.SL2], 0.3 + n * 0.35 + (g - 0.5) * 0.2, x, y), [C.SL2, C.SL3, C.SL4, C.SL5]); // avenues, snow drifts
 
 // ---- art
 function paintRig(st, f) { // open rack with three ASIC boxes and a cooling fan each

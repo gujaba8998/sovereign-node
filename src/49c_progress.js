@@ -65,7 +65,7 @@ function finalForm(B) {
 }
 function winRun() {
   G.state = 'win'; G.winT = 0; G.cards = null; G.terminal = false; Audio.setMuffle(true);
-  Meta.d.stars = Meta.d.stars || {}; if (HW.on) Meta.d.hwWin = true; else { G.firstStar = !Meta.d.stars[World.stage.id]; Meta.d.stars[World.stage.id] = true; } Meta.save();
+  Meta.d.stars = Meta.d.stars || {}; if (HW.on) HW.wins()[World.stage.id] = true; else { G.firstStar = !Meta.d.stars[World.stage.id]; Meta.d.stars[World.stage.id] = true; } Meta.save();
   G.allStars = STAGES.every(s => Meta.d.stars[s.id]);
   Audio.block(); FX.shake(0.5); for (const n of G.nodes) if (n.state === 'alive') FX.ring(n.x, n.y, 60, C.OR3, 0.8);
 }
@@ -82,11 +82,12 @@ function drawWin(ctx, t) {
   ctx.globalAlpha = 0.72 * k; ctx.fillStyle = PAL[C.K]; ctx.fillRect(0, 0, VW, VH); txDim(0.72 * k); ctx.globalAlpha = k;
   text(ctx, 'SOVEREIGN!', VW / 2, 40, Math.floor(t * 4) % 2 ? C.OR3 : C.BTC, 'c', 3);
   text(ctx, World.stage.name + ' IS NOW FINANCIALLY FREE', VW / 2, 70, C.WHITE, 'c');
-  const st = STAGES.map(s => (Meta.d.stars || {})[s.id]);
-  if (!HW.on) st.forEach((on, i) => { const x = VW / 2 - 54 + i * 36; drawStar(ctx, x, 88, on, t + i); ctx.drawImage(ATLAS.stage.flag[STAGES[i].flag], x - 12, 104); });
+  const won = HW.on ? HW.wins() : Meta.d.stars || {}, st = STAGES.map(s => won[s.id]);
+  st.forEach((on, i) => { const x = VW / 2 - 54 + i * 36; drawStar(ctx, x, 88, on, t + i); ctx.drawImage(ATLAS.stage.flag[STAGES[i].flag], x - 12, 104); });
   if (HW.on) {
     text(ctx, 'THE STATE HAD THE MACHINES. YOU KEPT THE RULES.', VW / 2, 136, C.OR3, 'c');
     text(ctx, 'HASHRATE PROTECTS HISTORY. NODES PROTECT THE RULES.', VW / 2, 150, C.PALE, 'c');
+    text(ctx, st.filter(Boolean).length + ' / 4 COUNTRIES FREED', VW / 2, 170, C.OR2, 'c');
   } else if (G.allStars) {
     text(ctx, 'ALL 4 COUNTRIES FREED. THE TRUE ENDING:', VW / 2, 132, C.OR3, 'c');
     text(ctx, 'FIAT FELL. THE NODES KEEP RUNNING, BLOCK BY BLOCK.', VW / 2, 146, C.PALE, 'c');

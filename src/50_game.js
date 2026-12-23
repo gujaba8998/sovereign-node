@@ -50,7 +50,7 @@ const G = {
   start(si) {
     Audio.init(); G.helpers = (DEMO_HELPER && DEMO_HELPER !== 'tum') ? [DEMO_HELPER] : []; G.endless = false; G.won = false; G.magnetT = 0; G.cardMode = null;
     const st = STAGES[si === undefined ? STAGES.indexOf(World.stage) : si];
-    const mode = HW.want && st.id === 'th';
+    const mode = HW.want;
     if (st !== World.stage || mode !== World.hw) { HW.on = mode; setWorldSize(mode ? HW.TILES : 52); World.build(st); initPuddles(); }
     this.reset(); this.state = 'play';
     this.banner(st.name + ' - ' + st.city, st.tag, C.CY2, 3.6);
