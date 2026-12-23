@@ -41,12 +41,19 @@ const HW_FACTS_WAVE = [
   'Miners cannot change the rules alone. People choose the rules by choosing which node software to run.',
 ];
 
+// Level-up skill for this mode only: drones that fly out and fix miners on their own.
+// Slower than the operator and stopped by nearby hostiles, so running and fighting still matter.
+SKILLS.mech = { name: 'REPAIR DRONES', col: C.GR2, hashwar: true, desc: ['A DRONE FLIES OUT AND', 'FIXES MINERS FOR YOU.', 'HOSTILES STOP IT.'], next: [
+  ['REPAIRS AND FLIES', 'FASTER.'], ['FASTER. CAN TAKE BACK', 'CAPTURED MINERS.'], ['+1 DRONE.', 'REPAIRS FASTER.'],
+] };
+EVOS.mech = { pas: 'spd', name: 'MESH MECHANICS', desc: ['+1 DRONE. THEY KEEP', 'REPAIRING EVEN WHEN', 'HOSTILES ARE NEAR.'] };
+
 const HW = {
   want: (() => { try { return new URLSearchParams(location.search).get('mode') === 'hashwar'; } catch (e) { return false; } })(),
   on: false, TILES: 72, FINAL: 12, RANGE: 230,
   btn: { x: VW - 125, y: 6, w: 116, h: 26 },
   BLOCK_T: 7, // seconds per network block, whoever mines it
-  rigs: [], chain: [], seen: {}, facts: [],
+  rigs: [], drones: [], chain: [], seen: {}, facts: [],
 
   // ---- map
   gates() {
@@ -73,7 +80,7 @@ const HW = {
 
   // ---- run state
   reset() {
-    this.rigs = []; this.chain = []; this.seen = {}; this.facts = []; this.card = null; this.waveFact = 0; this.farm = null;
+    this.rigs = []; this.drones = []; this.offered = false; this.chain = []; this.seen = {}; this.facts = []; this.card = null; this.waveFact = 0; this.farm = null;
     this.atk = false; this.atkT = 0; this.warn = 0; this.reorgT = 0; this.ruleT = 0; this.enemyK = 0.4; this.own = 0; this.foe = 0; this.shrineCd = 0; this.time = 0; this.attacks = 0; this.toastT = 0;
     if (!this.on) return;
     this.rigs = this.rigProps.map((pr, i) => ({ i, pr, x: pr.x, y: pr.y, state: 'broken', hp: 80, prog: 0, hit: 9, link: null, fx: 0 }));
@@ -114,7 +121,7 @@ const HW = {
   },
   update(dt) {
     this.time += dt; this.shrineCd -= dt; this.toastT -= dt;
-    const p = G.player;
+    const p = G.player; this.droneTick(dt);
     for (const r of this.rigs) {
       r.link = this.linkOf(r); r.hit += dt; r.fx = Math.max(0, r.fx - dt);
       const near = p.dead <= 0 && Math.hypot(p.x - r.x, (p.y - r.y) * 1.3) < 32;
@@ -124,7 +131,7 @@ const HW = {
         if (Math.random() < dt * 14) FX.sparks(r.x + rnd(-8, 8), r.y, rnd(6, 18), 2, [C.CY2, C.OR3, C.WHITE], 60);
         if (Math.floor(r.prog * 8) !== Math.floor((r.prog - dt / 3) * 8)) Audio.clink();
         if (r.prog >= 1) this.repaired(r);
-      } else r.prog = Math.max(0, r.prog - dt * 0.5);
+      } else if (!r.held) r.prog = Math.max(0, r.prog - dt * 0.5);
       if (r.state === 'broken' && Math.random() < dt * 0.8) FX.smoke(r.x + rnd(-6, 6), r.y - 4, 14, 1, C.SL3);
     }
     if (this.shrineCd <= 0 && (!this.seen.shrine || aliveNodes().some(n => n.hp < n.maxHp || n.shield < n.maxShield)) && p.dead <= 0 && World.shrine && Math.hypot(p.x - World.shrine.x, p.y - World.shrine.y) < 52) this.verify();
@@ -144,11 +151,11 @@ const HW = {
     if (p.dead <= 0) FX.pop(p.x, p.y - 34, '+' + rew + ' SATS', C.OR3);
     Audio.coin(4);
   },
-  repaired(r) {
+  repaired(r, byDrone) {
     const was = r.state, a = this.shareRaw(); this.setRig(r, 'ours'); this.buildFlow();
     const gain = Math.round((a - this.shareRaw()) * 100);
     FX.ring(r.x, r.y, 34, C.CY, 0.5); FX.sparks(r.x, r.y, 12, 22, [C.CY, C.CY2, C.BTC], 110); FX.flash(r.x, r.y - 12, 80, 'cy', 0.4, 1);
-    FX.pop(r.x, r.y - 40, '+' + gain + '% HASH SHARE', C.CY2); Audio.buy(); gainXP(3);
+    FX.pop(r.x, r.y - 40, '+' + gain + '% HASH SHARE', C.CY2); Audio.buy(); if (!byDrone) gainXP(3);
     if (!r.link) G.toast('MINER HAS NO NODE NEARBY - HALF POWER', C.OR3, 4);
     else G.toast(was === 'foe' ? 'MINER TAKEN BACK' : 'MINER ONLINE', C.CY2, 3);
     this.fact('repair'); if (this.rigs.filter(q => q.state === 'ours').length === 3) this.fact('link');
@@ -156,6 +163,53 @@ const HW = {
   lose(r) {
     this.setRig(r, 'foe'); this.buildFlow();
     FX.explode(r.x, r.y - 6, 0.8); G.toast('MINER CAPTURED - TAKE IT BACK', C.RD2, 4); Audio.siren();
+  },
+
+  // ---- repair drones (level-up skill)
+  mustOffer(k) { return k === 'mech' && this.on && !this.offered; }, // always on the first level-up of a run
+  threat(r) { return G.enemies.some(e => !e.dead && e.entered && e.type !== 'farm' && dist2(e.x, e.y, r.x, r.y) < 70 * 70); },
+  droneJob(d, lv) {
+    const p = G.player; let best = null, bs = 1e9;
+    for (const r of this.rigs) {
+      if (this.drones.some(o => o !== d && o.rig === r)) continue;
+      if (r.state === 'ours' ? r.hp > 55 : r.state === 'foe' && lv < 3) continue;
+      let s = dist(d.x, d.y, r.x, r.y);
+      if (r.state === 'ours') s -= 300; else if (!r.link) s += 250;
+      if (dist(p.x, p.y, r.x, r.y) < 70) s += 400; // the operator already has this one
+      if (s < bs) { bs = s; best = r; }
+    }
+    return best;
+  },
+  droneTick(dt) {
+    const p = G.player, lv = p.skills.mech || 0, evo = p.evo.mech, D = this.drones, want = lv ? (lv >= 4 ? 2 : 1) + (evo ? 1 : 0) : 0;
+    for (const r of this.rigs) r.held = false;
+    while (D.length < want) D.push({ x: p.x, y: p.y, rig: null, think: 0, say: 0, work: false });
+    D.forEach((d, i) => {
+      d.think -= dt; d.say -= dt; d.work = false;
+      const r0 = d.rig; if (r0 && (r0.state === 'ours' ? r0.hp >= 80 : r0.state === 'foe' && lv < 3)) d.rig = null;
+      if (!d.rig && d.think <= 0) { d.think = 0.5; d.rig = this.droneJob(d, lv); }
+      const r = d.rig, a = this.time * 1.4 + i * 2.1, tx = r ? r.x + (i - 1) * 6 : p.x + Math.cos(a) * 24, ty = r ? r.y + 6 : p.y + Math.sin(a) * 14;
+      const l = dist(d.x, d.y, tx, ty), v = Math.min(l, (r ? 65 + lv * 12 : 170) * dt);
+      if (l > 0.5) { d.x += (tx - d.x) / l * v; d.y += (ty - d.y) / l * v; }
+      if (!r || l > 6) return;
+      r.held = true;
+      if (!evo && this.threat(r)) { if (d.say <= 0) { d.say = 5; FX.pop(r.x, r.y - 44, 'DRONE NEEDS COVER', C.OR3); } return; }
+      d.work = true; if (Math.random() < dt * 8) FX.sparks(r.x + rnd(-8, 8), r.y, rnd(6, 18), 1, [C.GR2, C.OR3, C.WHITE], 50);
+      if (r.state === 'ours') { r.hp = Math.min(80, r.hp + 10 * dt); return; }
+      r.prog += dt / ([10, 8, 7, 6, 5][lv - 1] * (r.state === 'foe' ? 1.5 : 1));
+      if (r.prog >= 1) { this.repaired(r, true); d.rig = null; }
+    });
+  },
+  drawDrones(addDraw, shadows, inView, t) {
+    this.drones.forEach((d, i) => {
+      if (!inView(d.x, d.y)) return;
+      const s = ATLAS.hw.mech[Math.floor(t * 24 + i) % 4], z = 24 + Math.round(Math.sin(t * 4 + i * 2) * 2), r = d.rig;
+      shadows.push([d.x, d.y, 6]);
+      addDraw(d.y + 30, g => drawSpr(g, s, d.x, d.y - z), g => {
+        drawSprE(g, s, d.x, d.y - z);
+        if (d.work && r && Math.floor(t * 14) % 3) { g.fillStyle = PAL[C.GR2]; pxLine(g, Math.round(d.x), Math.round(d.y - z + 3), Math.round(r.x + Math.sin(t * 9) * 7), Math.round(r.y - 8)); }
+      }, false);
+    });
   },
 
   // ---- 51% attack
@@ -360,6 +414,7 @@ const HW = {
     for (const n of G.nodes) { dot(n, 5, C.K); dot(n, 4, n.state === 'alive' ? (n.lastHit < 1 && blink ? C.RD2 : C.CY2) : n.state === 'dead' ? C.RD1 : C.SL4); }
     dot(World.shrine, 3, C.OR3); if (this.farm && !this.farm.dead) dot(this.farm, 5, blink ? C.RD2 : C.RD);
     g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.strokeRect(Math.round(X + cx * k) + 0.5, Math.round(Y + cy * k) + 0.5, Math.round(VW * k), Math.round(VH * k));
+    for (const d of this.drones) dot(d, 2, C.GR2);
     if (G.player.dead <= 0) dot(G.player, 3, C.WHITE);
   },
   nodePanel(g, t) {
@@ -435,7 +490,19 @@ function paintFarm(f) { // windowless concrete block, exhaust stacks, a watching
   p.line(30, 4, 30, 18, C.SL5); p.glow = true; p.rect(29, 2, 3, 3, f ? C.RD2 : C.RD1); p.glow = false;
   return p.outline(C.K);
 }
+function paintMech(f) { // yellow work drone: square hull, two rotors, a wrench arm and a green lamp
+  const p = new Pnt(23, 18);
+  for (const s of [-1, 1]) {
+    const x = 11 + s * 8, w = [4, 3, 1, 3][(f + (s > 0 ? 1 : 0)) % 4];
+    p.line(11 + s * 4, 7, x, 5, C.SL4); p.rect(x, 3, 1, 3, C.SL5); p.line(x - w, 2, x + w, 2, C.PALE);
+  }
+  p.boxV(6, 5, 11, 7, [C.OR1, C.BTC, C.OR2, C.OR3], 0.95, 0.3);
+  for (let i = 0; i < 4; i++) p.rect(7 + i * 3, 10, 1, 1, C.K);
+  p.rect(8, 7, 7, 2, C.K); p.glow = true; p.rect(9 + f % 3, 7, 2, 2, C.GR2); p.glow = false;
+  p.rect(11, 12, 1, 3, C.SL5); p.rect(9, 14, 5, 1, C.SL6); p.rect(9, 15, 1, 2, C.SL6); p.rect(13, 15, 1, 2, C.SL6);
+  return p.outline(C.K);
+}
 function bakeHashwar() {
   const rig = st => [0, 1].map(f => mkSpr(paintRig(st, f), 15, 32));
-  ATLAS.hw = { rig: { broken: rig('broken'), ours: rig('ours'), foe: rig('foe') }, farm: [0, 1].map(f => mkSpr(paintFarm(f), 31, 58)), shrine: mkSpr(paintShrine(), 43, 128) };
+  ATLAS.hw = { rig: { broken: rig('broken'), ours: rig('ours'), foe: rig('foe') }, farm: [0, 1].map(f => mkSpr(paintFarm(f), 31, 58)), shrine: mkSpr(paintShrine(), 43, 128), mech: [0, 1, 2, 3].map(f => mkSpr(paintMech(f), 12, 9)) };
 }

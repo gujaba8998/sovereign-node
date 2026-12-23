@@ -381,6 +381,7 @@ function render(alpha) {
     addDraw(tu.y, g => { drawSpr(g, ATLAS.turret, tu.x, tu.y); drawSpr(g, ATLAS.weapons.smg.frames[rotIndex(tu.aim)], tu.x, tu.y - 12); }, g => { drawSprE(g, ATLAS.turret, tu.x, tu.y); drawSprE(g, ATLAS.weapons.smg.frames[rotIndex(tu.aim)], tu.x, tu.y - 12); if (tu.flash > 0) drawSpr(g, ATLAS.fx.flash.smg[0], tu.x + Math.cos(tu.aim) * 12, tu.y - 12 + Math.sin(tu.aim) * 12); }, true);
   }
   if (G.buddy && p.dead <= 0) { const b = G.buddy, s = ATLAS.buddy[Math.floor(t * 24) % 4], bz = 16 + Math.round(Math.sin(t * 5) * 2); shadows.push([b.x, b.y, 6]); addDraw(b.y + 30, g => drawSpr(g, s, b.x, b.y - bz), g => drawSprE(g, s, b.x, b.y - bz), false); }
+  if (HW.on) HW.drawDrones(addDraw, shadows, inView, t);
   for (const n of G.nades) { shadows.push([n.x, n.y, 4]); addDraw(n.y, g => drawSpr(g, ATLAS.nade, n.x, n.y - n.z), g => { if (Math.floor(n.t * 16) % 2) drawSprE(g, ATLAS.nade, n.x, n.y - n.z); }, false); }
   for (const k of G.picks) {
     if (!inView(k.x, k.y)) continue;

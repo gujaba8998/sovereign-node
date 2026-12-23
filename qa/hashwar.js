@@ -61,6 +61,15 @@ const phone = { hasTouch: true, isMobile: true, viewport: { width: 915, height: 
       step(9, quiet); out.attack = [HW.atk, HW.censored(), HW.chain.some(b => b.orphan), old.own, G.sats < 500, G.state];
       step(60, quiet); out.survives = [G.state, aliveNodes().length];
       for (const q of HW.rigs) HW.setRig(q, 'ours'); HW.buildFlow(); G.nodes.forEach(n => { n.state = 'alive'; }); step(6, quiet); out.recovered = [HW.atk, HW.censored()];
+      // repair drones: classic never offers them, the first Hashwar level-up always does
+      const P = G.player, offers = () => { let n = 0; for (let i = 0; i < 40; i++) { G.pendingLv = 1; openLevelUp(); if (G.cards.some(c => c.id === 'mech')) n++; G.cards = null; } G.pendingLv = 0; Audio.setMuffle(false); return n; };
+      HW.on = false; const inClassic = offers(); HW.on = true; HW.offered = false; P.skills = {}; G.pendingLv = 1; openLevelUp(); const first = G.cards.some(c => c.id === 'mech'); G.cards = null; G.pendingLv = 0;
+      out.offer = [inClassic, first];
+      const away = () => { quiet(); P.x = G.nodes[0].x; P.y = G.nodes[0].y + 40; }, Q = HW.rigs[9], foeAt = () => { G.enemies = []; const e = spawnEnemy('wraith', { sx: Q.x + 30, sy: Q.y, ex: Q.x + 30, ey: Q.y }, false); e.entered = true; e.hp = 1e6; e.stun = 99; };
+      P.skills = { mech: 1 }; HW.setRig(Q, 'broken'); step(30, away); const solo = Q.state;
+      HW.setRig(Q, 'foe'); step(10, away); const low = Q.state; P.skills.mech = 3; step(30, away); const back = Q.state;
+      HW.setRig(Q, 'broken'); step(30, () => { away(); foeAt(); }); const blocked = Q.state; P.skills.mech = 5; P.evo.mech = true; step(20, () => { away(); foeAt(); });
+      out.drones = [solo, low, back, blocked, Q.state, HW.drones.length]; P.x = Q.x; P.y = Q.y + 40; step(1, quiet); render(); P.skills = {}; P.evo = {}; HW.drones = []; G.enemies = [];
       // the farm holds the wave open, adds hashrate and falls to damage
       G.phase = 'wave'; G.queue = []; G.enemies = []; G.timers = []; const e0 = HW.theirs(); HW.spawnFarm(6); const F = HW.farm; out.farmHash = HW.theirs() > e0;
       const home = [F.x, F.y]; hurtEnemy(F, 50, 1, 0, 900, 'shotgun'); step(1); out.farmStill = home[0] === F.x && home[1] === F.y && G.phase === 'wave';
@@ -71,11 +80,12 @@ const phone = { hasTouch: true, isMobile: true, viewport: { width: 915, height: 
       // lost only when the last node falls
       const live = G.nodes.slice(); live.slice(1).forEach(nodeDestroyed); out.oneLeft = G.state; nodeDestroyed(live[0]); out.noneLeft = G.state;
       // Thai text for every note
-      setLang('th'); out.thai = [...Object.values(HW_FACTS), ...HW_FACTS_WAVE].filter(s => !/[\u0E00-\u0E7F]/.test(tr(s)));
+      setLang('th'); out.thai = [...Object.values(HW_FACTS), ...HW_FACTS_WAVE]
+        .concat(['mech'].flatMap(k => [SKILLS[k].desc, ...SKILLS[k].next, EVOS[k].desc].flat()), 'DRONE NEEDS COVER').filter(s => !/[\u0E00-\u0E7F]/.test(tr(s)));
       G.update = real; return out;
     });
     console.log(JSON.stringify(r));
-    assert.deepEqual(r, { reach: true, linkable: true, repair: ['ours', true, true], half: ['ours', null], linked: [true, true], captured: 'foe', attack: [true, true, true, true, true, 'play'], survives: ['play', 2], recovered: [false, false],
+    assert.deepEqual(r, { reach: true, linkable: true, repair: ['ours', true, true], half: ['ours', null], linked: [true, true], captured: 'foe', attack: [true, true, true, true, true, 'play'], survives: ['play', 2], recovered: [false, false], offer: [0, true], drones: ['ours', 'foe', 'ours', 'broken', 'ours', 3],
       farmHash: true, farmStill: true, farmDown: [null, true], verify: true, shrineShoot: true, oneLeft: 'play', noneLeft: 'over', thai: [] });
     assert.deepEqual(errors, []); console.log('OK: hashwar');
   } finally { await browser.close(); }

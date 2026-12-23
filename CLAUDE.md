@@ -112,6 +112,7 @@ Mobile matters: the owner plays on Android Chrome (Xiaomi) and Windows. Test tou
 
 - `HW.want` is the menu choice, `HW.on` is the running mode. Classic code paths must stay unchanged when `HW.on` is false.
 - Keep the Bitcoin facts true: hashrate only changes the share of blocks, a 51% attack can reorg, censor and double-spend, and it can never take keys, mint past 21M or change rules. **The run ends only when every node is dead** (owner's decision).
+- `SKILLS.mech` (repair drones) has `hashwar: true`, so classic never offers it. Drones stay slower than the operator and need cover until evolved, so repairing by hand still matters.
 - Notes (`HW_FACTS`, `HW_FACTS_WAVE`) are short and checkable, each with an exact-match Thai entry.
 
 ## Conventions

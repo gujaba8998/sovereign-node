@@ -173,6 +173,7 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 A second mode for Thailand (toggle **MODE** on the country screen, or open with `?mode=hashwar`). Classic mode is unchanged.
 - **Repair miners.** Ten broken rigs are spread over a map almost twice as large. Stand next to one to repair it, or to take it back from the state.
 - **Link them to nodes.** A rig near a live node runs at full power and makes that node tougher. Without a node it runs at half power.
+- **Repair drones.** A new level-up skill for this mode, always offered on your first level-up. Drones fly out and fix miners for you, take back captured ones from level 3, and evolve with LIGHTNING BOOTS. They are slower than you, and hostiles near the miner stop them.
 - **Hold more than half of the hashrate.** Blocks arrive at a fixed pace and your share decides how many are yours.
 - **51% attack.** If the state goes past half it orphans your newest blocks, closes the shop and brings back killed hostiles as double spends. Your nodes still reject its fake coins.
 - **State mining farms** on waves 3, 6 and 9. Destroy them to cut the state's hashrate. Survive 12 waves to win. You lose only when every node is dead.

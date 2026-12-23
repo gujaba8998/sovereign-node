@@ -268,6 +268,11 @@ Object.assign(TH_DICT, {
   'VERIFIED - ALL NODES SHIELDED AND REPAIRED': 'ตรวจสอบแล้ว โหนดทุกตัวได้โล่เต็มและซ่อมเพิ่ม',
   'THE STATE HAD THE MACHINES. YOU KEPT THE RULES.': 'รัฐมีเครื่องขุด แต่คุณรักษากฎไว้ได้',
   'HASHRATE PROTECTS HISTORY. NODES PROTECT THE RULES.': 'กำลังขุดปกป้องประวัติ โหนดปกป้องกฎ',
+  'A DRONE FLIES OUT AND': 'ส่งโดรนบินไป', 'FIXES MINERS FOR YOU.': 'ซ่อมเครื่องขุดแทนคุณ', 'HOSTILES STOP IT.': 'หยุดซ่อมถ้ามีศัตรูใกล้',
+  'REPAIRS AND FLIES': 'ซ่อมไวขึ้น', 'FASTER.': 'และบินเร็วขึ้น', 'FASTER. CAN TAKE BACK': 'ไวขึ้น และยึดคืน', 'CAPTURED MINERS.': 'เครื่องที่โดนยึดได้',
+  '+1 DRONE.': 'เพิ่มโดรน 1 ตัว', 'REPAIRS FASTER.': 'ซ่อมไวขึ้น',
+  '+1 DRONE. THEY KEEP': 'เพิ่มโดรน 1 ตัว', 'REPAIRING EVEN WHEN': 'และซ่อมต่อได้', 'HOSTILES ARE NEAR.': 'แม้มีศัตรูอยู่ใกล้',
+  'DRONE NEEDS COVER': 'โดรนต้องการคนคุ้มกัน',
   // bitcoin notes: keep them short and true
   'More hashrate does not make more bitcoin. It wins you a bigger share of the same blocks.': 'กำลังขุดเพิ่มไม่ได้ทำให้มี Bitcoin มากขึ้น แค่ทำให้คุณได้ส่วนแบ่งบล็อกมากขึ้น',
   'Miners propose blocks. Nodes check them and throw away any block that breaks the rules.': 'นักขุดเป็นคนเสนอบล็อก ส่วนโหนดเป็นคนตรวจ บล็อกไหนผิดกฎ โหนดจะทิ้งทันที',

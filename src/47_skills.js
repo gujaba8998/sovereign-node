@@ -39,7 +39,7 @@ function gainXP(n) {
 }
 function openLevelUp() {
   const p = G.player, pool = [];
-  for (const k in SKILLS) if ((p.skills[k] || 0) < MAXL) pool.push({ kind: 'skill', id: k, w: p.skills[k] ? 3 : 2 });
+  for (const k in SKILLS) if ((p.skills[k] || 0) < MAXL && (!SKILLS[k].hashwar || HW.on)) pool.push({ kind: 'skill', id: k, w: HW.mustOffer(k) ? 1e6 : p.skills[k] ? 3 : 2 });
   for (const w of WEAPON_ORDER) if (p.owned[w] && p.wl[w] < MAXL) pool.push({ kind: 'wpn', id: w, w: w === p.weapon ? 3 : 1.5 });
   for (const k in PASSIVES) if ((p.pas[k] || 0) < MAXL) pool.push({ kind: 'pas', id: k, w: 1.2 });
   for (const k in EVOS) if (p.skills[k] >= MAXL && (p.pas[EVOS[k].pas] || 0) > 0 && !p.evo[k]) pool.push({ kind: 'evo', id: k, w: 60 });
@@ -50,13 +50,14 @@ function openLevelUp() {
     cards.push(pool.splice(i, 1)[0]);
   }
   if (!cards.length) cards.push({ kind: 'sats', id: 'sats' });
+  if (cards.some(c => c.id === 'mech')) HW.offered = true;
   G.cards = cards; G.cardT = 0; G.cardHover = -1;
   Audio.osc('triangle', 523, 523, 0.12, 0.1); Audio.osc('triangle', 784, 784, 0.12, 0.1, Audio.sfx, 0.1); Audio.osc('triangle', 1046, 1046, 0.3, 0.1, Audio.sfx, 0.2);
   Audio.setMuffle(true);
 }
 function cardInfo(c) {
   const p = G.player;
-  if (c.kind === 'skill') { const S = SKILLS[c.id], l = p.skills[c.id] || 0; return { name: S.name, col: S.col, tag: l ? 'LV ' + l + ' > ' + (l + 1) : 'NEW SKILL', desc: l === MAXL - 1 ? ['MAX LEVEL. EVOLVES', 'WITH PASSIVE:', PASSIVES[EVOS[c.id].pas].name] : S.desc }; }
+  if (c.kind === 'skill') { const S = SKILLS[c.id], l = p.skills[c.id] || 0; return { name: S.name, col: S.col, tag: l ? 'LV ' + l + ' > ' + (l + 1) : 'NEW SKILL', desc: l === MAXL - 1 ? ['MAX LEVEL. EVOLVES', 'WITH PASSIVE:', PASSIVES[EVOS[c.id].pas].name] : l && S.next ? S.next[l - 1] : S.desc }; }
   if (c.kind === 'helper') { const H = HELPERS.find(h => h.id === c.id); return { name: H.name, col: H.col, tag: 'NEW HELPER', desc: H.role }; }
   if (c.kind === 'evo') { const E = EVOS[c.id]; return { name: E.name, col: C.OR3, tag: 'EVOLUTION!', desc: E.desc }; }
   if (c.kind === 'wpn') { const l = p.wl[c.id], b = l === 2 ? WPN_BONUS[c.id][0] : l === 4 ? WPN_BONUS[c.id][1] : null; return { name: WEAPONS[c.id].name, col: C.WHITE, tag: 'WEAPON LV ' + l + ' > ' + (l + 1), desc: ['+18% DAMAGE', '+8% FIRE RATE'].concat(b ? [b] : []) }; }
@@ -203,6 +204,7 @@ function drawLevelUp(ctx, t) {
     else if (c.id === 'aura') { ctx.fillStyle = PAL[C.OR2]; pxRing(ctx, ix, iy, 11, 0.62, 2); ctx.fillStyle = PAL[C.BTC]; pxRing(ctx, ix, iy, 6 + (t * 6) % 5, 0.62); }
     else if (c.id === 'bolt') { ctx.fillStyle = PAL[C.CY2]; pxLine(ctx, ix + 3, iy - 11, ix - 2, iy - 1); pxLine(ctx, ix - 2, iy - 1, ix + 3, iy - 1); pxLine(ctx, ix + 3, iy - 1, ix - 3, iy + 9); }
     else if (c.id === 'nova') { ctx.fillStyle = PAL[C.CY]; pxRing(ctx, ix, iy, 12, 0.62); ctx.fillStyle = PAL[C.CY2]; pxRing(ctx, ix, iy, 7, 0.62); ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(ix, iy, 1, 1); }
+    else if (c.id === 'mech') drawSpr(ctx, ATLAS.hw.mech[Math.floor(t * 20) % 4], ix, iy + 6);
     else if (c.kind === 'pas') { const ico = { hp: ATLAS.fx.icoHeart, spd: ATLAS.fx.icoShield, mag: ATLAS.fx.icoCoin, arm: ATLAS.fx.icoShield, rate: ATLAS.fx.icoNode, crit: ATLAS.fx.icoCoin }[c.id]; ctx.drawImage(ico, ix - 4, iy - 4); }
     else ctx.drawImage(ATLAS.fx.icoCoin, ix - 4, iy - 4);
     Deck.type(ctx,info.name,ix,y+52,11,PAL[info.col],'center',r.w-10);
