@@ -168,3 +168,12 @@ Build: `node build.js` concatenates `src/*.js` into `dist/index.html` (copy it t
 - P'Chit throws spinning caps. The amber shield has a row of ten segments that show its remaining strength. Mor Ek drills with a mint helix. The cracked shield and countdown identify exposed targets.
 - Ajarn Tum still arrives automatically in a crisis. Gold wings mark the rescue, twin rays follow his laser and a lock marks each protected node during HODL Shield. Recruitment, cooldowns and combat values are unchanged.
 - Quality Auto reduces decorative work during swarms. Enemy warnings, hostile projectiles and the player remain above the helper effects. For a controlled touch check, run `node qa/crew.js` with Playwright. Set `SHOTS=1` for close-ups or `REPLAY=1` for six frame strips.
+
+## v29: Hashwar
+A second mode for Thailand (toggle **MODE** on the country screen, or open with `?mode=hashwar`). Classic mode is unchanged.
+- **Repair miners.** Ten broken rigs are spread over a map almost twice as large. Stand next to one to repair it, or to take it back from the state.
+- **Link them to nodes.** A rig near a live node runs at full power and makes that node tougher. Without a node it runs at half power.
+- **Hold more than half of the hashrate.** Blocks arrive at a fixed pace and your share decides how many are yours.
+- **51% attack.** If the state goes past half it orphans your newest blocks, closes the shop and brings back killed hostiles as double spends. Your nodes still reject its fake coins.
+- **State mining farms** on waves 3, 6 and 9. Destroy them to cut the state's hashrate. Survive 12 waves to win. You lose only when every node is dead.
+- **Bitcoin notes** appear as things happen, and a "Don't trust, verify" statue shields and repairs your nodes.

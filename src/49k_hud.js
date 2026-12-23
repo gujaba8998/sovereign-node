@@ -58,15 +58,18 @@ const HUD = {
     const B=G.boss;
     if(!B || B.dead) return;
     const info=BOSS_INFO[B.type], q=B.type==='quantum', w=Math.min(220,VW-294), x=m-w/2;
+    if(HW.on) { g.save(); g.translate(0,21); }
+    const dy=HW.on?21:0; // the hash bar sits between the wave panel and the boss
     this.frame(g,x,41,w,q?36:23,PAL[info.bar]);
-    D.type(g,info.name+(B.phase?'  PHASE '+B.phase:''),x+6,49,9.5,PAL[info.col],'left',w-46);
-    D.type(g,Math.max(0,Math.ceil(B.hp/B.maxhp*100))+'%',x+w-6,49,9.5,D.ink,'right',32);
+    D.type(g,info.name+(B.phase?'  PHASE '+B.phase:''),x+6,49+dy,9.5,PAL[info.col],'left',w-46);
+    D.type(g,Math.max(0,Math.ceil(B.hp/B.maxhp*100))+'%',x+w-6,49+dy,9.5,D.ink,'right',32);
     bar(g,x+6,56,w-12,4,B.hp/B.maxhp,B.flash>0?C.WHITE:info.bar,C.MID,18);
     if(q) {
       const k=B.crack/100;
-      D.type(g,'KEY CRACK '+Math.floor(B.crack)+'%',x+6,69,8.5,k>0.7?D.warn:PAL[C.PNK],'left',77);
+      D.type(g,'KEY CRACK '+Math.floor(B.crack)+'%',x+6,69+dy,8.5,k>0.7?D.warn:PAL[C.PNK],'left',77);
       bar(g,x+86,67,w-92,4,k,k>0.7?C.RD2:C.MAG,C.PU0);
     }
+    if(HW.on) g.restore();
   },
   wallet(g) {
     const x=VW-126, D=Deck, day=DayNight.day()>0.5, storm=Weather.kind==='storm';
@@ -83,6 +86,7 @@ const HUD = {
     D.type(g,Weather.name(),VW-11,45,9.5,storm?D.warn:D.soft,'right',64);
   },
   nodes(g,t) {
+    if(HW.on) return HW.nodePanel(g,t);
     const list=G.nodes.filter(n=>n.state!=='empty'), D=Deck;
     const single=list.length===1, rh=single?25:12, w=174, x=VW/2-w/2;
     const h=rh*list.length+4, y=VH-h-4;

@@ -25,7 +25,7 @@ const Meta = {
   bank() { // end of run → vault sats
     const s = G.stats, waves = Math.max(0, G.phase === 'inter' ? G.wave : G.wave - 1);
     const v = Math.floor(s.earned * 0.12 + waves * 12 + s.kills * 0.15 + (s.bosses || 0) * 80);
-    this.d.vault += v; this.d.runs++; this.d.best = Math.max(this.d.best, waves); this.d.sbest = this.d.sbest || {}; const sid = World.stage.id; this.d.sbest[sid] = Math.max(this.d.sbest[sid] || 0, waves); this.save(); return v;
+    this.d.vault += v; this.d.runs++; this.d.best = Math.max(this.d.best, waves); this.d.sbest = this.d.sbest || {}; const sid = HW.on ? 'hw' : World.stage.id; this.d.sbest[sid] = Math.max(this.d.sbest[sid] || 0, waves); this.save(); return v;
   },
 };
 Meta.load();

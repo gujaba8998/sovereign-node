@@ -2,9 +2,11 @@
 // ============================================================================
 // SOVEREIGN NODE — core constants, palette, math, pixel font
 // ============================================================================
-const TS = 16, MAP = 52, WORLD = MAP * TS, VH = 270;
-// the original 576px district is centred horizontally in the bigger map: OX shifts its local coordinates
-const OX = 128;
+const TS = 16, VH = 270;
+// the original 576px district is centred horizontally in the bigger map: OX shifts its local coordinates.
+// Classic runs use 52 tiles, Hashwar 72. Only G.start() may change the size, right before World.build().
+let MAP = 52, WORLD = MAP * TS, OX = 128;
+function setWorldSize(tiles) { MAP = tiles; WORLD = MAP * TS; OX = (WORLD - 576) / 2; }
 // effective device pixel ratio: phones cap the display buffer at ~1600px wide to save GPU memory
 function EDPR() {
   // Fixed in Auto so that a quality change cannot move the touch targets mid-gesture.

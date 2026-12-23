@@ -489,6 +489,7 @@ function quantumCrack(e) {
 // RENDER HELPERS
 // ---------------------------------------------------------------------------
 function enemySprite2(e) {
+  if (e.type === 'farm') return ATLAS.hw.farm[Math.floor(e.t * 5) % 2];
   if (e.type === 'liquidator') return liquidatorSprite(e);
   if (e.type === 'scam') return ATLAS.scam[e.v][Math.min(2, Math.floor(e.pump))][e.hop > 0 ? 0 : (Math.floor(e.t * 3) % 2)];
   if (e.type === 'hacker') return e.state === 'hack' && e.hackN ? ATLAS.hacker.hack[Math.floor(e.t * 8) % 2] : ATLAS.hacker.walk[Math.floor(e.t * 6) % 4];
@@ -497,6 +498,7 @@ function enemySprite2(e) {
   return null;
 }
 function enemyLights2(e, L) {
+  if (e.type === 'farm') { L(e.x, e.y - 24, 80, 'rd', 0.8); return true; }
   if (e.type === 'liquidator') { L(e.x, e.y - 24, 50, World.stage.id === 'sv' ? 'or' : World.stage.id === 'us' ? 'wh' : 'cy', e.state === 'slam' ? 1 : 0.55 + Math.random() * 0.2); return true; }
   if (e.type === 'scam') { L(e.x, e.y - 6 - (e.hz || 0), 18 + Math.floor(e.pump) * 4, e.v === 2 ? 'gr' : 'mg', e.state === 'rug' ? 1 : 0.4); return true; }
   if (e.type === 'hacker') { L(e.x, e.y - 10, 22, 'gr', e.state === 'hack' ? 0.8 : 0.4); if (e.hackN) L(e.hackN.x, e.hackN.y - 12, 30, 'gr', 0.6); return true; }

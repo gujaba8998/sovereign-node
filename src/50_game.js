@@ -10,7 +10,7 @@ const SHOP = [
   { id: 'flamer', name: 'FEE BURNER', desc: 'FLAMETHROWER. PIERCES CROWDS, SETS THEM BURNING.', cost: () => 240, avail: p => !p.owned.flamer, buy: p => { p.owned.flamer = true; p.weapon = 'flamer'; p.ammo.flamer = playerMag(p, 'flamer'); }, tag: p => p.owned.flamer ? 'OWNED [6]' : null },
   { id: 'minigun', name: 'HASH CANNON', desc: 'MINIGUN. SPINS UP TO A BULLET STORM. SLOWS YOU WHILE FIRING.', cost: () => 380, avail: p => !p.owned.minigun, buy: p => { p.owned.minigun = true; p.weapon = 'minigun'; p.ammo.minigun = playerMag(p, 'minigun'); }, tag: p => p.owned.minigun ? 'OWNED [7]' : null },
   { id: 'rail', name: 'HASH RAILGUN', desc: 'CHARGED BEAM PIERCES EVERY TARGET IN LINE. BOSS KILLER.', cost: () => 300, avail: p => !p.owned.rail, buy: p => { p.owned.rail = true; p.weapon = 'rail'; p.ammo.rail = playerMag(p, 'rail'); }, tag: p => p.owned.rail ? 'OWNED [4]' : null },
-  { id: 'turret', name: 'SENTRY TURRET', desc: 'AUTO-TURRET GUARDS THE NODE. UP TO 4.', cost: () => Math.round(140 * Math.pow(1.35, G.turrets.length)), avail: () => G.turrets.length < 4, buy: () => { const s = TURRET_SLOTS[G.turrets.length]; G.turrets.push({ x: s[0], y: s[1], aim: 0, cd: 0, flash: 0 }); FX.ring(s[0], s[1], 16, C.CY, 0.4); }, lvl: () => G.turrets.length, max: 4 },
+  { id: 'turret', name: 'SENTRY TURRET', desc: 'AUTO-TURRET GUARDS THE NODE. UP TO 4.', cost: () => Math.round(140 * Math.pow(1.35, G.turrets.length)), avail: () => G.turrets.length < 4, buy: () => { const s = TURRET_SLOTS[G.turrets.length]; G.turrets.push({ x: s[0] + OX, y: s[1], aim: 0, cd: 0, flash: 0 }); FX.ring(s[0] + OX, s[1], 16, C.CY, 0.4); }, lvl: () => G.turrets.length, max: 4 },
   { id: 'buddy', name: 'HODL DRONE', desc: 'COMPANION DRONE ORBITS YOU AND SNIPES HOSTILES.', cost: () => 200, avail: () => !G.buddy, buy: p => { G.buddy = { x: p.x, y: p.y, t: 0, cd: 0 }; }, tag: () => G.buddy ? 'ACTIVE' : null },
   { id: 'emp', name: 'EMP GRENADE x3', desc: '[Q] THROW: STUNS + FRIES BULLETS IN AREA. MAX 9.', cost: () => 60, avail: p => (p.emp || 0) < 9, buy: p => { p.emp = Math.min(9, (p.emp || 0) + 3); } },
   { id: 'helmet', name: 'VISOR HELMET', desc: '-20% DAMAGE. VISOR HUD SHOWS ENEMY HP. WIDER BEAM.', cost: () => 120, avail: p => !p.helmet, buy: p => { p.helmet = 1; }, tag: p => p.helmet ? 'EQUIPPED' : null },
@@ -29,7 +29,7 @@ const G = {
   reset() { Combat.reset(); CrewFX.reset(); this.caps = []; this.pint = null; this.beerT = 0; this.pShield = null; this.crew = null; this.crewCall = 0; this.crewTalk = null; this.webs = []; this.dharmaT = 0; this.tum = null; this.gift = null; this.lasers = []; this.hodlT = 0; this.tumCall = 0; this.tumTalk = null; Weather.reset();
     this.enemies = []; this.proj = []; this.parts = []; this.picks = []; this.flashes = []; this.pops = []; this.rings = []; this.arcs = []; this.swings = [];
     this.player = makePlayer(); this.upg = {}; this.turrets = []; this.buddy = null; this.nades = []; this.beams = []; this.timers = []; this.boss = null; this.bossPending=null; this.bossT=0; this.cards = null; this.pendingLv = 0; this.sats = 40; this.hashParts = 0; this.epoch = 0; this.wave = 0;
-    this.hazards = []; this.buildHint = null; makeNodes();
+    this.hazards = []; this.buildHint = null; makeNodes(); HW.reset();
     this.height = 840000; this.blockProg = 0.35; this.phase = 'inter'; this.interT = 6; this.queue = []; this.spawnT = 0;
     this.banners = []; this.toasts = []; this.ambT = 0; this.halvingFx = 0; this.hurtFx = 0; this.coinCombo = 0; this.coinComboT = 0; this.satsFx = 0;
     this.stats = { kills: 0, earned: 0, deaths: 0, blocks: 0 }; this.terminal = false; this.hover = -1; this.firstInter = true;
@@ -40,6 +40,7 @@ const G = {
   rewardScale() { return 1; }, // tx fees don't halve — only the subsidy does
   blockReward() { return 50 / Math.pow(2, this.epoch) * (World.stage.rewardMul || 1); },
   hashrate() {
+    if (HW.on) return HW.ours();
     const latched = this.enemies.filter(e => e.latched).length;
     let base = 0; for (const N of this.nodes) if (N.state === 'alive') base += (N.main ? 1 : 0.6) * (0.35 + 0.65 * N.hp / N.maxHp);
     return 100 * (1 + 0.25 * (this.upg.asic || 0) + 0.05 * this.hashParts + 0.1 * Meta.l('hash')) * base * Math.max(0.2, 1 - 0.12 * latched) * Math.max(0.3, 1 - 0.15 * hackersOn());
@@ -49,9 +50,11 @@ const G = {
   start(si) {
     Audio.init(); G.helpers = (DEMO_HELPER && DEMO_HELPER !== 'tum') ? [DEMO_HELPER] : []; G.endless = false; G.won = false; G.magnetT = 0; G.cardMode = null;
     const st = STAGES[si === undefined ? STAGES.indexOf(World.stage) : si];
-    if (st !== World.stage) { World.build(st); initPuddles(); }
+    const mode = HW.want && st.id === 'th';
+    if (st !== World.stage || mode !== World.hw) { HW.on = mode; setWorldSize(mode ? HW.TILES : 52); World.build(st); initPuddles(); }
     this.reset(); this.state = 'play';
     this.banner(st.name + ' - ' + st.city, st.tag, C.CY2, 3.6);
+    if (HW.on) { HW.intro(); return; }
     this.toast('GOAL: SURVIVE 21 WAVES TO FREE ' + st.name, C.OR3, 6);
     this.toast(Touch.on ? 'BUILD EXTRA NODES - STAND ON A STRIPED PLATE, TAP BUILD' : 'BUILD EXTRA NODES ON THE STRIPED PLATES  [E]', C.CY, 6); this.toast('SHELTER PLATES ARE STORM-PROOF. DANGER PLATES TAKE 2X', C.CY2, 6);
     this.toasts.forEach(b => { b.tutorial = true; });
@@ -85,17 +88,19 @@ const G = {
     for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
     this.queue = q.map(t => ({ t, elite: Math.random() < eliteP }));
     this.queueTotal = this.queue.length; this.surged = false; this.surgeT = 0;
+    if (HW.on) HW.waveStart(w);
     this.spawnT = 1.2; this.spawnGap = Math.max(0.35, 1.3 - w * 0.06);
   },
   halving() {
     this.epoch++;
     const r0 = 50 / Math.pow(2, this.epoch - 1), r1 = this.blockReward();
     this.banner('HALVING', 'BLOCK SUBSIDY ' + fmtSats(r0) + ' > ' + fmtSats(r1) + ' SATS. ELITE HOSTILES.', C.BTC, 4.2);
+    if (HW.on) HW.fact('halving');
     this.halvingFx = 1; Audio.siren(); FX.shake(0.6);
     this.toast('EPOCH ' + this.epoch + ' — UPGRADE ASICS TO KEEP UP', C.OR2, 4);
   },
   endWave() {
-    this.phase = 'inter'; this.interT = 32;
+    this.phase = 'inter'; this.interT = HW.on ? 40 : 32;
     if (isFinalWave(this.wave)) { winRun(); return; }
     if (BEACON_WAVES.includes(this.wave)) dropBeacon();
     const bonus = 20 + this.wave * 5; this.sats += bonus; this.stats.earned += bonus;
@@ -103,6 +108,7 @@ const G = {
     Audio.block();
     const left = 3 - (this.wave % 3);
     if (left === 3) this.toast('NEXT WAVE TRIGGERS THE HALVING', C.RD2, 4);
+    if (HW.on) HW.fact();
   },
   mineBlock() {
     this.height++; this.stats.blocks++;
@@ -131,7 +137,7 @@ const G = {
       this.updateTerminal(); return;
     }
     nodeBuildInput(p);
-    if (this.phase === 'inter' && p.dead <= 0 && ((I.pressed.KeyE && nearTerm) || I.pressed.Tab)) { Store.open(); return; }
+    if (this.phase === 'inter' && p.dead <= 0 && ((I.pressed.KeyE && nearTerm) || I.pressed.Tab)) { if (HW.censored()) return; Store.open(); return; }
     if (this.phase === 'inter' && (I.pressed.Enter || I.pressed.KeyG)) { this.startWave(); }
     this.updateWorld(dt, false);
   },
@@ -156,8 +162,8 @@ const G = {
         if (!this.queue.length && !this.enemies.length && !this.bossPending && !this.timers.length) this.endWave();
       }
       // mining
-      this.blockProg += this.hashrate() / 100 * dt / 11;
-      if (this.blockProg >= 1) { this.blockProg -= 1; this.mineBlock(); }
+      if (HW.on) HW.update(dt); else this.blockProg += this.hashrate() / 100 * dt / 11;
+      if (!HW.on && this.blockProg >= 1) { this.blockProg -= 1; this.mineBlock(); }
     }
     updateNodes(dt);
     if (!frozen) { updateHelpers(dt); updateSkills(dt); } else { for (const tm of this.timers) { tm.t -= dt; if (tm.t <= 0 && !tm.done) { tm.done = true; tm.fn(); } } this.timers = this.timers.filter(tm => !tm.done); }
@@ -307,7 +313,7 @@ function render(alpha) {
   ctx.fillRect(camX, camY, VW, VH); ctx.globalAlpha = 1;
   District.ground(ctx,camX,camY,t);
   ctx.drawImage(World.decal, camX, camY, VW, VH, camX, camY, VW, VH);
-  if (G.state === 'play' || G.state === 'over') drawSlotZones(ctx, G.t);
+  if (G.state === 'play' || G.state === 'over') { drawSlotZones(ctx, G.t); if (HW.on) HW.ground(ctx, t, camX, camY); }
   ctx.drawImage(World.facade, 0, 0);
   // ---- gather y-sorted drawables
   const L = RENDER.drawList; L.length = 0;
@@ -618,7 +624,7 @@ function drawLighting(camX, camY) {
     const s = Light.spr(Math.round(r / 2) * 2, col);
     while (int > 0) { g.globalAlpha = Math.min(1, int); g.drawImage(s, sx - s.width / 2, sy - s.height / 2); int -= 1; }
   };
-  nodeLights(L, t); tumLights(L); crewLights(L);
+  nodeLights(L, t); tumLights(L); crewLights(L); if (HW.on) HW.lights(L, t);
   L(World.terminal.x, World.terminal.y - 8, 40, 'cy', 0.8);
   for (const pr of World.props) if (pr.type === 'rack') L(pr.x, pr.y - 10, 28, 'gr', 0.35);
   if (Visual.level) {
@@ -745,6 +751,7 @@ function drawHUD(ctx, t, camX, camY) {
   HUD.operator(ctx,t);
   HUD.wave(ctx,t);
   HUD.wallet(ctx);
+  if (HW.on) HW.hud(ctx, t, camX, camY);
   const cx=VW/2, npTop=HUD.nodes(ctx,t);
   const latched = G.enemies.filter(e => e.latched).length;
   if (latched) text(ctx, 'POWER DRAIN x' + latched, cx, npTop - 10, Math.floor(t * 6) % 2 ? C.GR2 : C.GR, 'c');
@@ -772,7 +779,7 @@ function drawHUD(ctx, t, camX, camY) {
   // toasts (right side)
   if (!G.wave && G.state === 'play') Visual.tips(ctx);
   else {
-    const ty0=G.boss && !G.boss.dead ? 86 : 62;
+    const ty0=(G.boss && !G.boss.dead ? 86 : 62)+(HW.on && G.boss ? 21 : 0);
     G.toasts.forEach((b, i) => {
       if(G.banners.length && (G.boss || i>0)) return;
       ctx.globalAlpha = Math.min(1, b.t * 3, (b.max - b.t) * 6);
@@ -787,7 +794,7 @@ function drawHUD(ctx, t, camX, camY) {
   // banners
   for (const b of G.banners) {
     const k = 1 - b.t / b.max, a = Math.min(1, b.t * 2, k * 8);
-    const yy = (G.wave ? 89 : 85) + Math.round((1 - Math.min(1, k * 6)) * -10);
+    const yy = (G.wave ? 89 : 85) + (HW.on ? 14 : 0) + Math.round((1 - Math.min(1, k * 6)) * -10);
     const bw = Math.min(VW, Math.max(196, textW(b.big, 2) + 42, textW(b.small) + 22));
     const bx = Math.floor((VW - bw) / 2);
     ctx.globalAlpha = a * 0.82; ctx.fillStyle = PAL[C.K]; ctx.fillRect(bx, yy - 6, bw, 36); ctx.globalAlpha = a;
@@ -899,7 +906,7 @@ function boot() {
 
 // ---- headless QA hooks
 function setupAutotest() {
-  window.__sn = { G, World, PERF, ATLAS, Input, Quality, Visual, Combat, Threat };
+  window.__sn = { HW, G, World, PERF, ATLAS, Input, Quality, Visual, Combat, Threat };
   window.__autobot = on => {
     window.__bot = on ? () => {
       const p = G.player; let best = null, bd = 1e9;
