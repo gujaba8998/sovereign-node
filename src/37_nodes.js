@@ -1,12 +1,18 @@
 // ============================================================================
 // Multi-node network — main node + 2 buildable slots; destroyed nodes rebuild
 // ============================================================================
-const NODE_SLOTS = [{ x: 288, y: 318, cost: 0 }, { x: 112, y: 378, cost: 200 }, { x: 288, y: 488, cost: 300 }, { x: -30, y: 440, cost: 250 }, { x: 634, y: 430, cost: 250 }];
+const classicPlates = (y,...extra) => [[288,y],...extra].map(([x,y],i)=>({x,y,cost:[0,200,300,250,250][i]}));
+const NODE_SLOTS = {
+  th: classicPlates(318,[114,380],[288,602],[-56,392],[632,400]),
+  jp: classicPlates(350,[112,250],[456,226],[288,562],[32,610]),
+  sv: classicPlates(286,[96,390],[462,416],[-32,572],[612,570]),
+  us: classicPlates(334,[96,224],[288,592],[96,432],[592,432]),
+};
 // each run the extra plates are dealt a zone: shelter = storm-proof, danger = storms hit it more and 2.2x harder
 const ZONES = { shelter: { w: 0, dmg: 0, col: C.CY2, edge: C.CY, label: 'SHELTER' }, normal: { w: 1, dmg: 1 }, danger: { w: 3, dmg: 2.2, col: C.RD2, edge: C.RD, label: 'DANGER' } };
 const REBUILD_COST = { main: 180, extra: 120 };
 
-const nodeSlots = () => HW.on ? HW.map.nodes : NODE_SLOTS;
+const nodeSlots = () => HW.on ? HW.map.nodes : NODE_SLOTS[World.stage.id];
 
 function paintSlotPlates(ctx) {
   for (const sl of nodeSlots().slice(1)) {

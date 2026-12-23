@@ -184,3 +184,14 @@ Hashwar now runs in Japan, El Salvador and the USA as well as Thailand. Pick the
 - **Own map for each country.** Miners, node plates, state farms and the statue sit in different places: a garden path in Tokyo, a boardwalk along the beach in San Salvador, city avenues in New York.
 - **Own final boss on wave 12.** CBDC Leviathan in Thailand and El Salvador, A.G.I. Overmind in Japan, Q-Breaker in the USA.
 - Each country keeps its usual traits, storms, best wave and a separate Hashwar star. A local Bitcoin note appears on wave 2.
+
+## v31 - World Reimagined
+
+Country cards show the routes for the selected mode. The minimap marks the operator in white, live nodes in cyan and enemies in red. A red gate marks the major boss entrance.
+
+- **Bangkok** has a canal island. Ground attackers must cross the west, east or south bridge. Flying enemies can cross the water.
+- **Tokyo** has staggered garden terraces. Circle the bamboo banks and take the stairs back to the shrine.
+- **San Salvador** opens onto a crescent beach. Watch the mountain passes and the pier in the middle of the bay.
+- **New York** has solid buildings, service alleys, crosswalks and two active subway entrances. Buildings stop ordinary bullets.
+
+Classic uses 52×52 tiles and Hashwar uses 72×72. Each Hashwar map keeps its 10 rigs, 5 node sites, state farms, statue and records. The game paints terrain once per district and builds both maps from the same data used for movement.

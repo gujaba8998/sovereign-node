@@ -43,6 +43,7 @@ There is no bundler, no npm dependencies, no modules: every file shares one glob
 | `20_audio.js`, `20b_patches.js`, `21_music.js` | Web Audio, cached mono patches and four reactive scores (M toggles music) |
 | `30_world.js` | Map (52x52 tiles, 832 px; old 576 px district offset by `OX=128`; Hashwar 72x72, `OX=288`, switched by `setWorldSize()` in `G.start()`), props, collision, spatial grid |
 | `35_stages.js`, `36_layouts.js` | 4 countries (TH, JP, SV, US): landmarks, flags, enemy mix, bosses; per-country district layouts |
+| `36b_terrain.js`, `36c_region_art.js` | V31 gate plans, collision, baked terrain and route diagrams. Plans are cached per mode and country. |
 | `37_nodes.js` | Main node + buildable node plates, wrecks, shelter/danger zones |
 | `38_weather.js` | Weather per wave, country storms, day/night |
 | `40_entities.js` | Player, enemies, bullets, pickups |
@@ -99,6 +100,7 @@ NODE_PATH=$(npm root -g) node qa/score.js             # rendered PCM for all dis
 NODE_PATH=$(npm root -g) node qa/audio-bench.js       # touch, storm, boss, wave 18 and active audio clock
 NODE_PATH=$(npm root -g) node qa/crew.js              # six visitors, both FX tiers, rescue overlap and pool reset
 NODE_PATH=$(npm root -g) CREW=jakk node qa/audio-bench.js # touch frame time with a visitor and emergency support
+NODE_PATH=$(npm root -g) node qa/terrain.js           # eight maps, collision, gate routes, outposts, boss arrivals
 NODE_PATH=$(npm root -g) node qa/hashwar.js           # mode switch, repair, link, capture, 51% attack, farm, statue, defeat rule
 NODE_PATH=$(npm root -g) node qa/render-bench.js       # synthetic touch workload, median and p95 in ms
 ```
@@ -111,7 +113,7 @@ Mobile matters: the owner plays on Android Chrome (Xiaomi) and Windows. Test tou
 ## Hashwar rules (V29)
 
 - `HW.want` is the menu choice, `HW.on` is the running mode. Classic code paths must stay unchanged when `HW.on` is false.
-- Every country has its own plan in `HW_MAPS` and `LAYOUTS.hw_<id>`: 5 plates, 10 rigs, each rig within `HW.RANGE` of a plate. `qa/hashwar.js` checks reachability and clutter for all four, so run it after moving anything. Nothing may cover the statue.
+- Every country has its own plan in `HW_MAPS`, `Terrain.plan` and `LAYOUTS.hw_<id>`: 5 plates, 10 rigs, each rig within `HW.RANGE` of a plate. `qa/hashwar.js` checks reachability and clutter for all four, so run it after moving anything. Nothing may cover the statue.
 - Hashwar wins live in `Meta.d.hwWins`, best waves in `sbest.hw` (Thailand) and `sbest.hw_<id>`.
 - Keep the Bitcoin facts true: hashrate only changes the share of blocks, a 51% attack can reorg, censor and double-spend, and it can never take keys, mint past 21M or change rules. **The run ends only when every node is dead** (owner's decision).
 - `SKILLS.mech` (repair drones) has `hashwar: true`, so classic never offers it. Drones stay slower than the operator and need cover until evolved, so repairing by hand still matters.

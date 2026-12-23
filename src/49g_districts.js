@@ -47,7 +47,7 @@ const District = {
       g.globalAlpha = 1;
     }
     plaza(80,276,128,70); plaza(400,286,112,60);
-    if (id!=='us') plaza(224,397,128,60);
+    if (id==='sv') plaza(224,397+World.padY,128,60);
     for (const a of [-108,586]) { plaza(a,490,96,80); plaza(a,176,96,60); }
     if (id!=='sv') { plaza(64,628,160,70); plaza(368,618,144,80); }
     // Local emblems set in the paving south of the node.
@@ -76,12 +76,13 @@ const District = {
       }
       g.globalAlpha = 1;
     };
-    seal(id==='us'?323:288,426); seal(-60,538); seal(634,538);
+    if (id==='us' || id==='sv') seal(id==='us'?323:288,426+World.padY); seal(-60,538); seal(634,538);
     if (id!=='sv') { seal(144,663); seal(440,658); }
     // An enamel border and matching corner inlays on the four server bays.
+    g.save(); g.translate(0,World.padY);
     g.globalAlpha = 0.25;
-    box(219,255,138,118,tile);
-    for (const s of [-1,1]) for (const d of [-1,1]) {
+    if(id==='us') box(219,255,138,118,tile);
+    if(id==='us' || id==='th') for (const s of [-1,1]) for (const d of [-1,1]) {
       const x=288+s*65, y=314+d*54;
       for (let j=0;j<2;j++) {
         line(x-s*j*3,y-d*j*3,x-s*30,y-d*j*3,gold);
@@ -98,8 +99,9 @@ const District = {
     for (const x of [216,358]) for (const y of [269,334]) {
       box(x,y,2,24,tile); box(x,y+3,1,16,gold);
       box(x-1,y,4,2,gold); box(x-1,y+23,4,2,gold);
-      lamp(x,y+12,light,15);
+      lamp(x,y+12+World.padY,light,15);
     }
+    g.restore();
     const ink = '#10122a';
     function bulb(x,y) {
       if (id==='th' || id==='jp') {
@@ -256,7 +258,8 @@ const District = {
     }
     // Frame the original landmark and repeat the materials out by the side gates.
     for (const [x,y] of [[144,336],[-60,228],[634,229],[136,642],[445,626]].concat(HW.on ? HW.map.pavilions : [])) {
-      if (id==='sv' && y>600) continue;
+      if ((id==='sv' && y>600) || World.terrain.solid(x+OX,y)) continue;
+      if (id==='us' && (x===634 || x===136)) continue; // active subway entrances are painted with the plan
       oval(x,y,53,7,'#0b1026');
       if (id==='th') pavilion(x,y);
       if (id==='jp') {
@@ -284,13 +287,7 @@ const District = {
     }
     // Docks, garden, beach and snow banks.
     if (id==='th') {
-      for (let i=0;i<42;i++) {
-        const u=Math.floor(rng()*369)-123;
-        if (u>136 && u<201) continue;
-        oval(u,518+rng()*19,4,2,'#177363');
-        if (i%3===0) oval(u,520+rng()*15,2,1,'#ffa0b2');
-      }
-      festoon(390,389,160,6); festoon(72,503,80,5);
+      festoon(386,545,150,8);
     } else if (id==='jp') {
       sakura(32,497,-1); sakura(186,510,1);
       leaves(539,445,17,6,true); festoon(400,444,96,4);
@@ -325,20 +322,7 @@ const District = {
       }
       g.restore();
     }
-    if ((id==='sv' && cy+VH>764) || (id==='th' && cy+VH>515 && cy<540) ||
-        (id==='jp' && cy+VH>473 && cy<515)) {
-      const sea = id==='sv', pond = id==='jp', n = [14,36,70][tier];
-      g.fillStyle = '#b6f8ff';
-      for (let i=0;i<n;i++) {
-        const x = sea ? Math.round(cx+VW*(i/n)) : OX+(pond ? 72+(i*53)%76 : -118+(i*53)%356);
-        if (!sea && !pond && x>=OX+150 && x<OX+198) continue;
-        const shore = WORLD-44+5*Math.sin((x-OX)*0.05);
-        const y = sea ? shore+3*Math.sin(t*2+i*0.09)+i%3 : (pond ? 485+i%16 : 518+i%18);
-        g.globalAlpha = 0.48+0.38*Math.sin(i*3+t*3);
-        g.fillRect(x,Math.round(y),sea?12:4,1);
-      }
-      g.globalAlpha = 1;
-    }
+    RegionArt.shimmer(g,World.terrain,cx,cy,t,tier);
   },
   luminance(g,cx,cy,t) {
     const night = 1-DAYLIFT, tier = Visual.level;

@@ -1,7 +1,7 @@
 # HANDOFF — Sovereign Node
 
 Context for whoever (human or AI) picks this up next. Rules and how-to are in [`CLAUDE.md`](CLAUDE.md); this file is the
-*why*: what was asked, what was decided, and what is still open. Last updated 2026-12-23 (state: v30).
+*why*: what was asked, what was decided, and what is still open. Last updated 2026-12-23 (state: v31).
 
 ## What the game is
 
@@ -67,6 +67,7 @@ Notes that are easy to get wrong:
 | v28 | Crew Signatures | Six support effects, cast poses, night outlines, status marks, dialogue and beacon cards. CrewArt uses a shared CPU sheet. CrewFX reuses 14 transient slots. Ajarn Tum remains crisis-only. Check qa/crew.js and run qa/audio-bench.js with CREW=jakk or CREW=ek for simultaneous helpers under load. |
 | v29 | Hashwar | Owner asked for miners to repair, nodes spread over a wider map and a 51% attack, as a separate mode on Thailand first. 12 waves, 10 rigs, 5 nodes, state farms on waves 3/6/9, CBDC Leviathan last. Owner's decision: lose only when all nodes die; 51% is a penalty. Repair drones (`SKILLS.mech`) added after the owner asked for a skill that sends a helper to fix miners. Bot runs reach about wave 7-9. **Not yet playtested by a human.** The statue is the owner's own product, model only (no price or name). |
 | v30 | Hashwar everywhere | Owner asked for Hashwar in every country after trying v29. Own map plan for JP, SV and US, final boss = the country's wave-10 boss (`bigs[0]`), separate best wave and star per country, one local Bitcoin note each. Bots die about wave 7-9 (US 4-7). No human playtest of the three new maps yet. |
+| v31 | World Reimagined | The owner wanted the countries to feel different even without the props. Both modes now have canal crossings, garden terraces, a crescent beach or city blocks with subway entrances. Separate boss gates, node layouts, helper routes, baked terrain, card previews and Classic radar. Run qa/terrain.js and qa/hashwar.js after changing routes. Human phone playtests still needed. |
 
 Systems that were removed on purpose (don't bring back without asking): pre-run helper select screen (replaced by Helper
 Beacons; `openCrewSel` now just starts the run), Tum on a fixed even-wave schedule, bleeped P'Chit catchphrase.

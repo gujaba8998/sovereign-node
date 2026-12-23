@@ -1,4 +1,5 @@
 // Paired synthetic workload: no frame pacing or real device thermal effects.
+// HASHWAR=1 switches the late wave from Classic 18 to Hashwar 12.
 // CHROME=... NODE_PATH=... node qa/render-bench.js [html] [auto|low|medium|high] [weapon id] [printer|cbdc|ai|quantum] [stage 0-3]
 const { chromium } = require('playwright');
 const { pathToFileURL } = require('url');
@@ -17,8 +18,9 @@ const path = require('path');
     }, process.argv[3] || 'auto');
     await page.goto(pathToFileURL(path.resolve(process.argv[2] || 'dist/index.html')).href + '?autotest');
     await page.evaluate(async () => { await document.fonts.ready; });
-    for (const wave of [1, 18]) {
-      const result = await page.evaluate(({ w, weapon, boss, stage }) => {
+    const hw=process.env.HASHWAR==='1';
+    for (const wave of [1, hw?12:18]) {
+      const result = await page.evaluate(({ w, weapon, boss, stage, hw }) => {
         // Keep the simulation reproducible despite WebAudio's clock and random noise.
         Audio.init();
         for (const key of Object.keys(Audio)) if (typeof Audio[key] === 'function') Audio[key] = () => {};
@@ -26,6 +28,7 @@ const path = require('path');
         const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
         const nextPaint = () => ((paintSeed = (Math.imul(paintSeed, 1664525) + 1013904223) >>> 0) / 4294967296);
         Math.random = random;
+        if (hw) HW.want=true;
         G.start(stage); G.wave = w - 1; G.epoch = Math.floor((w - 1) / 3); G.startWave(); __autobot(true);
         Weather.kind = w === 1 ? 'clear' : 'storm'; Weather.target = Weather.k = w === 1 ? 0 : 1;
         if (w > 1) {
@@ -84,8 +87,8 @@ const path = require('path');
           return [0.5,0.95].map(k => +a[Math.floor(k*a.length)].toFixed(2));
         }
         if (G.state !== 'play' || G.wave !== w) throw Error('Unexpected scenario');
-        return {stage, wave:w, weapon, boss, shots, peakShots, peakBeams, levels:[...levels], enemies:[Math.min(...counts), Math.max(...counts)], renderMedianP95:ms(samples), simMedianP95:ms(sim)};
-      }, {w:wave, weapon:process.argv[4] || 'pistol', boss:process.argv[5], stage:Number(process.argv[6] || 0)});
+        return {stage, hw, wave:w, weapon, boss, shots, peakShots, peakBeams, levels:[...levels], enemies:[Math.min(...counts), Math.max(...counts)], renderMedianP95:ms(samples), simMedianP95:ms(sim)};
+      }, {w:wave, hw, weapon:process.argv[4] || 'pistol', boss:process.argv[5], stage:Number(process.argv[6] || 0)});
       console.log(JSON.stringify(result));
     }
     if (errors.length) throw Error(errors.join('\n'));

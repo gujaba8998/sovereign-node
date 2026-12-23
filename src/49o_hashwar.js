@@ -11,32 +11,32 @@
 // ============================================================================
 // district-local coordinates (x -288..864, y 88..1152)
 // Every country has 5 nodes and 10 rigs, each rig within HW.RANGE of a node plate; only the plan differs.
-const hwNodes = (...a) => [[288, 318, 0], ...a].map(([x, y, cost]) => ({ x, y, cost }));
+const hwNodes = (id,...a) => [[288, NODE_SLOTS[id][0].y, 0], ...a].map(([x, y, cost]) => ({ x, y, cost }));
 const HW_MAPS = {
   // Bangkok: two rings around the khlong
   th: {
-    nodes: hwNodes([-130, 430, 120], [700, 430, 120], [70, 870, 160], [520, 870, 160]),
+    nodes: hwNodes('th', [-130, 430, 120], [700, 430, 120], [70, 870, 160], [520, 870, 160]),
     rigs: [[414, 216], [104, 214], [-200, 250], [-214, 600], [778, 250], [778, 610], [-90, 985], [196, 985], [414, 1010], [690, 985]],
     farms: [[-215, 790], [790, 790], [296, 1085], [-225, 120], [800, 130]], shrine: [288, 690],
     pavilions: [[-215, 890], [790, 890], [296, 905], [-215, 420], [800, 420]],
   },
   // Tokyo: a winding garden path, plates staggered down the map
   jp: {
-    nodes: hwNodes([-140, 380, 120], [690, 560, 120], [150, 700, 160], [470, 930, 160]),
+    nodes: hwNodes('jp', [-140, 380, 120], [690, 560, 120], [150, 700, 160], [470, 930, 160]),
     rigs: [[414, 216], [104, 214], [-210, 230], [-220, 520], [-20, 560], [780, 420], [790, 700], [40, 830], [600, 1040], [370, 1040]],
     farms: [[-215, 790], [790, 880], [160, 1085], [-225, 120], [800, 130]], shrine: [280, 870],
     pavilions: [[-215, 900], [790, 1010], [230, 1040], [-215, 660], [790, 300]],
   },
   // San Salvador: everything strung out along the beach
   sv: {
-    nodes: hwNodes([-150, 400, 120], [710, 400, 120], [20, 760, 160], [560, 760, 160]),
-    rigs: [[414, 216], [104, 214], [-215, 240], [-230, 560], [790, 240], [800, 560], [-90, 900], [170, 880], [430, 900], [690, 900]],
-    farms: [[-215, 780], [800, 780], [290, 810], [-225, 120], [800, 130]], shrine: [290, 990],
+    nodes: hwNodes('sv', [-150, 400, 120], [710, 400, 120], [20, 760, 160], [560, 760, 160]),
+    rigs: [[414, 216], [104, 214], [-215, 240], [-230, 560], [790, 240], [800, 560], [-90, 844], [170, 720], [430, 720], [690, 844]],
+    farms: [[-215, 780], [800, 780], [290, 744], [-225, 120], [800, 130]], shrine: [288, 990],
     pavilions: [[-215, 420], [800, 420]],
   },
   // New York: city blocks, plates pulled apart to opposite corners
   us: {
-    nodes: hwNodes([-150, 560, 120], [720, 360, 120], [120, 930, 160], [660, 900, 160]),
+    nodes: hwNodes('us', [-150, 560, 120], [720, 360, 120], [120, 930, 160], [660, 900, 160]),
     rigs: [[414, 216], [104, 214], [-220, 370], [-230, 700], [0, 620], [790, 210], [800, 500], [10, 1040], [250, 1030], [720, 1030]],
     farms: [[-215, 900], [800, 700], [450, 1080], [-225, 120], [800, 130]], shrine: [370, 720],
     pavilions: [[-215, 1010], [790, 620], [440, 940]],
@@ -90,15 +90,6 @@ const HW = {
   get map() { return HW_MAPS[World.stage.id]; },
   bestKey(id) { return id === 'th' ? 'hw' : 'hw_' + id; }, // Thailand keeps the key it shipped with
   wins() { const d = Meta.d; if (!d.hwWins) d.hwWins = d.hwWin ? { th: true } : {}; return d.hwWins; },
-  gates() {
-    const L = OX, S = WORLD;
-    return [
-      { sx: -16, sy: 296, ex: 22, ey: 296 }, { sx: S + 16, sy: 230, ex: S - 22, ey: 230 },
-      { sx: 176 + L, sy: S + 18, ex: 176 + L, ey: S - 24 }, { sx: 432 + L, sy: S + 18, ex: 432 + L, ey: S - 24 },
-      { sx: 288 + L, sy: 30, ex: 288 + L, ey: 92 }, // index 4 must stay the top gate (bosses)
-      { sx: -16, sy: 760, ex: 22, ey: 760 }, { sx: S + 16, sy: 760, ex: S - 22, ey: 760 },
-    ];
-  },
   decor(W, P, A) {
     const M = this.map;
     this.rigProps = M.rigs.map(([x, y]) => W.addProp('rig', x, y, ATLAS.hw.rig.broken[0], [22, 7], { shoot: false, friendly: true, animRate: 6 }));
@@ -122,8 +113,6 @@ const HW = {
     return lamps;
   },
   decorTh(W, P, A) {
-    // canal collision: the classic district only covers the middle of this longer canal
-    W.addProp('water', -180, 540, null, [216, 24], { shoot: false }); W.addProp('water', -78, 540, null, [16, 24], { shoot: false });
     for (const [x, y] of [[-240, 340], [660, 300], [840, 700], [-250, 1040], [600, 1090]]) W.addProp('car', x, y, A.tuktuk, [34, 10], { flip: x > 300 });
     for (const [x, y] of [[-160, 690], [730, 700], [380, 840], [10, 1060]]) W.addProp('cart', x, y, A.cart[0], [24, 8]);
     for (const [x, y] of [[-230, 480], [830, 500], [180, 800], [610, 960], [-10, 660], [560, 680], [320, 1000]]) W.addProp('crate', x, y, P.crate, [16, 9]);
@@ -376,15 +365,10 @@ const HW = {
       if (r.hp <= 0) { this.lose(r); e.dead = true; } // the raider stays to run it, so one pack cannot roll up the whole map
       return true;
     }
-    const N = MAP, F = this.flow, tx = clamp(Math.floor(e.x / TS), 0, N - 1), ty = clamp(Math.floor(e.y / TS), 0, N - 1), here = F[ty * N + tx];
-    if (here === 0 || here >= 1e9) { enemyMove(e, r.x, r.y, spd, dt); return true; }
-    let best = here, bx = 0, by = 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const nx = tx + dx, ny = ty + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
-      if (dx && dy && (World.blocked[ty * N + nx] || World.blocked[ny * N + tx])) continue;
-      if (F[ny * N + nx] < best) { best = F[ny * N + nx]; bx = dx; by = dy; }
-    }
-    enemyMove(e, (tx + bx) * TS + 8, (ty + by) * TS + 8, spd, dt); return true;
+    const [vx,vy]=World.flowDir(e.x,e.y,this.flow,r);
+    e.x+=vx*spd*dt; e.y+=vy*spd*dt;
+    if (Math.abs(vx)>.2) e.flip=vx<0;
+    return true;
   },
 
   // ---- statue: walk up to it and every node re-verifies its chain
@@ -456,20 +440,20 @@ const HW = {
     const q = Math.min(Math.abs(rx / (dx || 1e-6)), Math.abs(ry / (dy || 1e-6))), x = VW / 2 + dx * q, y = Math.max(74, VH / 2 + 4 + dy * q);
     for (const [z, c] of [[s + 2, C.K], [s, col]]) { g.fillStyle = PAL[c]; tri(g, x + dx * z, y + dy * z, x - dx * z - dy * z * 0.8, y - dy * z + dx * z * 0.8, x - dx * z + dy * z * 0.8, y - dy * z - dx * z * 0.8); }
   },
-  mapArt() { // the floor shrunk once per build
-    if (this._mapFor === World.floor) return this._map;
-    const [c, x] = mkCanvas(60, 60); x.imageSmoothingEnabled = true; x.drawImage(dayFloor(), 0, 0, 60, 60); this._map = c; this._mapFor = World.floor; return c;
-  },
   minimap(g, t, cx, cy) {
     const X = 7, Y = 77, k = 60 / WORLD, blink = Math.floor(t * 4) % 2;
-    HUD.frame(g, 5, 75, 64, 64, Deck.cyan); g.drawImage(this.mapArt(), X, Y);
+    HUD.frame(g, 5, 75, 64, 64, Deck.cyan); g.drawImage(RegionArt.chart(World.terrain), X, Y);
     const dot = (o, s, c) => { g.fillStyle = PAL[c]; g.fillRect(Math.round(X + o.x * k - s / 2), Math.round(Y + o.y * k - s / 2), s, s); };
     for (const e of G.enemies) if (e.type !== 'farm') dot(e, 1, C.RD2);
-    for (const r of this.rigs) dot(r, 3, r.state === 'ours' ? (r.hit < 1 && blink ? C.WHITE : C.BTC) : r.state === 'foe' ? C.RD : C.CY1);
+    if (this.on) for (const r of this.rigs) dot(r, 3, r.state === 'ours' ? (r.hit < 1 && blink ? C.WHITE : C.BTC) : r.state === 'foe' ? C.RD : C.CY1);
     for (const n of G.nodes) { dot(n, 5, C.K); dot(n, 4, n.state === 'alive' ? (n.lastHit < 1 && blink ? C.RD2 : C.CY2) : n.state === 'dead' ? C.RD1 : C.SL4); }
-    dot(World.shrine, 3, C.OR3); if (this.farm && !this.farm.dead) dot(this.farm, 5, blink ? C.RD2 : C.RD);
+    if(this.on) {
+      dot(World.shrine, 3, C.OR3);
+      if (this.farm && !this.farm.dead) dot(this.farm, 5, blink ? C.RD2 : C.RD);
+    }
+    if(G.boss && !G.boss.dead) dot(G.boss,4,blink?C.OR2:C.RD);
     g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.strokeRect(Math.round(X + cx * k) + 0.5, Math.round(Y + cy * k) + 0.5, Math.round(VW * k), Math.round(VH * k));
-    for (const d of this.drones) dot(d, 2, C.GR2);
+    if (this.on) for (const d of this.drones) dot(d, 2, C.GR2);
     if (G.player.dead <= 0) dot(G.player, 3, C.WHITE);
   },
   nodePanel(g, t) {
@@ -492,57 +476,24 @@ const HW = {
   },
 };
 
-// Thailand, wider: the classic khlong district in the middle, a ring road,
-// rig pads and green outskirts around it.
-LAYOUTS.hw_th = Object.assign({}, LAYOUTS.th, {
-  zone(x, y) {
-    const lane = (x >= -70 && x < -30) || (x >= 600 && x < 640);
-    if (y >= 516 && y < 540 && x < 250) return lane ? 'bridge' : LAYOUTS.th.zone(x, y);
-    for (const [rx, ry] of HW_MAPS.th.rigs) if (Math.abs(x - rx) < 27 && Math.abs(y - ry + 4) < 15) return 'rigpad';
-    const z = LAYOUTS.th.zone(x, y); if (z) return z;
-    if (y >= 168 && (lane || (y >= 740 && y < 780))) return 'lane';
-    if (y > 168 && (x < -100 || x > 676 || y > 790 + fbm(x / 30, 3, 5) * 60) && fbm(x / 60, y / 60, 21) > 0.5) return 'grass';
-  },
-  floor(z, x, y, n, g) {
-    if (z === 'bridge' && x < 150) x += 228;
-    if (z === 'rigpad') return (md(x, 9) === 0 || md(y, 9) === 0) ? C.K : Pnt.rampAt([C.SL1, C.SL2, C.SL3, C.SL4], 0.4 + n * 0.4, x, y);
-    if (z === 'grass') return Pnt.rampAt([C.K, C.GR0, C.GR0, C.GR1], 0.2 + n * 0.6 + (g - 0.5) * 0.45, x, y);
-    if (z === 'lane') {
-      const v = y < 740 || y >= 780, a = v ? md(x + 70, 670) : y - 740;
-      if (a < 2 || a > 37) return C.SL4;
-      if ((a === 19 || a === 20) && md(v ? y : x, 28) < 14) return C.OR1;
-      return Pnt.rampAt([C.K, C.MID, C.SL1, C.SL2], 0.3 + n * 0.35 + (g - 0.5) * 0.2, x, y);
+// Rigs and the statue court sit on top of each country's actual terrain.
+for (const id of Object.keys(HW_MAPS)) {
+  const base=LAYOUTS[id], map=HW_MAPS[id], shrine=map.shrine;
+  LAYOUTS['hw_'+id]=Object.assign({},base,{
+    zone(x,y) {
+      for(const r of map.rigs) if(Math.abs(x-r[0])<27 && Math.abs(y-r[1]+4)<15) return 'rigpad';
+      const d=((x-shrine[0])/92)**2+((y-shrine[1])/40)**2;
+      if(d<1) return d<.88?'court':'courtrim';
+      return base.zone(x,y);
+    },
+    floor(z,x,y,n,g) {
+      if(z==='rigpad') return md(x,9)===0 || md(y,9)===0 ? C.K : Pnt.rampAt([C.SL1,C.SL2,C.SL3,C.SL4],.4+n*.4,x,y);
+      if(z==='courtrim') return Pnt.rampAt([C.SL4,C.SL5,C.SL6],.3+n*.5,x,y);
+      if(z==='court') return Pnt.rampAt([C.SL2,C.SL3,C.SL4],.4+Math.sin(Math.hypot(x-shrine[0],(y-shrine[1])*2.2)*.8)*.2+(g-.5)*.3,x,y);
+      return base.floor(z,x,y,n,g);
     }
-    return LAYOUTS.th.floor(z, x, y, n, g);
-  },
-});
-
-// The other three keep their classic district in the middle and get their own paths and outskirts.
-function hwAway(id, lane, wild) {
-  const B = LAYOUTS[id], M = HW_MAPS[id], S = M.shrine;
-  LAYOUTS['hw_' + id] = Object.assign({}, B, {
-    zone(x, y) {
-      for (const [rx, ry] of M.rigs) if (Math.abs(x - rx) < 27 && Math.abs(y - ry + 4) < 15) return 'rigpad';
-      const z = B.zone(x, y); if (z && z !== 'sand') return z;
-      const e = ((x - S[0]) / 92) ** 2 + ((y - S[1]) / 40) ** 2; if (e < 1) return e < 0.88 ? 'court' : 'courtrim';
-      if (y >= 168 && ((x >= -70 && x < -30) || (x >= 600 && x < 640) || (y >= 740 && y < 780))) return 'lane';
-      if (z) return z;
-      if (y > 168 && (x < -100 || x > 676 || y > 790 + fbm(x / 30, 3, 5) * 60) && fbm(x / 60, y / 60, 21) > 0.5) return 'wild';
-    },
-    floor(z, x, y, n, g) {
-      if (z === 'rigpad') return (md(x, 9) === 0 || md(y, 9) === 0) ? C.K : Pnt.rampAt([C.SL1, C.SL2, C.SL3, C.SL4], 0.4 + n * 0.4, x, y);
-      if (z === 'courtrim') return Pnt.rampAt([C.SL4, C.SL5, C.SL6], 0.3 + n * 0.5, x, y);
-      if (z === 'court') return Pnt.rampAt([C.SL2, C.SL3, C.SL4, C.SL5], 0.4 + Math.sin(Math.hypot(x - S[0], (y - S[1]) * 2.2) * 0.8) * 0.2 + (g - 0.5) * 0.3, x, y); // raked rings
-      if (z === 'wild') return Pnt.rampAt(wild, 0.2 + n * 0.6 + (g - 0.5) * 0.45, x, y);
-      if (z === 'lane') { const v = y < 740 || y >= 780; return lane(v ? md(x + 70, 670) : y - 740, v ? y : x, n, g, x, y); }
-      return B.floor(z, x, y, n, g);
-    },
   });
 }
-// lane painters: a = across (0..39), b = along
-hwAway('jp', (a, b, n, g, x, y) => a < 2 || a > 37 ? C.SL5 : (md(b, 14) === 0 || md(a + (md(b, 28) < 14 ? 0 : 9), 18) === 0) ? C.K : Pnt.rampAt([C.SL2, C.SL3, C.SL4], 0.3 + n * 0.5 + (g - 0.5) * 0.2, x, y), [C.K, C.GR0, C.GR0, C.GR1]); // flagstones, moss
-hwAway('sv', (a, b, n, g, x, y) => a < 2 || a > 37 ? C.BR1 : md(b, 7) === 0 ? C.K : Pnt.rampAt([C.BR1, C.BR2, C.BR2, C.OR1], 0.3 + n * 0.4 + (g - 0.5) * 0.25, x, y), [C.K, C.GR0, C.GR1, C.GR1]); // boardwalk, jungle
-hwAway('us', (a, b, n, g, x, y) => a < 2 || a > 37 ? C.SL5 : (a === 19 || a === 20) && md(b, 28) < 14 ? C.OR2 : Pnt.rampAt([C.K, C.MID, C.SL1, C.SL2], 0.3 + n * 0.35 + (g - 0.5) * 0.2, x, y), [C.SL2, C.SL3, C.SL4, C.SL5]); // avenues, snow drifts
 
 // ---- art
 function paintRig(st, f) { // open rack with three ASIC boxes and a cooling fan each

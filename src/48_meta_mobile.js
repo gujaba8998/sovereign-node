@@ -190,8 +190,16 @@ function touchMove() { if (!Touch.joy) return [0, 0]; const dx = Touch.joy.x - T
 // auto-aim target for touch play
 function touchAim(p) {
   let best = null, bd = 200 * 200;
-  for (const e of G.enemies) { if (e.dead || !e.entered) continue; const ey = e.y - (e.hb ? 22 : e.type === 'drone' ? e.z * 0.6 : 6); const d = dist2(p.x, p.y, e.x, ey); if (d < bd) { bd = d; best = e; } }
-  if (G.boss && G.boss.entered && !G.boss.dead && !best) best = G.boss;
+  // Don't waste auto-fire on the other side of a city block. Water and garden banks
+  // still allow crossfire. Only test the ray for candidates closer than the best so far.
+  const city=World.stage.id==='us';
+  for (const e of G.enemies) {
+    if (e.dead || !e.entered) continue;
+    const ey=e.y-(e.hb?22:e.type==='drone'?e.z*.6:6), d=dist2(p.x,p.y,e.x,ey);
+    if (d<bd && !(city && World.crosses(p.x,p.y,e.x,e.y))) { bd=d; best=e; }
+  }
+  if (G.boss && G.boss.entered && !G.boss.dead && !best &&
+      !(city && World.crosses(p.x,p.y,G.boss.x,G.boss.y))) best=G.boss;
   return best;
 }
 function drawTouchUI(ctx, t) {

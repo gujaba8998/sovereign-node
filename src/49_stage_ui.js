@@ -43,9 +43,9 @@ function drawStages(ctx, t) {
     const wx = r.x + 4, wy = r.y + 4, ww = r.w - 8, wh = 96;
     ctx.drawImage(stageSky(i, ww, wh), wx, wy);
     for (let k = 0; k < 12; k++) { ctx.fillStyle = PAL[(k + Math.floor(t * 2)) % 5 ? C.SL5 : C.WHITE]; ctx.fillRect(wx + (k * 37 + i * 11) % ww, wy + (k * 23) % 40, 1, 1); }
-    const L=ATLAS.stage[st.landmark], scale=Math.min(1,(wh-7)/L.h);
+    const L=ATLAS.stage[st.landmark], scale=Math.min(1,(wh-24)/L.h,(ww*.48)/L.w);
     const lw=Math.round(L.w*scale), lh=Math.round(L.h*scale);
-    const lx=wx+Math.round((ww-lw)/2), ly=wy+wh-lh-2;
+    const lx=wx+Math.round((ww*.46-lw)/2), ly=wy+wh-lh-2;
     ctx.save(); ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip();
     ctx.fillStyle = PAL[C.SL1]; ctx.fillRect(wx, wy + wh - 4, ww, 4);
     ctx.save(); ctx.globalCompositeOperation='lighter';
@@ -57,6 +57,10 @@ function drawStages(ctx, t) {
     if (st.weather === 'snow') for (let k = 0; k < 24; k++) { ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(wx + ((k * 31 + Math.sin(t + k) * 3) % ww + ww) % ww, wy + ((k * 13 + t * 18) % wh), 1, 1); }
     if (st.weather === 'embers') for (let k = 0; k < 14; k++) { ctx.fillStyle = PAL[k % 2 ? C.OR2 : C.BTC]; ctx.fillRect(wx + (k * 23) % ww, wy + wh - ((k * 19 + t * 16) % wh), 1, 1); }
     if (st.weather === 'rain') for (let k = 0; k < 20; k++) { ctx.fillStyle = PAL[C.SL5]; const x = wx + (k * 27) % ww, y = wy + ((k * 31 + t * 160) % wh); ctx.fillRect(x, y, 1, 3); }
+    const side=Math.min(60,Math.floor(ww*.56)), mx=wx+ww-side-2, my=wy+wh-side-6;
+    D.rect(ctx,mx-2,my-2,side+4,side+4,on?D.orange:D.edge);
+    D.rect(ctx,mx-1,my-1,side+2,side+2,D.base);
+    ctx.drawImage(RegionArt.chart(Terrain.plan(st.id,HW.want),true),mx,my,side,side);
     ctx.restore();
     ctx.fillStyle = PAL[on ? C.OR2 : C.SL3]; ctx.fillRect(wx, wy + wh, ww, 1);
     const cx=r.x+r.w/2, y=r.y, pad=r.x+7, end=r.x+r.w-7;

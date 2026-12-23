@@ -181,7 +181,7 @@ function updateLiquidator(e, dt) {
   const nd = World.distToNode(e.x, e.y);
   if ((alive && pd < 30) || nd < 26) { e.state = 'slam'; e.st = 0.6; Audio.foe(e,'liquidator',true,1.28); return; }
   // hunt the player when near, else wade toward the node
-  if (alive && pd < 150) { enemyMove(e, p.x, p.y, e.spd * (e.elite ? 1.25 : 1), dt); }
+  if (alive && pd < 150 && !World.crosses(e.x,e.y,p.x,p.y)) { enemyMove(e, p.x, p.y, e.spd * (e.elite ? 1.25 : 1), dt); }
   else { const [fx, fy] = World.flowDir(e.x, e.y); e.x += fx * e.spd * dt; e.y += fy * e.spd * dt; if (Math.abs(fx) > 0.2) e.flip = fx < 0; }
   if (Math.random() < dt * 6) FX.part({ x: e.x + rnd(-8, 8), y: e.y, z: 2, vx: rnd(-15, 15), vy: rnd(-8, 8), vz: rnd(10, 30), g: 120, life: 0.4, max: 0.4, col: C.CY1, drag: 0.95 });
 }

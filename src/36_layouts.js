@@ -1,8 +1,6 @@
 'use strict';
 // ============================================================================
-// Per-country district layouts: each country gets its own ground plan for the
-// lower district (y > 168). The node pad, extra node slots, gates and landmark
-// spot are shared so balance stays comparable.
+// Per-country street furniture. Terrain supplies paths, collision and water.
 // ============================================================================
 const inEll = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1;
 
@@ -53,21 +51,18 @@ const LAYOUTS = {
   // Bangkok: khlong canal with a wooden bridge, night market on terracotta tiles
   th: {
     zone(x, y) {
-      if (y >= 516 && y < 540 && x < 250) return (x >= 158 && x < 196) ? 'bridge' : 'water';
       if (x >= 376 && y >= 430 && y < 566) return 'tile';
     },
     floor(z, x, y, n, g) {
       if (z === 'water') return waterPx(x, y, n, g);
-      if (z === 'bridge') { const ly = (x - 158) % 6; return ly === 0 ? C.K : Pnt.rampAt([C.BR1, C.BR2, C.OR1], 0.4 + n * 0.4 + (g - 0.5) * 0.2, x, y); }
       if (z === 'tile') { const lx = (x - 376) % 12, ly = (y - 430) % 12; if (lx === 0 || ly === 0) return C.BR1; return Pnt.rampAt([C.BR1, C.BR2, C.OR1, C.RD1], 0.35 + n * 0.35 + (((lx >> 2) + (ly >> 2)) & 1) * 0.15, x, y); }
     },
     puddles: [{ x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 }, { x: 200, y: 420, rx: 26, ry: 9 }, { x: 70, y: 300, rx: 15, ry: 6 }],
     props(W, P, A) {
-      W.addProp('water', 15, 540, null, [286, 24], { shoot: false }); W.addProp('water', 223, 540, null, [54, 24], { shoot: false });
-      W.addProp('boat', 70, 532, A.boat, null); W.addProp('boat', 226, 530, A.boat, null, { flip: true });
+      W.addProp('boat', 156, 478, A.boat, null); W.addProp('boat', 398, 476, A.boat, null, { flip:true });
       W.addRoof(152, 172, 80, 34, 30, 'bus');
-      W.addRoof(380, 438, 84, 44, 30, 'market'); W.addRoof(476, 438, 84, 44, 30, 'market'); W.addRoof(470, 504, 90, 40, 30, 'market');
-      W.addProp('cart', 404, 472, A.cart[0], [24, 8]); W.addProp('cart', 520, 472, A.cart[0], [24, 8], { flip: true }); W.addProp('cart', 500, 538, A.cart[1], [24, 8]);
+      W.addRoof(380, 554, 84, 44, 30, 'market'); W.addRoof(476, 554, 84, 44, 30, 'market');
+      W.addProp('cart', 404, 588, A.cart[0], [24, 8]); W.addProp('cart', 520, 588, A.cart[0], [24, 8], { flip: true });
       W.addProp('dumpster', 486, 214, P.dumpster, [32, 11]); W.addProp('trash', 512, 220, P.trash, null);
       for (const [x, y] of [[392, 306], [60, 470], [76, 470]]) W.addProp('crate', x, y, P.crate, [16, 9]);
       for (const [x, y] of [[248, 132], [338, 128], [80, 210]]) W.addProp('cone', x, y, P.cone, null);
@@ -89,10 +84,8 @@ const LAYOUTS = {
     },
     puddles: [{ x: 150, y: 230, rx: 22, ry: 8 }, { x: 300, y: 128, rx: 34, ry: 7 }, { x: 200, y: 420, rx: 26, ry: 9 }, { x: 520, y: 500, rx: 22, ry: 8 }],
     props(W, P, A) {
-      W.addProp('water', 110, 510, null, [96, 30], { shoot: false });
       for (const [x, y] of [[392, 380], [512, 380], [392, 448], [512, 448], [44, 470], [176, 470]]) W.addProp('lantern', x, y, A.lantern, [8, 4], { shoot: false });
       W.addProp('car', 120, 256, P.car, [46, 13]);
-      W.addRoof(152, 172, 80, 34, 30, 'bus');
       W.addRoof(400, 490, 96, 44, 30, 'market'); W.addProp('cart', 448, 524, A.cart[1], [24, 8]);
       for (const [x, y] of [[392, 306], [520, 470]]) W.addProp('crate', x, y, P.crate, [16, 9]);
       W.addProp('trash', 462, 222, P.trash, null);
@@ -102,18 +95,13 @@ const LAYOUTS = {
   // San Salvador: Bitcoin Beach — sand, surf line, thatch beach shacks
   sv: {
     zone(x, y) {
-      const shore = WORLD - 44 + Math.sin(x * 0.05) * 5;
-      if (y >= shore) return 'surf';
-      if (y >= 470 - Math.sin(x * 0.03) * 8) return 'sand';
+      return y > 430 ? 'sand' : undefined;
     },
     floor(z, x, y, n, g) {
-      const shore = WORLD - 44 + Math.sin(x * 0.05) * 5;
-      if (z === 'surf') return y < shore + 3 ? C.PALE : waterPx(x, y, n, g);
-      if (z === 'sand') { let t = 0.45 + n * 0.35 + (g - 0.5) * 0.3; if (y > shore - 8) t -= 0.25; return Pnt.rampAt([C.BR1, C.BR2, C.OR1, C.OR2], t, x, y); }
+      if (z === 'sand') return Pnt.rampAt([C.BR1, C.BR2, C.OR1, C.OR2], 0.45 + n * 0.35 + (g - 0.5) * 0.3, x, y);
     },
     puddles: [{ x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 }, { x: 200, y: 420, rx: 26, ry: 9 }],
     noFence: true,
-    after(ctx) { text(ctx, 'BITCOIN BEACH', 340 + OX, 700, C.BR1, 'c'); text(ctx, 'BITCOIN BEACH', 340 + OX, 699, C.OR3, 'c'); },
     props(W, P, A) {
       W.addProp('car', 120, 256, P.car, [46, 13]);
       W.addRoof(372, 438, 96, 44, 32, 'thatch'); W.addRoof(36, 428, 92, 40, 32, 'thatch');

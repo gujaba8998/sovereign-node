@@ -10,7 +10,7 @@ const SHOP = [
   { id: 'flamer', name: 'FEE BURNER', desc: 'FLAMETHROWER. PIERCES CROWDS, SETS THEM BURNING.', cost: () => 240, avail: p => !p.owned.flamer, buy: p => { p.owned.flamer = true; p.weapon = 'flamer'; p.ammo.flamer = playerMag(p, 'flamer'); }, tag: p => p.owned.flamer ? 'OWNED [6]' : null },
   { id: 'minigun', name: 'HASH CANNON', desc: 'MINIGUN. SPINS UP TO A BULLET STORM. SLOWS YOU WHILE FIRING.', cost: () => 380, avail: p => !p.owned.minigun, buy: p => { p.owned.minigun = true; p.weapon = 'minigun'; p.ammo.minigun = playerMag(p, 'minigun'); }, tag: p => p.owned.minigun ? 'OWNED [7]' : null },
   { id: 'rail', name: 'HASH RAILGUN', desc: 'CHARGED BEAM PIERCES EVERY TARGET IN LINE. BOSS KILLER.', cost: () => 300, avail: p => !p.owned.rail, buy: p => { p.owned.rail = true; p.weapon = 'rail'; p.ammo.rail = playerMag(p, 'rail'); }, tag: p => p.owned.rail ? 'OWNED [4]' : null },
-  { id: 'turret', name: 'SENTRY TURRET', desc: 'AUTO-TURRET GUARDS THE NODE. UP TO 4.', cost: () => Math.round(140 * Math.pow(1.35, G.turrets.length)), avail: () => G.turrets.length < 4, buy: () => { const s = TURRET_SLOTS[G.turrets.length]; G.turrets.push({ x: s[0] + OX, y: s[1], aim: 0, cd: 0, flash: 0 }); FX.ring(s[0] + OX, s[1], 16, C.CY, 0.4); }, lvl: () => G.turrets.length, max: 4 },
+  { id: 'turret', name: 'SENTRY TURRET', desc: 'AUTO-TURRET GUARDS THE NODE. UP TO 4.', cost: () => Math.round(140 * Math.pow(1.35, G.turrets.length)), avail: () => G.turrets.length < 4, buy: () => { const s = TURRET_SLOTS[G.turrets.length]; G.turrets.push({ x: s[0] + OX, y: s[1] + World.padY, aim: 0, cd: 0, flash: 0 }); FX.ring(s[0] + OX, s[1] + World.padY, 16, C.CY, 0.4); }, lvl: () => G.turrets.length, max: 4 },
   { id: 'buddy', name: 'HODL DRONE', desc: 'COMPANION DRONE ORBITS YOU AND SNIPES HOSTILES.', cost: () => 200, avail: () => !G.buddy, buy: p => { G.buddy = { x: p.x, y: p.y, t: 0, cd: 0 }; }, tag: () => G.buddy ? 'ACTIVE' : null },
   { id: 'emp', name: 'EMP GRENADE x3', desc: '[Q] THROW: STUNS + FRIES BULLETS IN AREA. MAX 9.', cost: () => 60, avail: p => (p.emp || 0) < 9, buy: p => { p.emp = Math.min(9, (p.emp || 0) + 3); } },
   { id: 'helmet', name: 'VISOR HELMET', desc: '-20% DAMAGE. VISOR HUD SHOWS ENEMY HP. WIDER BEAM.', cost: () => 120, avail: p => !p.helmet, buy: p => { p.helmet = 1; }, tag: p => p.helmet ? 'EQUIPPED' : null },
@@ -153,12 +153,12 @@ const G = {
         if (this.queue.length && this.spawnT <= 0 && this.enemies.length < MAX_ALIVE) {
           const gate = pick(World.gates.slice(0, 4).concat(World.gates)), grp = rndi(2, 4 + Math.floor(this.wave / 2)) + (this.surgeT > 0 ? 3 : 0);
           for (let gi = 0; gi < grp && this.queue.length; gi++) {
-            const s = this.queue.shift(); if (!s) continue; const g = s.t === 'enforcer' && gate === World.gates[4] ? World.gates[0] : gate;
+            const s = this.queue.shift(); if (!s) continue; const g = s.t === 'enforcer' && gate === World.bossGate ? World.gates[0] : gate;
             spawnEnemy(s.t, g, s.elite);
           }
           this.spawnT = this.spawnGap * rnd(0.6, 1.4) * (this.surgeT > 0 ? 0.35 : 1);
         }
-        if (this.bossPending) { this.bossT -= dt; if (this.bossT <= 0) { const g = this.bossPending !== 'printer' ? World.gates[4] : pick(World.gates.slice(0, 4)); const B = spawnEnemy(this.bossPending, g, false); if (B && isFinalWave(this.wave)) finalForm(B); this.bossPending = null; } }
+        if (this.bossPending) { this.bossT -= dt; if (this.bossT <= 0) { const g = this.bossPending !== 'printer' ? World.bossGate : pick(World.gates.slice(0, 4)); const B = spawnEnemy(this.bossPending, g, false); if (B && isFinalWave(this.wave)) finalForm(B); this.bossPending = null; } }
         if (!this.queue.length && !this.enemies.length && !this.bossPending && !this.timers.length) this.endWave();
       }
       // mining
@@ -753,6 +753,7 @@ function drawHUD(ctx, t, camX, camY) {
   HUD.wave(ctx,t);
   HUD.wallet(ctx);
   if (HW.on) HW.hud(ctx, t, camX, camY);
+  else HW.minimap(ctx,t,camX,camY);
   const cx=VW/2, npTop=HUD.nodes(ctx,t);
   const latched = G.enemies.filter(e => e.latched).length;
   if (latched) text(ctx, 'POWER DRAIN x' + latched, cx, npTop - 10, Math.floor(t * 6) % 2 ? C.GR2 : C.GR, 'c');

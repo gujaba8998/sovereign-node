@@ -276,7 +276,7 @@ TH_DICT = {
   'FX: AUTO': 'ภาพ: อัตโนมัติ', 'FX: HIGH': 'ภาพ: สูง',
   'FX: MEDIUM': 'ภาพ: กลาง', 'FX: LOW': 'ภาพ: ประหยัด',
   'SHIELD': 'โล่', 'MAIN': 'หลัก', 'NODE': 'โหนด',
-  'V30 HASHWAR': 'V30 สงครามแฮช',
+  'V31 WORLD REIMAGINED': 'V31 สี่ดินแดนโฉมใหม่',
   'AUDIO': 'เสียง', 'SOUND ROOM': 'ห้องฟังเสียง', 'MUSIC': 'เพลง', 'EFFECTS': 'เอฟเฟกต์',
   'SCORES': 'เพลงประจำด่าน', 'FOES': 'ศัตรู', 'BOSSES': 'บอส', 'REST': 'พักระหว่างเวฟ',
   'COMBAT': 'ต่อสู้', 'BOSS FIGHT': 'สู้บอส', 'ALERT': 'เสียงเตือน', 'DEFEAT': 'ถูกกำจัด',
@@ -2010,7 +2010,7 @@ const Music = {
 
 // ---- 30_world.js
 // ============================================================================
-// WorldMap — 36x36 tile district, baked floor, facades, props, roofs, flow field
+// WorldMap — Classic and Hashwar districts, baked floor, facades, props, roofs, flow field
 // ============================================================================
 const World = {
   floor: null, decal: null, decalX: null, emis: null, props: [], boxes: [], roofs: [], puddles: [], lamps: [], signs: [],
@@ -2020,7 +2020,7 @@ const World = {
   stage: null,
   build(stage) {
     this.stage = stage || STAGES[0];
-    this.hw = HW.on; this._bg = null;
+    this.hw = HW.on; this.terrain = Terrain.plan(this.stage.id, this.hw); this.padY = this.terrain.home.y - 318; this._bg = null;
     this.PCLAMP.x1 = WORLD - 12; this.PCLAMP.y1 = WORLD - 12;
     this.layout = LAYOUTS[(HW.on ? 'hw_' : '') + this.stage.id] || null;
     const rng = mulberry32(1337);
@@ -2031,9 +2031,11 @@ const World = {
     ];
     if (this.layout && this.layout.puddles) this.puddles = this.layout.puddles;
     this.puddles = this.puddles.map(q => Object.assign({}, q, { x: q.x + OX })).concat(this.stage.id === 'sv' ? [] : [{ x: 50, y: 300, rx: 20, ry: 7 }, { x: 760, y: 380, rx: 26, ry: 8 }, { x: 300, y: 700, rx: 30, ry: 9 }, { x: 560, y: 760, rx: 22, ry: 7 }, { x: 700, y: 640, rx: 18, ry: 6 }]);
+    this.puddles = this.puddles.filter(q=>Terrain.clear(this,q.x,q.y,q.rx,q.ry));
     this.bakeFloor(rng);
     if (this.layout && this.layout.after) this.layout.after(this.floor.getContext('2d'));
     District.bake(this.floor.getContext('2d'),this.stage.id);
+    RegionArt.bake(this.floor.getContext('2d'),this.terrain);
     paintSlotPlates(this.floor.getContext('2d'));
     this.bakeFacade(rng);
     [this.decal, this.decalX] = mkCanvas(WORLD, WORLD);
@@ -2045,10 +2047,11 @@ const World = {
   zoneAt(X, y) { // floor zone by world px (absolute X → district-local x)
     const x = X - OX;
     if (y < 64) return 'facade';
+    if (y < 168 && this.stage.id !== 'us') return 'lot';
     if (y < 88) return 'walk';
     if (y < 152) return 'road';
     if (y < 168) return 'walk';
-    if (x >= 216 && x < 360 && y >= 252 && y < 376) return 'pad';
+    if (x >= 216 && x < 360 && y >= 252 + this.padY && y < 376 + this.padY) return 'pad';
     const lz = this.layout && this.layout.zone(x, y); if (lz) return lz;
     return 'lot';
   },
@@ -2060,7 +2063,8 @@ const World = {
     for (let y = 0; y < WORLD; y++) for (let X = 0; X < WORLD; X++) {
       const x = X - OX, z = this.zoneAt(X, y);
       const n = fbm(x / 22, y / 22, 3), g = hash2(x, y, 11);
-      let ci = this.layout ? this.layout.floor(z, x, y, n, g) : undefined;
+      let ci = RegionArt.surface(this.terrain,z,x,y,n,g);
+      if (ci===undefined && this.layout) ci=this.layout.floor(z,x,y,n,g);
       if (ci !== undefined) { /* country-specific ground */ } else if (z === 'road' || z === 'lot' || z === 'facade') {
         let t = 0.28 + n * 0.28 + (g - 0.5) * 0.18;
         if (z === 'lot') t -= 0.04;
@@ -2076,19 +2080,20 @@ const World = {
         ci = Pnt.rampAt(walk, t, x, y);
         if (y === 87 || y === 152) ci = C.SL6; if (y === 88 || y === 153) ci = C.K; // curbs
       } else { // node pad — steel plates + grating
-        const lx = (x - 216) % 32, ly = (y - 252) % 31;
+        const lx = (x - 216) % 32, ly = (y - 252 - this.padY) % 31;
         let t = 0.4 + n * 0.25 + (g - 0.5) * 0.1;
         if (lx === 0 || ly === 0) t = 0.02; if (lx === 1 || ly === 1) t = 0.8;
         if ((lx === 4 || lx === 27) && (ly === 4 || ly === 26)) t = 1;
         ci = Pnt.rampAt(pad, t, x, y);
-        const gx = x - 216, gy = y - 252;
+        const gx = x - 216, gy = y - 252 - this.padY;
         if (gx < 3 || gx > 140 || gy < 3 || gy > 120) ci = (((gx + gy) >> 2) & 1) ? C.BTC : C.K; // hazard edge
       }
       put(X, y, ci);
     }
     ctx.putImageData(im, 0, 0);
-    // cracks
-    for (let k = 0; k < 70; k++) {
+    // Asphalt wear belongs on the city streets.
+    const urban=this.stage.id==='us';
+    for (let k = 0; k < (urban?70:0); k++) {
       let x = rng() * WORLD, y = 70 + rng() * (WORLD - 70), a = rng() * 6.28;
       const len = 10 + rng() * 40;
       for (let i = 0; i < len; i++) {
@@ -2100,7 +2105,7 @@ const World = {
       }
     }
     // oil stains
-    for (let k = 0; k < 16; k++) {
+    for (let k = 0; k < (urban?16:0); k++) {
       const ox = rng() * WORLD, oy = 180 + rng() * 380, r = 5 + rng() * 9;
       if (this.zoneAt(ox, oy) === 'pad') continue;
       for (let y = -r; y < r; y++) for (let x = -r * 1.6; x < r * 1.6; x++) {
@@ -2109,10 +2114,10 @@ const World = {
       }
     }
     // manholes + drains
-    for (const [mx, my] of [[120, 120], [460, 126], [160, 520], [520, 260]]) {
+    if(urban) for (const [mx, my] of [[120, 120], [460, 126], [160, 520], [520, 260]]) {
       for (let y = -6; y <= 6; y++) for (let x = -8; x <= 8; x++) {
         const dd = (x * x) / 64 + (y * y) / 36; if (dd > 1) continue;
-        ctx.fillStyle = PAL[dd > 0.75 ? C.K : ((x + y) & 3) === 0 ? C.SL3 : (y < 0 ? C.SL2 : C.MID)]; ctx.fillRect(mx + x, my + y, 1, 1);
+        ctx.fillStyle = PAL[dd > 0.75 ? C.K : ((x + y) & 3) === 0 ? C.SL3 : (y < 0 ? C.SL2 : C.MID)]; ctx.fillRect(OX + mx + x, my + y, 1, 1);
       }
     }
     // puddles: dark glossy water with sheen edges
@@ -2125,17 +2130,6 @@ const World = {
         ctx.fillStyle = PAL[ci]; ctx.fillRect(p.x + x, p.y + y, 1, 1);
       }
     }
-    // side fences (drawn flat at map edges)
-    for (let y = 168; y < WORLD; y++) {
-      if (y > 280 && y < 312) continue; // west gate
-      ctx.fillStyle = PAL[(y % 4 === 0) ? C.SL5 : C.SL2]; ctx.fillRect(2, y, 3, 1);
-    }
-    for (let y = 168; y < WORLD; y++) {
-      if (y > 214 && y < 246) continue; // east gate
-      ctx.fillStyle = PAL[(y % 4 === 0) ? C.SL5 : C.SL2]; ctx.fillRect(WORLD - 5, y, 3, 1);
-    }
-    // painted ₿ stencil on pad
-    ctx.fillStyle = PAL[C.OR1];
     this.floor = c;
   },
 
@@ -2203,6 +2197,8 @@ const World = {
 
   addProp(type, x, y, spr, box, opts = {}) {
     if (!opts.abs) x += OX;
+    if (this.scattering && !['rig','shrine','landmark','post','fence','boat'].includes(type) &&
+        !Terrain.clear(this,x,y,box ? box[0]/2+3 : 6,box ? box[1]+3 : 5)) return null;
     const pr = Object.assign({ type, x, y, spr, box, flip: false, shoot: true }, opts);
     if (box) { pr.bx = x - box[0] / 2; pr.by = y - box[1]; pr.bw = box[0]; pr.bh = box[1]; this.boxes.push(pr); }
     this.props.push(pr); return pr;
@@ -2212,42 +2208,37 @@ const World = {
     const P = ATLAS.props;
     this.props = []; this.boxes = []; this.lamps = []; this.roofs = [];
     // the Bitcoin Node + racks + terminal
-    this.node = this.addProp('node', 288, 318, P.node, [38, 10], { friendly: true, nodeIdx: 0 });
+    const dy = this.padY;
+    this.node = this.addProp('node', 288, 318 + dy, P.node, [38, 10], { friendly: true, nodeIdx: 0 });
     this.nodeProps = [this.node];
     nodeSlots().slice(1).forEach((sl, i) => this.nodeProps.push(this.addProp('node', sl.x, sl.y, P.node, [38, 10], { friendly: true, nodeIdx: i + 1, off: true })));
     const st = this.stage;
-    this.addProp('rack', 246, 300, P.rack[0], [10, 4], { anim: P.rack, friendly: true });
-    this.addProp('rack', 330, 300, P.rack[1], [10, 4], { anim: P.rack, friendly: true });
-    this.addProp('rack', 246, 346, P.rack[1], [10, 4], { anim: P.rack, friendly: true });
-    this.terminal = this.addProp('terminal', 330, 348, P.terminal, [8, 4], { friendly: true });
+    this.addProp('rack', 246, 300 + dy, P.rack[0], [10, 4], { anim: P.rack, friendly: true });
+    this.addProp('rack', 330, 300 + dy, P.rack[1], [10, 4], { anim: P.rack, friendly: true });
+    this.addProp('rack', 246, 346 + dy, P.rack[1], [10, 4], { anim: P.rack, friendly: true });
+    this.terminal = this.addProp('terminal', 330, 348 + dy, P.terminal, [8, 4], { friendly: true });
     // pad barriers / sandbags (gaps at the 4 sides)
-    for (const [x, y] of [[238, 268], [338, 268], [238, 386], [338, 386]]) this.addProp('barrier', x, y, P.barrier, [32, 8], { shoot: false });
-    for (const [x, y] of [[206, 290], [206, 356], [372, 290], [372, 356]]) this.addProp('sandbags', x, y, P.sandbags, [24, 8], { shoot: false });
+    for (const [x, y] of [[238, 268], [338, 268], [238, 386], [338, 386]]) this.addProp('barrier', x, y + dy, P.barrier, [32, 8], { shoot: false });
+    for (const [x, y] of [[206, 290], [206, 356], [372, 290], [372, 356]]) this.addProp('sandbags', x, y + dy, P.sandbags, [24, 8], { shoot: false });
     // country-specific district (street props, lower lamps, shelters)
-    const lamp = (x, y, cy) => { const pr = this.addProp('lamp', x, y, cy ? P.lampC : P.lampO, [6, 4]); pr.light = { x: pr.x + 14, y: y, col: cy ? 'cy' : 'or', ph: Math.random() * 10, head: { x: pr.x + 9, y: y - 52 } }; this.lamps.push(pr); };
-    lamp(48, 162, 0); lamp(204, 162, 1); lamp(392, 162, 0); lamp(540, 162, 1); lamp(28, 260, 0);
+    Terrain.install(this); this.scattering = true;
+    const lamp = (x, y, cy) => { const pr = this.addProp('lamp', x, y, cy ? P.lampC : P.lampO, [6, 4]); if (!pr) return; pr.light = { x: pr.x + 14, y: y, col: cy ? 'cy' : 'or', ph: Math.random() * 10, head: { x: pr.x + 9, y: y - 52 } }; this.lamps.push(pr); };
+    lamp(48, 162, 0); if (st.id!=='jp') lamp(204, 162, 1); lamp(392, 162, 0); lamp(540, 162, 1); lamp(28, 260, 0);
     for (const [x, y] of [[100, 330], [470, 360]]) this.addProp('barrier', x, y, P.barrierS, [18, 8], { shoot: false });
     const lows = this.layout.props(this, P, ATLAS.stage);
     for (const [x, y, c] of lows) lamp(x, y, c);
     for (const [x, y, c] of (HW.on ? HW.decor(this, P, ATLAS.stage) : placeOuterDecor(this, P, ATLAS.stage))) lamp(x, y, c);
-    // south fence (gaps for gates)
-    for (let x = 0; x < WORLD && !this.layout.noFence; x += 32) {
-      if ((x >= 160 + OX && x < 192 + OX) || (x >= 416 + OX && x < 448 + OX)) continue;
-      this.addProp('fence', x, WORLD - 2, P.fenceS, null, { abs: true });
+    if (!this.layout.noFence) for (let x=0;x<WORLD;x+=32) {
+      if (this.gates.some(g=>g.sy>WORLD && Math.abs(g.sx-x)<32)) continue;
+      this.addProp('fence', x, WORLD - 2, P.fenceS, null, { abs:true });
     }
-    // gates: spawn outside → entry point inside
-    this.gates = [
-      { sx: -16, sy: 296, ex: 22, ey: 296 }, { sx: WORLD + 16, sy: 230, ex: WORLD - 22, ey: 230 },
-      { sx: 176 + OX, sy: WORLD + 18, ex: 176 + OX, ey: WORLD - 24 }, { sx: 432 + OX, sy: WORLD + 18, ex: 432 + OX, ey: WORLD - 24 },
-      { sx: 288 + OX, sy: 30, ex: 288 + OX, ey: 92 },
-      { sx: -16, sy: 650, ex: 22, ey: 650 }, { sx: WORLD + 16, sy: 620, ex: WORLD - 22, ey: 620 },
-    ];
-    if (HW.on) this.gates = HW.gates();
     placeStageProps(this, st);
+    this.scattering = false;
   },
 
   addRoof(x, y, w, h, H, style) {
     x += OX;
+    if (!Terrain.clear(this,x+w/2,y+(h-H)/2,w/2,(h+H)/2)) return;
     const P = ATLAS.props, p = new Pnt(w, h + 6);
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const sh = 0.75 - Math.floor(j / h * 3) / 3 * 0.35;
@@ -2306,7 +2297,7 @@ const World = {
     }
   },
   pointBlocked(x, y) {
-    for (const b of this.boxes) if (b.shoot && !b.off && x >= b.bx && x <= b.bx + b.bw && y >= b.by - 2 && y <= b.by + b.bh) return b;
+    for (const b of this.boxGridFor(x,y,x,y+2)) if (b.shoot && !b.off && x >= b.bx && x <= b.bx + b.bw && y >= b.by - 2 && y <= b.by + b.bh) return b;
     return null;
   },
   boxDist(b, x, y) { const cx = clamp(x, b.bx, b.bx + b.bw), cy = clamp(y, b.by, b.by + b.bh); return Math.hypot(x - cx, y - cy); },
@@ -2325,10 +2316,15 @@ const World = {
   // ---- BFS flow field toward the node
   buildFlow() {
     const N = MAP, blocked = new Uint8Array(N * N), dist = new Int32Array(N * N).fill(1e9);
-    for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
-      const cx = tx * TS + 8, cy = ty * TS + 8;
-      if (cy < 64 && !(tx === 17 || tx === 18)) { blocked[ty * N + tx] = 1; continue; }
-      for (const b of this.boxes) if (b.type !== 'node' && !b.off && cx > b.bx - 5 && cx < b.bx + b.bw + 5 && cy > b.by - 5 && cy < b.by + b.bh + 5) { blocked[ty * N + tx] = 1; break; }
+    // Rasterise each box once. Extra clearance at street furniture keeps heavy walkers
+    // out of slits between props and banks. Aligned terrain already occupies whole cells.
+    blocked.fill(1,0,4*N);
+    for (const b of this.boxes) {
+      if (b.type==='node' || b.off) continue;
+      const gap=b.type==='terrain'?0:12;
+      const x0=Math.max(0,Math.floor((b.bx-gap-8)/TS)+1), x1=Math.min(N,Math.ceil((b.bx+b.bw+gap-8)/TS));
+      const y0=Math.max(0,Math.floor((b.by-gap-8)/TS)+1), y1=Math.min(N,Math.ceil((b.by+b.bh+gap-8)/TS));
+      if (x1>x0) for(let y=y0;y<y1;y++) blocked.fill(1,y*N+x0,y*N+x1);
     }
     const q = [];
     for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
@@ -2343,21 +2339,59 @@ const World = {
         dist[j] = dist[i] + 1; q.push(j);
       }
     }
-    this.flow = dist; this.blocked = blocked;
+    this.flow = dist; this.blocked = blocked; this.followTile = -1;
   },
-  // desired direction for an enemy at x,y following the flow field
-  flowDir(x, y) {
-    const N = MAP, tx = clamp(Math.floor(x / TS), 0, N - 1), ty = clamp(Math.floor(y / TS), 0, N - 1);
-    const here = this.flow[ty * N + tx];
-    if (here === 0 || here >= 1e9) { const N = (this.nearNode(x, y) || { pr: this.node }).pr, nx = N.x - x, ny = N.y - 7 - y, d = Math.hypot(nx, ny) || 1; return [nx / d, ny / d]; }
-    let best = here, bx = 0, by = 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const nx = tx + dx, ny = ty + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
-      if (dx && dy && (this.blocked[ty * N + nx] || this.blocked[ny * N + tx])) continue;
-      const v = this.flow[ny * N + nx]; if (v < best) { best = v; bx = dx; by = dy; }
+  // Use the same downhill steering for ground attacks, raids and visitors.
+  flowDir(x,y,field=this.flow,target=null) {
+    const N=MAP, tx=clamp(x>>4,0,N-1), ty=clamp(y>>4,0,N-1);
+    const here=field[ty*N+tx];
+    let best=here, bx=0, by=0;
+    for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++) {
+      const nx=tx+dx, ny=ty+dy;
+      if(nx<0 || ny<0 || nx>=N || ny>=N) continue;
+      if(dx && dy && (this.blocked[ty*N+nx] || this.blocked[ny*N+tx])) continue;
+      const v=field[ny*N+nx];
+      if(v<best) { best=v; bx=dx; by=dy; }
     }
-    const txp = (tx + bx) * TS + 8 - x, typ = (ty + by) * TS + 8 - y, d = Math.hypot(txp, typ) || 1;
-    return [txp / d, typ / d];
+    let vx=(tx+bx)*TS+8-x, vy=(ty+by)*TS+8-y;
+    if(!bx && !by) {
+      const o=target || this.nearNode(x,y) || this.node;
+      vx=o.x-x; vy=o.y-y-(target?0:7);
+    }
+    const d=Math.sqrt(vx*vx+vy*vy)||1;
+    return [vx/d,vy/d];
+  },
+  // Do not lure walkers into the opposite bank. No ray test outside short chase range.
+  crosses(x,y,u,v) {
+    const n=Math.ceil(Math.max(Math.abs(u-x),Math.abs(v-y))/7);
+    for(let i=1;i<=n;i++) if(this.terrain.solid(x+(u-x)*i/n,y+(v-y)*i/n)) return true;
+    return false;
+  },
+  // Only active helpers need a route back to the operator. Reuse a single typed queue
+  // and field until the operator changes tile. Flying repair drones ignore terrain.
+  guide(o,tx,ty) {
+    const p=G.player;
+    if (!this.crosses(o.x,o.y,tx,ty)) return [tx,ty];
+    const N=MAP, goal=(p.y>>4)*N+(p.x>>4);
+    if (this.followTile!==goal) {
+      this.followTile=goal;
+      if (!this.follow || this.follow.length!==N*N) {
+        this.follow=new Int32Array(N*N); this.frontier=new Uint16Array(N*N);
+      }
+      const f=this.follow, q=this.frontier;
+      f.fill(1e9); f[goal]=0; q[0]=goal;
+      let count=1;
+      for(let i=0;i<count;i++) {
+        const a=q[i], x=a%N;
+        for(let j=0;j<4;j++) {
+          const b=a+(j===0?-N:j===1?N:j===2?-1:1);
+          if(b<0 || b>=f.length || j===2 && !x || j===3 && x===N-1 || this.blocked[b] || f[b]!==1e9) continue;
+          f[b]=f[a]+1; q[count++]=b;
+        }
+      }
+    }
+    const [dx,dy]=this.flowDir(o.x,o.y,this.follow,p);
+    return [o.x+dx*20,o.y+dy*20];
   },
 
   // ---- persistent decals
@@ -2703,9 +2737,7 @@ function placeStageProps(W, st) {
 // ---- 36_layouts.js
 'use strict';
 // ============================================================================
-// Per-country district layouts: each country gets its own ground plan for the
-// lower district (y > 168). The node pad, extra node slots, gates and landmark
-// spot are shared so balance stays comparable.
+// Per-country street furniture. Terrain supplies paths, collision and water.
 // ============================================================================
 const inEll = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1;
 
@@ -2756,21 +2788,18 @@ const LAYOUTS = {
   // Bangkok: khlong canal with a wooden bridge, night market on terracotta tiles
   th: {
     zone(x, y) {
-      if (y >= 516 && y < 540 && x < 250) return (x >= 158 && x < 196) ? 'bridge' : 'water';
       if (x >= 376 && y >= 430 && y < 566) return 'tile';
     },
     floor(z, x, y, n, g) {
       if (z === 'water') return waterPx(x, y, n, g);
-      if (z === 'bridge') { const ly = (x - 158) % 6; return ly === 0 ? C.K : Pnt.rampAt([C.BR1, C.BR2, C.OR1], 0.4 + n * 0.4 + (g - 0.5) * 0.2, x, y); }
       if (z === 'tile') { const lx = (x - 376) % 12, ly = (y - 430) % 12; if (lx === 0 || ly === 0) return C.BR1; return Pnt.rampAt([C.BR1, C.BR2, C.OR1, C.RD1], 0.35 + n * 0.35 + (((lx >> 2) + (ly >> 2)) & 1) * 0.15, x, y); }
     },
     puddles: [{ x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 }, { x: 200, y: 420, rx: 26, ry: 9 }, { x: 70, y: 300, rx: 15, ry: 6 }],
     props(W, P, A) {
-      W.addProp('water', 15, 540, null, [286, 24], { shoot: false }); W.addProp('water', 223, 540, null, [54, 24], { shoot: false });
-      W.addProp('boat', 70, 532, A.boat, null); W.addProp('boat', 226, 530, A.boat, null, { flip: true });
+      W.addProp('boat', 156, 478, A.boat, null); W.addProp('boat', 398, 476, A.boat, null, { flip:true });
       W.addRoof(152, 172, 80, 34, 30, 'bus');
-      W.addRoof(380, 438, 84, 44, 30, 'market'); W.addRoof(476, 438, 84, 44, 30, 'market'); W.addRoof(470, 504, 90, 40, 30, 'market');
-      W.addProp('cart', 404, 472, A.cart[0], [24, 8]); W.addProp('cart', 520, 472, A.cart[0], [24, 8], { flip: true }); W.addProp('cart', 500, 538, A.cart[1], [24, 8]);
+      W.addRoof(380, 554, 84, 44, 30, 'market'); W.addRoof(476, 554, 84, 44, 30, 'market');
+      W.addProp('cart', 404, 588, A.cart[0], [24, 8]); W.addProp('cart', 520, 588, A.cart[0], [24, 8], { flip: true });
       W.addProp('dumpster', 486, 214, P.dumpster, [32, 11]); W.addProp('trash', 512, 220, P.trash, null);
       for (const [x, y] of [[392, 306], [60, 470], [76, 470]]) W.addProp('crate', x, y, P.crate, [16, 9]);
       for (const [x, y] of [[248, 132], [338, 128], [80, 210]]) W.addProp('cone', x, y, P.cone, null);
@@ -2792,10 +2821,8 @@ const LAYOUTS = {
     },
     puddles: [{ x: 150, y: 230, rx: 22, ry: 8 }, { x: 300, y: 128, rx: 34, ry: 7 }, { x: 200, y: 420, rx: 26, ry: 9 }, { x: 520, y: 500, rx: 22, ry: 8 }],
     props(W, P, A) {
-      W.addProp('water', 110, 510, null, [96, 30], { shoot: false });
       for (const [x, y] of [[392, 380], [512, 380], [392, 448], [512, 448], [44, 470], [176, 470]]) W.addProp('lantern', x, y, A.lantern, [8, 4], { shoot: false });
       W.addProp('car', 120, 256, P.car, [46, 13]);
-      W.addRoof(152, 172, 80, 34, 30, 'bus');
       W.addRoof(400, 490, 96, 44, 30, 'market'); W.addProp('cart', 448, 524, A.cart[1], [24, 8]);
       for (const [x, y] of [[392, 306], [520, 470]]) W.addProp('crate', x, y, P.crate, [16, 9]);
       W.addProp('trash', 462, 222, P.trash, null);
@@ -2805,18 +2832,13 @@ const LAYOUTS = {
   // San Salvador: Bitcoin Beach — sand, surf line, thatch beach shacks
   sv: {
     zone(x, y) {
-      const shore = WORLD - 44 + Math.sin(x * 0.05) * 5;
-      if (y >= shore) return 'surf';
-      if (y >= 470 - Math.sin(x * 0.03) * 8) return 'sand';
+      return y > 430 ? 'sand' : undefined;
     },
     floor(z, x, y, n, g) {
-      const shore = WORLD - 44 + Math.sin(x * 0.05) * 5;
-      if (z === 'surf') return y < shore + 3 ? C.PALE : waterPx(x, y, n, g);
-      if (z === 'sand') { let t = 0.45 + n * 0.35 + (g - 0.5) * 0.3; if (y > shore - 8) t -= 0.25; return Pnt.rampAt([C.BR1, C.BR2, C.OR1, C.OR2], t, x, y); }
+      if (z === 'sand') return Pnt.rampAt([C.BR1, C.BR2, C.OR1, C.OR2], 0.45 + n * 0.35 + (g - 0.5) * 0.3, x, y);
     },
     puddles: [{ x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 }, { x: 200, y: 420, rx: 26, ry: 9 }],
     noFence: true,
-    after(ctx) { text(ctx, 'BITCOIN BEACH', 340 + OX, 700, C.BR1, 'c'); text(ctx, 'BITCOIN BEACH', 340 + OX, 699, C.OR3, 'c'); },
     props(W, P, A) {
       W.addProp('car', 120, 256, P.car, [46, 13]);
       W.addRoof(372, 438, 96, 44, 32, 'thatch'); W.addRoof(36, 428, 92, 40, 32, 'thatch');
@@ -2876,16 +2898,452 @@ function placeOuterDecor(W, P, A) {
   return OUTER_LAMPS;
 }
 
+// ---- 36b_terrain.js
+'use strict';
+// One plan drives the walkable footprint, floor, country cards, radar and spawn lanes.
+// All coordinates in the plans are district-local. Only the returned cells and gates are absolute.
+const Terrain = {
+  WATER: 1, GARDEN: 2, ROCK: 3, BLOCK: 4, ACROSS: 5, PIER: 6, PATH: 7, SAND: 8, STREET: 9,
+  plans: {},
+  plan(id, hw) {
+    const key = id + Number(hw);
+    if (this.plans[key]) return this.plans[key];
+    const n = hw ? HW.TILES : 52, size = n * TS, ox = size / 2 - 288, cells = new Uint8Array(n*n);
+    const nodes = hw ? HW_MAPS[id].nodes : NODE_SLOTS[id];
+    const home = nodes[0], gates = [], blocks = [], shore = new Int16Array(n);
+    const gate = (sx,sy,ex,ey,kind='edge') => gates.push({sx,sy,ex,ey,kind});
+    const west = y => gate(-16,y,24,y), east = y => gate(size+16,y,size-24,y);
+    const south = x => gate(x+ox,size+18,x+ox,size-24);
+    const north = x => gate(x+ox,30,x+ox,94);
+    const subway = (x,y) => gate(x+ox,y-13,x+ox,y+25,'metro');
+    // Intersections stay open even where the street grid meets the wider Hashwar districts.
+    const avenues = hw ? [-240,-32,168,288,448,624,816] : [-72,96,288,480,648];
+    const streets = hw ? [120,224,336,432,584,720,904,1040] : [120,224,336,432,592,736];
+    let boss;
+    if (id === 'th') {
+      west(328); east(328); south(288); south(544); north(288);
+      west(hw?936:664); east(hw?936:664); boss = 4;
+    } else if (id === 'jp') {
+      west(176); east(520); south(112); south(472); north(288);
+      west(hw?832:624); east(160); boss = 1;
+    } else if (id === 'sv') {
+      west(400); east(304); west(160); east(168); north(336);
+      gate(ox+288,size-6,ox+288,size-52,'dock'); east(hw?760:576); boss = 5;
+    } else {
+      west(432); east(224); south(avenues[1]); south(avenues[avenues.length-2]); north(288);
+      subway(144,hw?626:636); subway(634,229); boss = 5;
+    }
+    const box = (x,y,w,h) => blocks.push({x:x+ox,y,w,h});
+    if (id === 'us') {
+      for (let j=1;j<streets.length;j++) for (let i=1;i<avenues.length;i++) {
+        const left=avenues[i-1], right=avenues[i], top=streets[j-1], bottom=streets[j];
+        if (left < 380 && right > 196 && top < 410 && bottom > 242) continue;
+        if (left < 488 && right > 404 && top < 352 && bottom > 285) continue;
+        if (j===1 && i%2===0) continue;
+        const x = Math.ceil((left+34)/16)*16, y = Math.ceil((top+29)/16)*16;
+        const w = Math.floor((right-32-x)/16)*16, h = Math.floor((bottom-28-y)/16)*16;
+        if (w<32 || h<32) continue;
+        // Leave an open service alley between some of the longer buildings.
+        if (w>=112 && (i+j)%2===0) {
+          box(x,y,32,h); box(x+80,y,w-80,h);
+        } else box(x,y,w,h);
+      }
+    }
+    for (let i=0;i<n;i++) {
+      const x=i*TS+8-ox, u=(x-288)/(size/2);
+      shore[i]=Math.round((size*(0.69+0.265*u*u)+12*Math.sin(u*7))/TS)*TS;
+      for (let j=4;j<n;j++) {
+        const y=j*TS+8, dx=x-288, dy=y-home.y, ax=Math.abs(dx), ay=Math.abs(dy);
+        let z=0;
+        if (id==='th') {
+          // A continuous khlong around a bevelled island. Exactly three crossings.
+          const d = Math.max(ax-224,ay-112,(ax+ay-304)*0.75);
+          if (d>0 && d<=64) z = ay<38 ? this.ACROSS : ax<40 && dy>0 ? this.PIER : this.WATER;
+          else if (ay<38 || (ax<40 && dy>0) || Math.abs(d-95)<21) z=this.PATH;
+          if (hw && !z && (Math.abs(ax-426)<30 || Math.abs(y-924)<26 || Math.abs(y-590)<22)) z=this.PATH;
+          if (hw && y>448 && y<800 && ax>304 && ax<352) z=this.WATER;
+        } else if (id==='jp') {
+          // The stairways rotate between successive terraces. The innermost ring has axial exits.
+          const r=Math.hypot(dx,dy*1.38);
+          const inner=Math.abs(r-225), outer=Math.abs(r-350), far=Math.abs(r-490);
+          const axial=Math.min(ax,ay), diag=Math.abs(ax-ay*1.38);
+          if (inner<23 && axial>42 || outer<24 && diag>66 || hw && far<26 && axial>54 && diag>100) z=this.GARDEN;
+          else if (inner<61 || outer<61 || hw && far<60 || axial<31 || diag<40) z=this.PATH;
+          if (hw && y>687 && !z && Math.abs(Math.hypot(dx,(y-874)*1.6)-298)<30) z=this.PATH;
+          if (Math.hypot(x-110,(y-494)*2.1)<44) z=this.WATER;
+        } else if (id==='sv') {
+          const sea=shore[i], ridge=170+0.45*ax+19*Math.sin(dx/49);
+          if (y>=sea) z=ax<48 || (hw && Math.abs(y-990)<56 && ax<86) ? this.PIER : this.WATER;
+          else if (y>sea-174 || y>446+ax*.25) z=this.SAND;
+          else if (ax>104 && Math.abs(y-ridge)<42 && Math.abs(ax-228)>45 && ax<size/2-52) z=this.ROCK;
+          else if (y<ridge+90 && ax>104) z=this.PATH;
+        } else {
+          if (avenues.some(a=>Math.abs(x-a)<31) || streets.some(a=>Math.abs(y-a)<29)) z=this.STREET;
+        }
+        cells[j*n+i]=z;
+      }
+    }
+    for (const b of blocks) for (let y=b.y;y<b.y+b.h;y+=TS) for (let x=b.x;x<b.x+b.w;x+=TS) cells[y/TS*n+x/TS]=this.BLOCK;
+    // Reserve forecourts before merging solid runs. Thin decorations never determine a route.
+    const reserve=(x,y,w,h) => {
+      for(let j=Math.max(4,Math.floor((y-h)/TS));j<n && j*TS<y+h;j++)
+        for(let i=Math.max(0,Math.floor((x-w)/TS));i<n && i*TS<x+w;i++) {
+          const k=j*n+i;
+          if (cells[k] && cells[k]<=4) cells[k]=id==='us'?this.STREET:this.PATH;
+        }
+    };
+    for (const g of gates) reserve(g.ex,g.ey,32,g.kind==='metro'?78:32);
+    for (const p of nodes) {
+      reserve(p.x+ox,p.y,36,30);
+      reserve(p.x+ox,p.y+42,17,18); // operator reboot landing
+    }
+    reserve(452+ox,340,34,22);
+    if (hw) {
+      const m=HW_MAPS[id];
+      for (const [x,y] of m.rigs) reserve(x+ox,y,25,21);
+      for (const [x,y] of m.farms) reserve(x+ox,y,42,24);
+      reserve(m.shrine[0]+ox,m.shrine[1],49,20);
+    }
+    const solid=(x,y)=>{ if(x<0 || x>=size || y<0 || y>=size) return false; const v=cells[(y>>4)*n+(x>>4)]; return v>0 && v<=4; };
+    const rects=[];
+    for (let j=4;j<n;j++) {
+      let i=0;
+      while(i<n) {
+        const a=i, z=cells[j*n+i++];
+        if (!z || z>4) continue;
+        while(i<n && cells[j*n+i]===z) i++;
+        const x=a*TS,w=(i-a)*TS, y=j*TS;
+        const above=rects.find(b=>b.z===z && b.bx===x && b.bw===w && b.by+b.bh===y);
+        if (above) above.bh+=TS;
+        else rects.push({type:'terrain',z,bx:x,by:y,bw:w,bh:TS,shoot:z===this.BLOCK});
+      }
+    }
+    const offsets=(lines,origin)=>Uint16Array.from({length:size},(_,i)=>Math.min(...lines.map(a=>Math.abs(i-origin-a))));
+    const dx=id==='us'?offsets(avenues,ox):null, dy=id==='us'?offsets(streets,0):null;
+    return this.plans[key]={id,hw,dx,dy,n,size,ox,home,nodes,gates,boss,solid,cells,rects,shore,avenues,streets};
+  },
+
+  // Preserve a landing at each gate, the walkable bridge planks and all objective footprints.
+  clear(w,x,y,rx,ry) {
+    const p=w.terrain;
+    if (p.rects.some(b=>x+rx>b.bx && x-rx<b.bx+b.bw && y+ry>b.by && y-ry<b.by+b.bh)) return false;
+    if (p.id==='th' && Math.abs(y-318)<ry+40 && Math.abs(x-OX-288)>180 && Math.abs(x-OX-288)<318) return false;
+    if (p.gates.some(g=>Math.abs(x-g.ex)<rx+22 && Math.abs(y-g.ey)<ry+21)) return false;
+    if (p.nodes.some(o=>Math.abs(o.x+OX-x)<rx+30 && y+ry>o.y-22 && y-ry<o.y+54)) return false;
+    if (p.hw && HW.map.farms.some(([a,b])=>Math.abs(a+OX-x)<rx+40 && Math.abs(b-y)<ry+21)) return false;
+    if (p.hw && HW.map.rigs.some(([a,b])=>Math.abs(a+OX-x)<rx+19 && Math.abs(b-y)<ry+15)) return false;
+    return true;
+  },
+  install(w) {
+    const t=w.terrain;
+    w.gates=t.gates; w.bossGate=t.gates[t.boss];
+    w.boxes.push(...t.rects);
+  },
+};
+
+// ---- 36c_region_art.js
+'use strict';
+// V31. Paint into the existing CPU floor once. The only animated layer is a bounded
+// sample of reflections, independent of the area of the coast or number of bridges.
+const RegionArt = {
+  surface(p,z,x,y,n,g) {
+    if (z==='pad') {
+      const dx=x-288, dy=y-p.home.y+4, u=Math.abs(dx), v=Math.abs(dy);
+      if (p.id==='th') {
+        const band=md(y,7);
+        if(u>68 || v>58) return md(x+y,10)<5?C.OR2:C.BR1;
+        if(u>64 || v>54) return C.BR1;
+        return !band || !md(x+13*Math.floor(y/7),38) ? C.BR1 : band===1 ? C.SK0 : C.BR2;
+      }
+      if(p.id==='jp') {
+        const rad=Math.hypot(dx,dy*1.16);
+        if(rad>71) return g>.976?C.PNK0:C.PU0;
+        if(rad>68 || Math.abs(rad-48)<1) return C.PNK0;
+        if(rad>64 || (rad|0)%13===0) return C.PU0;
+        return Pnt.rampAt([C.MID,C.SL2,C.SL3,C.SL4],.2+n*.45,x,y);
+      }
+      if(p.id==='sv') {
+        const bevel=Math.max(u-70,v-60,u+v-107);
+        if(bevel>0) return C.GR0;
+        if(bevel>-3) return C.CY1;
+        if(bevel>-6) return C.MID;
+        const a=md(dx+Math.floor(y/10)*8,16);
+        return a===0 || !md(y,10)?C.MID:Pnt.rampAt([C.CY0,C.CY0,C.SL2,C.SL3],n*.6+g*.15,x,y);
+      }
+      return;
+    }
+    if (z==='rigpad' || z==='court' || z==='courtrim' || y<64) return;
+    const X=x+p.ox, k=(y>>4)*p.n+(X>>4), v=p.cells[k];
+    const f=n*0.54+(g-.5)*.12;
+    if (v>=1 && v<=6) return C.MID; // detailed solid/bridge pass follows the district art
+    if (p.id==='th') {
+      if (v===Terrain.PATH || z==='tile') {
+        const row=md(y,10), a=md(x+8*Math.floor(y/10),16);
+        return !a || !row ? C.BR1 : row===1 ? C.SK0 : f>.345 ? C.SK0 : C.BR2;
+      }
+      return Pnt.rampAt([C.MID,C.SL2,C.CY0,C.SL3],.2+f,x,y);
+    }
+    if (p.id==='jp') {
+      if (z==='gravel' || z==='stone') return;
+      if (v===Terrain.PATH) {
+        const r=Math.hypot(x-288,(y-p.home.y)*1.38);
+        if ((r|0)%19===0) return C.SL5;
+        if (!md(y,11) || !md(x+9*Math.floor(y/11),18)) return C.SL2;
+        return Pnt.rampAt([C.SL2,C.SL3,C.SL4,C.SL5],.16+f,x,y);
+      }
+      return g>.994 ? C.PNK0 : Pnt.rampAt([C.MID,C.PU0,C.GR0,C.GR1],.14+f,x,y);
+    }
+    if (p.id==='sv') {
+      if (v===Terrain.SAND) {
+        const depth=p.shore[X>>4]-y;
+        if (depth<12) return g<.3 ? C.SK0 : C.SK;
+        return Pnt.rampAt([C.BR2,C.SK0,C.SK,C.SK2],.24+f,x,y);
+      }
+      if (v===Terrain.PATH) return Pnt.rampAt([C.CY0,C.GR0,C.GR1],.14+f,x,y);
+      return Pnt.rampAt([C.MID,C.CY0,C.GR0,C.SK0],.12+f,x,y);
+    }
+    if (v===Terrain.STREET) {
+      const a=p.dx[X], b=p.dy[y];
+      if (a<26 && b>=22 && b<=31 && md(x,9)<5 || b<22 && a>=24 && a<=33 && md(y,9)<5) return C.SL6;
+      if (a<2 && b>38 && md(y,26)<15 || b<2 && a>36 && md(x,26)<15) return C.OR2;
+      if (a===28 && b>32 || b===26 && a>33) return C.SL5;
+      return Pnt.rampAt([C.K,C.MID,C.SL1,C.SL2],.15+f,x,y);
+    }
+    return !md(x,14)||!md(y,12) ? C.SL2 : Pnt.rampAt([C.SL2,C.SL4,C.SL5],.2+f,x,y);
+  },
+  bake(g,p) {
+    const rand=mulberry32(3100+p.n), mist=[], n=p.n, ink='#091125';
+    const box=(x,y,w,h,c)=>{ g.fillStyle=c; g.fillRect(x|0,y|0,w|0,h|0); };
+    const lamp=(x,y,c,r)=>District.lights.push({x,y,c,r});
+    const mark=(x,y,c)=>{ box(x-2,y-3,5,5,ink); box(x-1,y-3,3,3,c); box(x,y-3,1,2,'#fff8c3'); };
+    g.save();
+    for(let j=4;j<n;j++) for(let i=0;i<n;i++) {
+      const k=j*n+i,z=p.cells[k],x=i*16,y=j*16;
+      if (!z || z>6) continue;
+      const top=p.cells[k-n]!==z, bottom=p.cells[k+n]!==z, left=i>0 && p.cells[k-1]!==z, right=i<n-1 && p.cells[k+1]!==z;
+      if (z===Terrain.WATER) {
+        const sea=p.id==='sv';
+        box(x,y,16,16,sea?(y-p.shore[i]<42?'#167581':'#10445d'):'#0b374d');
+        for (let a=0;a<6;a++) box(x+rand()*10,y+rand()*15,2+rand()*5,1,['#1b8791','#126473','#0f5269'][a%3]);
+        if (top && sea) {
+          for(let u=0;u<16;u++) {
+            const h=3+Math.round(1.5*Math.sin((x+u)*.27)+rand());
+            box(x+u,y,1,h+5,'#47b3b4'); box(x+u,y,1,h,'#cff9e5');
+            if(rand()<.3) box(x+u,y+h+3,1,2,'#a2e9d8');
+          }
+        } else if (top) {
+          box(x,y,16,6,ink); box(x,y,16,2,'#ce8658'); box(x,y+3,16,1,'#6d3d38');
+          if (i%3===0) { mark(x+6,y+2,'#ff9446'); lamp(x+6,y+2,'#ff782f',18); }
+        }
+        if(bottom && j<n-1) { box(x,y+13,16,3,ink); box(x,y+14,16,1,'#cb805a'); }
+        if(left) box(x,y,2,16,sea?'#95deda':'#87513b');
+        if(right) box(x+14,y,2,16,sea?'#95deda':'#87513b');
+        if (!sea && rand()<.115) {
+          box(x+3,y+7,9,3,'#186453'); box(x+4,y+6,7,2,'#519454');
+          box(x+6,y+4,3,3,'#fc89a6'); box(x+7,y+5,1,2,'#fff4b6');
+        }
+        if(!sea || top || rand()<.08) mist.push([x+2,y+(top && sea ? 8:5+rand()*6)]);
+      } else if(z===Terrain.ACROSS || z===Terrain.PIER) {
+        const horizontal=z===Terrain.ACROSS;
+        g.save(); g.translate(x,y);
+        if(horizontal) g.transform(0,1,1,0,0,0);
+        box(0,0,16,16,'#331d27');
+        for(let a=0;a<16;a+=4) {
+          box(0,a,16,3,rand()<.5?'#a85c39':'#97482d');
+          box(0,a,16,1,'#cf8960'); box(rand()*9,a+1,5,1,'#743830');
+        }
+        for(const s of [0,1]) if(horizontal?(s?bottom:top):(s?right:left)) {
+          const u=s?13:0;
+          box(u,0,3,16,ink); box(u+1,0,1,16,'#ffc260');
+          mark(u+1,8,'#ff9833');
+        }
+        g.restore();
+      } else if(z===Terrain.GARDEN) {
+        box(x,y,16,16,'#153237');
+        for(let u=0;u<16;u+=4) {
+          const h=6+rand()*8;
+          box(x+u,y+15-h,3,h,'#276248'); box(x+u,y+15-h,1,h,'#74a359');
+          box(x+u,y+11,3,1,'#152832');
+          box(x+u,y+16-h,5,2,'#67a064');
+          if (rand()<.42) box(x+u,y+14-h,3,2,'#e885aa');
+        }
+        if(top) { box(x,y,16,3,'#193532'); box(x,y,16,1,'#8fc363'); }
+        if(bottom) {
+          box(x,y+9,16,7,'#17172e'); box(x,y+10,16,2,'#af7793');
+          box(x+1,y+12,7,3,'#4a3c5a'); box(x+10,y+12,6,3,'#594b63');
+          if (i%4===1) { mark(x+5,y+12,'#ff76a5'); lamp(x+5,y+12,'#ff5c98',16); }
+        }
+      } else if(z===Terrain.ROCK) {
+        // Foliage crowns the upper slope, the south face exposes blue basalt.
+        box(x,y,16,16,'#164539');
+        for(let a=0;a<16;a+=3) {
+          const h=2+Math.floor(rand()*5);
+          if(bottom) {
+            box(x+a,y+h,3,16-h,ink);
+            box(x+a,y+h,2,13-h,rand()<.5?'#385268':'#4f626e');
+            box(x+a,y+h,3,2,'#79968c');
+          }
+          for(let q=0;q<4;q++) {
+            const v=y+rand()*(bottom?h:13);
+            box(x+a,v,2+rand()*4,2,rand()<.5?'#286044':'#367440');
+          }
+          if(top || bottom) box(x+a,y+h-2,3,1,rand()<.5?'#84b758':'#528c43');
+        }
+        if(bottom) box(x,y+14,16,2,ink);
+      }
+    }
+    for (const b of p.rects) if (b.z===Terrain.BLOCK) {
+      const {bx:x,by:y,bw:w,bh:h}=b;
+      box(x,y,w,h,ink); box(x+2,y+2,w-4,h-5,'#2e426a');
+      box(x+2,y+1,w-4,2,'#b0e0fc'); box(x+2,y+3,2,h-8,'#5b89af');
+      const ledge=y+Math.max(6,h-Math.min(47,Math.floor(h*.6)));
+      for(let v=y+4;v<ledge-3;v+=9) {
+        box(x+5,v,w-8,1,'#1f325a');
+        for(let u=x+8;u<x+w-6;u+=14) box(u,v-1,4,1,'#738cb8');
+      }
+      box(x+2,ledge,w-4,y+h-ledge-2,'#111c36'); box(x+1,ledge,w-2,2,'#6692b6');
+      for(let a=6;a<w-6;a+=7) for(let v=ledge+4;v<y+h-4;v+=6) {
+        box(x+a,v,4,3,rand()<.52?'#243765':rand()<.5?'#ffbb66':'#54c5f9');
+      }
+      for(let a=8;a<w-16 && h>=36;a+=27) {
+        box(x+a,y+5,14,10,ink); box(x+a,y+4,13,8,'#607594');
+        for(let k=0;k<3;k++) box(x+a+2,y+5+k*2,9,1,'#293e60');
+      }
+      if (h>=64 && w>=48) {
+        const u=x+w-24;
+        box(u-2,y+6,18,18,ink); box(u,y+7,14,14,'#6c84a1');
+        box(u+2,y+9,10,10,'#273559'); box(u+5,y+12,4,4,'#9ab9da');
+        for(let a=1;a<14;a+=3) box(u+a,y+7,1,14,'#445577');
+      }
+      if(w>40 && h>=32) {
+        const sign=['#58e2f4','#fd9b55','#5289ff','#f479b3'][(x/16+y/16)%4];
+        box(x+6,ledge-1,w-14,2,sign); lamp(x+10,ledge,sign,21);
+        mark(x+w-6,y+6,'#ff5858');
+      }
+    }
+    // Handrails, stepping stones and small splashes break up long straight tile edges.
+    const center=p.size/2, home=p.home.y;
+    if(p.id==='jp') {
+      for(const s of [-1,1]) {
+        for(let j=0;j<8;j++) {
+          const v=home+s*(142+j*5);
+          box(center-31,v,62,2,'#192039'); box(center-30,v,60,1,'#9b91a5');
+        }
+        for(const u of [-34,34]) {
+          const y=home+s*163;
+          box(center+u-2,y-24,5,48,'#4d182c'); box(center+u,y-24,2,48,'#d34656');
+          for(const d of [-22,22]) { mark(center+u,y+d,'#ff76b4'); lamp(center+u,y+d,'#f53880',16); }
+        }
+      }
+      for(let i=0;i<88;i++) {
+        const a=rand()*6.28,r=rand()*315+76;
+        const x=center+Math.cos(a)*r, y=home+.73*Math.sin(a)*r;
+        box(x,y,2,1,'#ec91ac'); box(x+2,y-1,1,1,'#bd668c');
+      }
+    } else if(p.id==='th') {
+      // Paired lanterns bracket the three landings.
+      for(const [u,v] of [[-256,2],[256,2],[0,146]]) {
+        for(const a of [-1,1]) for(const b of [-1,1]) {
+          const x=center+u+a*29,y=home+v+b*29;
+          box(x-3,y-8,7,10,ink); box(x-2,y-6,5,6,'#ed6731');
+          mark(x,y-4,'#ffd45c'); lamp(x,y-4,'#ff7020',22);
+        }
+      }
+    } else if(p.id==='sv') {
+      for(let i=0;i<p.n;i++) {
+        const x=16*i,y=p.shore[i];
+        if(Math.abs(x-center)<52) continue;
+        for(let u=0;u<16;u++) {
+          const v=y-1-Math.floor(2*Math.sin((x+u)/8)+rand()*3);
+          box(x+u,v,1,2,'#d1af88');
+          if(rand()<.45) box(x+u,v+4,1,1,'#fff9d0');
+        }
+        for(let a=0;a<10;a++) {
+          const u=x+rand()*14,v=y-22-rand()*107;
+          box(u,v,2,1,rand()<.45?'#875033':'#f3cf99');
+        }
+      }
+      for(const d of [-1,1]) for(let y=p.shore[n/2]+20;y<p.size-10;y+=54) {
+        const x=center+43*d;
+        mark(x,y,'#77ffe4'); lamp(x,y,'#28fff6',20);
+      }
+    }
+    // Arrival markings face inwards. The two subway stairwells are actual entrances.
+    for(const gate of p.gates) {
+      const {sx,sy,ex,ey,kind}=gate;
+      if (kind==='metro') {
+        box(sx-27,sy-12,54,29,ink);
+        for(let a=0;a<6;a++) box(sx-21,sy-4+a*3,42,2,a<3?'#304263':'#6785a7');
+        box(sx-27,sy-14,54,3,'#5de5cb');
+        for(const u of [-25,25]) { box(sx+u-1,sy-10,3,26,'#368b87'); mark(sx+u,sy-11,'#63ffe3'); }
+      }
+      g.save(); g.translate(ex,ey); g.rotate(Math.atan2(ey-sy,ex-sx));
+      for(const d of [-8,0]) for(let u=-6;u<=6;u++) {
+        box(d-Math.abs(u),u,4,1,ink);
+        box(d-Math.abs(u)+1,u,2,1,gate===p.gates[p.boss]?'#ff637d':'#fcba5f');
+      }
+      g.restore();
+    }
+    g.restore(); this.mist=mist;
+  },
+  // Rasterise only the tiny route diagrams in the selector. Never build eight full floors.
+  chart(p,preview=false) {
+    const key=preview?'card':'radar';
+    if (p[key]) return p[key];
+    const [c,g]=mkCanvas(60,60), k=60/p.size;
+    const colors={
+      th:['#405064','#0d1b37','#d39056'], jp:['#664259','#142333','#a48a9c'],
+      sv:['#336659','#103753','#63aba8'], us:['#425274','#0a162e','#7792b5']
+    }[p.id];
+    for(let y=0;y<60;y++) for(let x=0;x<60;x++) {
+      const z=p.cells[Math.floor(y*p.n/60)*p.n+Math.floor(x*p.n/60)];
+      g.fillStyle=y<64*k?'#17233a':z===1?'#066480':z>=2 && z<=4?colors[1]:
+        z===5 || z===6?'#ffba58':z===8?'#c49469':z>=7?colors[2]:colors[0];
+      g.fillRect(x,y,1,1);
+    }
+    const pin=(x,y,r,col)=>{
+      const u=clamp(Math.round(k*x-r/2),0,60-r), v=clamp(Math.round(k*y-r/2),0,60-r);
+      g.fillStyle='#08111d'; g.fillRect(u-1,v-1,r+2,r+2);
+      g.fillStyle=col; g.fillRect(u,v,r,r);
+    };
+    for(const gate of p.gates) pin(gate.ex,gate.ey,2,gate===p.gates[p.boss]?'#ff586e':'#ffba62');
+    if(preview) {
+      if(p.hw) for(const [x,y] of HW_MAPS[p.id].rigs) pin(x+p.ox,y,2,'#f7c653');
+      for(const o of p.nodes) pin(o.x+p.ox,o.y,o.cost?2:4,o.cost?'#cef4ff':'#20f9fb');
+    }
+    p[key]=c; return c;
+  },
+  shimmer(g,p,cx,cy,t,tier) {
+    const m=this.mist;
+    if (!m || !m.length) return;
+    const count=Math.min(m.length,[36,100,220][tier]);
+    g.fillStyle='#b6f8ff';
+    for(let i=0;i<count;i++) {
+      const pt=m[Math.floor(i*m.length/count)],x=pt[0]-cx,y=pt[1]-cy;
+      if (x<0 || y<0 || x>VW || y>VH) continue;
+      g.globalAlpha=.45+.32*Math.sin(t*3+i);
+      g.fillRect(x,Math.round(y+1.8*Math.sin(t*2+i)),p.id==='sv'?9:5,1);
+    }
+    g.globalAlpha=1;
+  },
+};
+
 // ---- 37_nodes.js
 // ============================================================================
 // Multi-node network — main node + 2 buildable slots; destroyed nodes rebuild
 // ============================================================================
-const NODE_SLOTS = [{ x: 288, y: 318, cost: 0 }, { x: 112, y: 378, cost: 200 }, { x: 288, y: 488, cost: 300 }, { x: -30, y: 440, cost: 250 }, { x: 634, y: 430, cost: 250 }];
+const classicPlates = (y,...extra) => [[288,y],...extra].map(([x,y],i)=>({x,y,cost:[0,200,300,250,250][i]}));
+const NODE_SLOTS = {
+  th: classicPlates(318,[114,380],[288,602],[-56,392],[632,400]),
+  jp: classicPlates(350,[112,250],[456,226],[288,562],[32,610]),
+  sv: classicPlates(286,[96,390],[462,416],[-32,572],[612,570]),
+  us: classicPlates(334,[96,224],[288,592],[96,432],[592,432]),
+};
 // each run the extra plates are dealt a zone: shelter = storm-proof, danger = storms hit it more and 2.2x harder
 const ZONES = { shelter: { w: 0, dmg: 0, col: C.CY2, edge: C.CY, label: 'SHELTER' }, normal: { w: 1, dmg: 1 }, danger: { w: 3, dmg: 2.2, col: C.RD2, edge: C.RD, label: 'DANGER' } };
 const REBUILD_COST = { main: 180, extra: 120 };
 
-const nodeSlots = () => HW.on ? HW.map.nodes : NODE_SLOTS;
+const nodeSlots = () => HW.on ? HW.map.nodes : NODE_SLOTS[World.stage.id];
 
 function paintSlotPlates(ctx) {
   for (const sl of nodeSlots().slice(1)) {
@@ -3227,7 +3685,7 @@ function updateLiquidator(e, dt) {
   const nd = World.distToNode(e.x, e.y);
   if ((alive && pd < 30) || nd < 26) { e.state = 'slam'; e.st = 0.6; Audio.foe(e,'liquidator',true,1.28); return; }
   // hunt the player when near, else wade toward the node
-  if (alive && pd < 150) { enemyMove(e, p.x, p.y, e.spd * (e.elite ? 1.25 : 1), dt); }
+  if (alive && pd < 150 && !World.crosses(e.x,e.y,p.x,p.y)) { enemyMove(e, p.x, p.y, e.spd * (e.elite ? 1.25 : 1), dt); }
   else { const [fx, fy] = World.flowDir(e.x, e.y); e.x += fx * e.spd * dt; e.y += fy * e.spd * dt; if (Math.abs(fx) > 0.2) e.flip = fx < 0; }
   if (Math.random() < dt * 6) FX.part({ x: e.x + rnd(-8, 8), y: e.y, z: 2, vx: rnd(-15, 15), vy: rnd(-8, 8), vz: rnd(10, 30), g: 120, life: 0.4, max: 0.4, col: C.CY1, drag: 0.95 });
 }
@@ -3512,7 +3970,7 @@ function updateEnemy(e, dt) {
     if (!stunned) {
       const spd = e.spd * (e.elite ? 1 : 1);
       if (!e.entered) enemyMove(e, e.entry.x, e.entry.y, spd, dt);
-      else if (alive && pd < 64) { enemyMove(e, p.x, p.y, spd * 1.1, dt); if (pd < e.r + p.r + 3 && e.atk <= 0) { hurtPlayer(p, e.elite ? 11 : 7, (p.x - e.x) / pd, (p.y - e.y) / pd); e.atk = 0.8; } }
+      else if (alive && pd < 64 && !World.crosses(e.x,e.y,p.x,p.y)) { enemyMove(e, p.x, p.y, spd * 1.1, dt); if (pd < e.r + p.r + 3 && e.atk <= 0) { hurtPlayer(p, e.elite ? 11 : 7, (p.x - e.x) / pd, (p.y - e.y) / pd); e.atk = 0.8; } }
       else if (e.raid && HW.raid(e, spd, dt)) { /* raiders go for the mining rigs */ }
       else {
         const nd = World.distToNode(e.x, e.y);
@@ -3548,7 +4006,7 @@ function updateEnemy(e, dt) {
     }
   } else if (e.type === 'enforcer') {
     const nd = World.distToNode(e.x, e.y);
-    const chaseP = alive && pd < 54;
+    const chaseP = alive && pd < 54 && !World.crosses(e.x,e.y,p.x,p.y);
     if (e.state === 'walk') {
       if (!stunned) {
         if (!e.entered) enemyMove(e, e.entry.x, e.entry.y, e.spd * 1.4, dt);
@@ -3655,6 +4113,19 @@ function chainArc(src, dmg, n, violet = false) {
 function dropPickup(type, x, y, val = 1) {
   // merge XP into a nearby shard once the floor gets crowded (fewer things to draw and light)
   if (type === 'xp' && G.picks.length > 50) { for (const k of G.picks) if (k.type === 'xp' && k.life > 5 && Math.abs(k.x - x) < 28 && Math.abs(k.y - y) < 28) { k.val += val; return; } }
+  // A flyer can die over deep water or a roof. Land its loot on the closest reachable bank.
+  if (World.terrain.solid(x,y)) {
+    const i=clamp(x>>4,0,MAP-1), j=clamp(y>>4,4,MAP-1);
+    let best=Infinity, bx=x, by=y;
+    for(let r=1;r<MAP && best===Infinity;r++) {
+      for(let v=Math.max(4,j-r);v<=Math.min(MAP-1,j+r);v++) for(let u=Math.max(0,i-r);u<=Math.min(MAP-1,i+r);u++) {
+        if (Math.max(Math.abs(v-j),Math.abs(u-i))!==r || World.flow[v*MAP+u]>=1e9) continue;
+        const d=dist2(x,y,u*TS+8,v*TS+8);
+        if (d<best) { best=d; bx=u*TS+8; by=v*TS+8; }
+      }
+    }
+    x=bx; y=by;
+  }
   const a = rnd(0, Math.PI * 2), s = rnd(20, 60);
   G.picks.push({ type, x, y, z: 8, vx: Math.cos(a) * s * (type === 'xp' ? 0.4 : 1), vy: Math.sin(a) * s * 0.7 * (type === 'xp' ? 0.4 : 1), vz: rnd(50, 90), val, t: 0, life: type === 'coin' ? 40 : type === 'xp' ? 60 : 30 });
 }
@@ -3901,6 +4372,7 @@ function updateTum(dt) {
   let tx, ty, spd = 80;
   if (T.state === 'leave') { tx = T.gate.sx; ty = T.gate.sy; }
   else { const a = G.t * 0.6; tx = p.x + Math.cos(a) * 26; ty = p.y + 12 + Math.sin(a) * 10; }
+  if (T.state !== 'leave') [tx,ty]=World.guide(T,tx,ty);
   const dx = tx - T.x, dy = ty - T.y, d = Math.hypot(dx, dy);
   T.moving = d > 6;
   if (T.moving) { const s = Math.min(d, spd * dt) / d; T.x += dx * s; T.y += dy * s; T.flip = dx < 0; if (T.state !== 'leave') { World.collideCircle(T, 5); } }
@@ -4121,6 +4593,7 @@ function updateCrew(dt) {
     target = nearestEnemy(K.x, K.y, 200, e => (e.type === 'scam' || e.type === 'hacker') ? 0.35 : e.boss ? 2.5 : 1);
     if (target) { tx = target.x; ty = target.y; } else { const a = G.t * 1.4; tx = p.x + Math.cos(a) * 22; ty = p.y + 8 + Math.sin(a) * 9; }
   } else { const a = G.t * 0.5 + (K.id === 'ped' ? Math.PI : 0); tx = p.x + Math.cos(a) * 28; ty = p.y + 12 + Math.sin(a) * 10; }
+  if (K.state !== 'leave') [tx,ty]=World.guide(K,tx,ty);
   const dx = tx - K.x, dy = ty - K.y, d = Math.hypot(dx, dy);
   K.moving = d > 6;
   if (K.moving) { const s = Math.min(d, spd * dt) / d; K.x += dx * s; K.y += dy * s; K.flip = dx < 0; if (K.state !== 'leave') World.collideCircle(K, 5); }
@@ -4952,7 +5425,7 @@ function wantsPlayer(e, pd, R) { const p = G.player; return p.dead <= 0 && pd < 
 function scamHopTarget(e, pd) {
   const p = G.player;
   if (!e.entered) return [e.entry.x - e.x, e.entry.y - e.y];
-  if (wantsPlayer(e, pd, 80)) return [p.x - e.x, p.y - e.y];
+  if (wantsPlayer(e, pd, 80) && !World.crosses(e.x,e.y,p.x,p.y)) return [p.x - e.x, p.y - e.y];
   return World.flowDir(e.x, e.y);
 }
 function updateEnemy2(e, dt) {
@@ -5633,8 +6106,16 @@ function touchMove() { if (!Touch.joy) return [0, 0]; const dx = Touch.joy.x - T
 // auto-aim target for touch play
 function touchAim(p) {
   let best = null, bd = 200 * 200;
-  for (const e of G.enemies) { if (e.dead || !e.entered) continue; const ey = e.y - (e.hb ? 22 : e.type === 'drone' ? e.z * 0.6 : 6); const d = dist2(p.x, p.y, e.x, ey); if (d < bd) { bd = d; best = e; } }
-  if (G.boss && G.boss.entered && !G.boss.dead && !best) best = G.boss;
+  // Don't waste auto-fire on the other side of a city block. Water and garden banks
+  // still allow crossfire. Only test the ray for candidates closer than the best so far.
+  const city=World.stage.id==='us';
+  for (const e of G.enemies) {
+    if (e.dead || !e.entered) continue;
+    const ey=e.y-(e.hb?22:e.type==='drone'?e.z*.6:6), d=dist2(p.x,p.y,e.x,ey);
+    if (d<bd && !(city && World.crosses(p.x,p.y,e.x,e.y))) { bd=d; best=e; }
+  }
+  if (G.boss && G.boss.entered && !G.boss.dead && !best &&
+      !(city && World.crosses(p.x,p.y,G.boss.x,G.boss.y))) best=G.boss;
   return best;
 }
 function drawTouchUI(ctx, t) {
@@ -5723,9 +6204,9 @@ function drawStages(ctx, t) {
     const wx = r.x + 4, wy = r.y + 4, ww = r.w - 8, wh = 96;
     ctx.drawImage(stageSky(i, ww, wh), wx, wy);
     for (let k = 0; k < 12; k++) { ctx.fillStyle = PAL[(k + Math.floor(t * 2)) % 5 ? C.SL5 : C.WHITE]; ctx.fillRect(wx + (k * 37 + i * 11) % ww, wy + (k * 23) % 40, 1, 1); }
-    const L=ATLAS.stage[st.landmark], scale=Math.min(1,(wh-7)/L.h);
+    const L=ATLAS.stage[st.landmark], scale=Math.min(1,(wh-24)/L.h,(ww*.48)/L.w);
     const lw=Math.round(L.w*scale), lh=Math.round(L.h*scale);
-    const lx=wx+Math.round((ww-lw)/2), ly=wy+wh-lh-2;
+    const lx=wx+Math.round((ww*.46-lw)/2), ly=wy+wh-lh-2;
     ctx.save(); ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip();
     ctx.fillStyle = PAL[C.SL1]; ctx.fillRect(wx, wy + wh - 4, ww, 4);
     ctx.save(); ctx.globalCompositeOperation='lighter';
@@ -5737,6 +6218,10 @@ function drawStages(ctx, t) {
     if (st.weather === 'snow') for (let k = 0; k < 24; k++) { ctx.fillStyle = PAL[C.WHITE]; ctx.fillRect(wx + ((k * 31 + Math.sin(t + k) * 3) % ww + ww) % ww, wy + ((k * 13 + t * 18) % wh), 1, 1); }
     if (st.weather === 'embers') for (let k = 0; k < 14; k++) { ctx.fillStyle = PAL[k % 2 ? C.OR2 : C.BTC]; ctx.fillRect(wx + (k * 23) % ww, wy + wh - ((k * 19 + t * 16) % wh), 1, 1); }
     if (st.weather === 'rain') for (let k = 0; k < 20; k++) { ctx.fillStyle = PAL[C.SL5]; const x = wx + (k * 27) % ww, y = wy + ((k * 31 + t * 160) % wh); ctx.fillRect(x, y, 1, 3); }
+    const side=Math.min(60,Math.floor(ww*.56)), mx=wx+ww-side-2, my=wy+wh-side-6;
+    D.rect(ctx,mx-2,my-2,side+4,side+4,on?D.orange:D.edge);
+    D.rect(ctx,mx-1,my-1,side+2,side+2,D.base);
+    ctx.drawImage(RegionArt.chart(Terrain.plan(st.id,HW.want),true),mx,my,side,side);
     ctx.restore();
     ctx.fillStyle = PAL[on ? C.OR2 : C.SL3]; ctx.fillRect(wx, wy + wh, ww, 1);
     const cx=r.x+r.w/2, y=r.y, pad=r.x+7, end=r.x+r.w-7;
@@ -7031,7 +7516,7 @@ const District = {
       g.globalAlpha = 1;
     }
     plaza(80,276,128,70); plaza(400,286,112,60);
-    if (id!=='us') plaza(224,397,128,60);
+    if (id==='sv') plaza(224,397+World.padY,128,60);
     for (const a of [-108,586]) { plaza(a,490,96,80); plaza(a,176,96,60); }
     if (id!=='sv') { plaza(64,628,160,70); plaza(368,618,144,80); }
     // Local emblems set in the paving south of the node.
@@ -7060,12 +7545,13 @@ const District = {
       }
       g.globalAlpha = 1;
     };
-    seal(id==='us'?323:288,426); seal(-60,538); seal(634,538);
+    if (id==='us' || id==='sv') seal(id==='us'?323:288,426+World.padY); seal(-60,538); seal(634,538);
     if (id!=='sv') { seal(144,663); seal(440,658); }
     // An enamel border and matching corner inlays on the four server bays.
+    g.save(); g.translate(0,World.padY);
     g.globalAlpha = 0.25;
-    box(219,255,138,118,tile);
-    for (const s of [-1,1]) for (const d of [-1,1]) {
+    if(id==='us') box(219,255,138,118,tile);
+    if(id==='us' || id==='th') for (const s of [-1,1]) for (const d of [-1,1]) {
       const x=288+s*65, y=314+d*54;
       for (let j=0;j<2;j++) {
         line(x-s*j*3,y-d*j*3,x-s*30,y-d*j*3,gold);
@@ -7082,8 +7568,9 @@ const District = {
     for (const x of [216,358]) for (const y of [269,334]) {
       box(x,y,2,24,tile); box(x,y+3,1,16,gold);
       box(x-1,y,4,2,gold); box(x-1,y+23,4,2,gold);
-      lamp(x,y+12,light,15);
+      lamp(x,y+12+World.padY,light,15);
     }
+    g.restore();
     const ink = '#10122a';
     function bulb(x,y) {
       if (id==='th' || id==='jp') {
@@ -7240,7 +7727,8 @@ const District = {
     }
     // Frame the original landmark and repeat the materials out by the side gates.
     for (const [x,y] of [[144,336],[-60,228],[634,229],[136,642],[445,626]].concat(HW.on ? HW.map.pavilions : [])) {
-      if (id==='sv' && y>600) continue;
+      if ((id==='sv' && y>600) || World.terrain.solid(x+OX,y)) continue;
+      if (id==='us' && (x===634 || x===136)) continue; // active subway entrances are painted with the plan
       oval(x,y,53,7,'#0b1026');
       if (id==='th') pavilion(x,y);
       if (id==='jp') {
@@ -7268,13 +7756,7 @@ const District = {
     }
     // Docks, garden, beach and snow banks.
     if (id==='th') {
-      for (let i=0;i<42;i++) {
-        const u=Math.floor(rng()*369)-123;
-        if (u>136 && u<201) continue;
-        oval(u,518+rng()*19,4,2,'#177363');
-        if (i%3===0) oval(u,520+rng()*15,2,1,'#ffa0b2');
-      }
-      festoon(390,389,160,6); festoon(72,503,80,5);
+      festoon(386,545,150,8);
     } else if (id==='jp') {
       sakura(32,497,-1); sakura(186,510,1);
       leaves(539,445,17,6,true); festoon(400,444,96,4);
@@ -7309,20 +7791,7 @@ const District = {
       }
       g.restore();
     }
-    if ((id==='sv' && cy+VH>764) || (id==='th' && cy+VH>515 && cy<540) ||
-        (id==='jp' && cy+VH>473 && cy<515)) {
-      const sea = id==='sv', pond = id==='jp', n = [14,36,70][tier];
-      g.fillStyle = '#b6f8ff';
-      for (let i=0;i<n;i++) {
-        const x = sea ? Math.round(cx+VW*(i/n)) : OX+(pond ? 72+(i*53)%76 : -118+(i*53)%356);
-        if (!sea && !pond && x>=OX+150 && x<OX+198) continue;
-        const shore = WORLD-44+5*Math.sin((x-OX)*0.05);
-        const y = sea ? shore+3*Math.sin(t*2+i*0.09)+i%3 : (pond ? 485+i%16 : 518+i%18);
-        g.globalAlpha = 0.48+0.38*Math.sin(i*3+t*3);
-        g.fillRect(x,Math.round(y),sea?12:4,1);
-      }
-      g.globalAlpha = 1;
-    }
+    RegionArt.shimmer(g,World.terrain,cx,cy,t,tier);
   },
   luminance(g,cx,cy,t) {
     const night = 1-DAYLIFT, tier = Visual.level;
@@ -7671,7 +8140,7 @@ const Deck = {
     g.drawImage(LOGO,m-Math.floor(LOGO.width/2),55);
     this.rect(g,m-101,94,202,16,'#091228');
     this.type(g,'A CYPHERPUNK NODE DEFENSE',m,102,10,this.cyan,'center',198);
-    this.type(g,'V30 HASHWAR',m,44,9,this.orange,'center');
+    this.type(g,'V31 WORLD REIMAGINED',m,44,9,this.orange,'center');
     g.save(); g.globalCompositeOperation='lighter';
     Visual.glow(g,m,194,'#17cfec',89,0.58,30); g.restore();
     for(let i=0;i<4;i++) {
@@ -8719,32 +9188,32 @@ const CrewFX = {
 // ============================================================================
 // district-local coordinates (x -288..864, y 88..1152)
 // Every country has 5 nodes and 10 rigs, each rig within HW.RANGE of a node plate; only the plan differs.
-const hwNodes = (...a) => [[288, 318, 0], ...a].map(([x, y, cost]) => ({ x, y, cost }));
+const hwNodes = (id,...a) => [[288, NODE_SLOTS[id][0].y, 0], ...a].map(([x, y, cost]) => ({ x, y, cost }));
 const HW_MAPS = {
   // Bangkok: two rings around the khlong
   th: {
-    nodes: hwNodes([-130, 430, 120], [700, 430, 120], [70, 870, 160], [520, 870, 160]),
+    nodes: hwNodes('th', [-130, 430, 120], [700, 430, 120], [70, 870, 160], [520, 870, 160]),
     rigs: [[414, 216], [104, 214], [-200, 250], [-214, 600], [778, 250], [778, 610], [-90, 985], [196, 985], [414, 1010], [690, 985]],
     farms: [[-215, 790], [790, 790], [296, 1085], [-225, 120], [800, 130]], shrine: [288, 690],
     pavilions: [[-215, 890], [790, 890], [296, 905], [-215, 420], [800, 420]],
   },
   // Tokyo: a winding garden path, plates staggered down the map
   jp: {
-    nodes: hwNodes([-140, 380, 120], [690, 560, 120], [150, 700, 160], [470, 930, 160]),
+    nodes: hwNodes('jp', [-140, 380, 120], [690, 560, 120], [150, 700, 160], [470, 930, 160]),
     rigs: [[414, 216], [104, 214], [-210, 230], [-220, 520], [-20, 560], [780, 420], [790, 700], [40, 830], [600, 1040], [370, 1040]],
     farms: [[-215, 790], [790, 880], [160, 1085], [-225, 120], [800, 130]], shrine: [280, 870],
     pavilions: [[-215, 900], [790, 1010], [230, 1040], [-215, 660], [790, 300]],
   },
   // San Salvador: everything strung out along the beach
   sv: {
-    nodes: hwNodes([-150, 400, 120], [710, 400, 120], [20, 760, 160], [560, 760, 160]),
-    rigs: [[414, 216], [104, 214], [-215, 240], [-230, 560], [790, 240], [800, 560], [-90, 900], [170, 880], [430, 900], [690, 900]],
-    farms: [[-215, 780], [800, 780], [290, 810], [-225, 120], [800, 130]], shrine: [290, 990],
+    nodes: hwNodes('sv', [-150, 400, 120], [710, 400, 120], [20, 760, 160], [560, 760, 160]),
+    rigs: [[414, 216], [104, 214], [-215, 240], [-230, 560], [790, 240], [800, 560], [-90, 844], [170, 720], [430, 720], [690, 844]],
+    farms: [[-215, 780], [800, 780], [290, 744], [-225, 120], [800, 130]], shrine: [288, 990],
     pavilions: [[-215, 420], [800, 420]],
   },
   // New York: city blocks, plates pulled apart to opposite corners
   us: {
-    nodes: hwNodes([-150, 560, 120], [720, 360, 120], [120, 930, 160], [660, 900, 160]),
+    nodes: hwNodes('us', [-150, 560, 120], [720, 360, 120], [120, 930, 160], [660, 900, 160]),
     rigs: [[414, 216], [104, 214], [-220, 370], [-230, 700], [0, 620], [790, 210], [800, 500], [10, 1040], [250, 1030], [720, 1030]],
     farms: [[-215, 900], [800, 700], [450, 1080], [-225, 120], [800, 130]], shrine: [370, 720],
     pavilions: [[-215, 1010], [790, 620], [440, 940]],
@@ -8798,15 +9267,6 @@ const HW = {
   get map() { return HW_MAPS[World.stage.id]; },
   bestKey(id) { return id === 'th' ? 'hw' : 'hw_' + id; }, // Thailand keeps the key it shipped with
   wins() { const d = Meta.d; if (!d.hwWins) d.hwWins = d.hwWin ? { th: true } : {}; return d.hwWins; },
-  gates() {
-    const L = OX, S = WORLD;
-    return [
-      { sx: -16, sy: 296, ex: 22, ey: 296 }, { sx: S + 16, sy: 230, ex: S - 22, ey: 230 },
-      { sx: 176 + L, sy: S + 18, ex: 176 + L, ey: S - 24 }, { sx: 432 + L, sy: S + 18, ex: 432 + L, ey: S - 24 },
-      { sx: 288 + L, sy: 30, ex: 288 + L, ey: 92 }, // index 4 must stay the top gate (bosses)
-      { sx: -16, sy: 760, ex: 22, ey: 760 }, { sx: S + 16, sy: 760, ex: S - 22, ey: 760 },
-    ];
-  },
   decor(W, P, A) {
     const M = this.map;
     this.rigProps = M.rigs.map(([x, y]) => W.addProp('rig', x, y, ATLAS.hw.rig.broken[0], [22, 7], { shoot: false, friendly: true, animRate: 6 }));
@@ -8830,8 +9290,6 @@ const HW = {
     return lamps;
   },
   decorTh(W, P, A) {
-    // canal collision: the classic district only covers the middle of this longer canal
-    W.addProp('water', -180, 540, null, [216, 24], { shoot: false }); W.addProp('water', -78, 540, null, [16, 24], { shoot: false });
     for (const [x, y] of [[-240, 340], [660, 300], [840, 700], [-250, 1040], [600, 1090]]) W.addProp('car', x, y, A.tuktuk, [34, 10], { flip: x > 300 });
     for (const [x, y] of [[-160, 690], [730, 700], [380, 840], [10, 1060]]) W.addProp('cart', x, y, A.cart[0], [24, 8]);
     for (const [x, y] of [[-230, 480], [830, 500], [180, 800], [610, 960], [-10, 660], [560, 680], [320, 1000]]) W.addProp('crate', x, y, P.crate, [16, 9]);
@@ -9084,15 +9542,10 @@ const HW = {
       if (r.hp <= 0) { this.lose(r); e.dead = true; } // the raider stays to run it, so one pack cannot roll up the whole map
       return true;
     }
-    const N = MAP, F = this.flow, tx = clamp(Math.floor(e.x / TS), 0, N - 1), ty = clamp(Math.floor(e.y / TS), 0, N - 1), here = F[ty * N + tx];
-    if (here === 0 || here >= 1e9) { enemyMove(e, r.x, r.y, spd, dt); return true; }
-    let best = here, bx = 0, by = 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const nx = tx + dx, ny = ty + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
-      if (dx && dy && (World.blocked[ty * N + nx] || World.blocked[ny * N + tx])) continue;
-      if (F[ny * N + nx] < best) { best = F[ny * N + nx]; bx = dx; by = dy; }
-    }
-    enemyMove(e, (tx + bx) * TS + 8, (ty + by) * TS + 8, spd, dt); return true;
+    const [vx,vy]=World.flowDir(e.x,e.y,this.flow,r);
+    e.x+=vx*spd*dt; e.y+=vy*spd*dt;
+    if (Math.abs(vx)>.2) e.flip=vx<0;
+    return true;
   },
 
   // ---- statue: walk up to it and every node re-verifies its chain
@@ -9164,20 +9617,20 @@ const HW = {
     const q = Math.min(Math.abs(rx / (dx || 1e-6)), Math.abs(ry / (dy || 1e-6))), x = VW / 2 + dx * q, y = Math.max(74, VH / 2 + 4 + dy * q);
     for (const [z, c] of [[s + 2, C.K], [s, col]]) { g.fillStyle = PAL[c]; tri(g, x + dx * z, y + dy * z, x - dx * z - dy * z * 0.8, y - dy * z + dx * z * 0.8, x - dx * z + dy * z * 0.8, y - dy * z - dx * z * 0.8); }
   },
-  mapArt() { // the floor shrunk once per build
-    if (this._mapFor === World.floor) return this._map;
-    const [c, x] = mkCanvas(60, 60); x.imageSmoothingEnabled = true; x.drawImage(dayFloor(), 0, 0, 60, 60); this._map = c; this._mapFor = World.floor; return c;
-  },
   minimap(g, t, cx, cy) {
     const X = 7, Y = 77, k = 60 / WORLD, blink = Math.floor(t * 4) % 2;
-    HUD.frame(g, 5, 75, 64, 64, Deck.cyan); g.drawImage(this.mapArt(), X, Y);
+    HUD.frame(g, 5, 75, 64, 64, Deck.cyan); g.drawImage(RegionArt.chart(World.terrain), X, Y);
     const dot = (o, s, c) => { g.fillStyle = PAL[c]; g.fillRect(Math.round(X + o.x * k - s / 2), Math.round(Y + o.y * k - s / 2), s, s); };
     for (const e of G.enemies) if (e.type !== 'farm') dot(e, 1, C.RD2);
-    for (const r of this.rigs) dot(r, 3, r.state === 'ours' ? (r.hit < 1 && blink ? C.WHITE : C.BTC) : r.state === 'foe' ? C.RD : C.CY1);
+    if (this.on) for (const r of this.rigs) dot(r, 3, r.state === 'ours' ? (r.hit < 1 && blink ? C.WHITE : C.BTC) : r.state === 'foe' ? C.RD : C.CY1);
     for (const n of G.nodes) { dot(n, 5, C.K); dot(n, 4, n.state === 'alive' ? (n.lastHit < 1 && blink ? C.RD2 : C.CY2) : n.state === 'dead' ? C.RD1 : C.SL4); }
-    dot(World.shrine, 3, C.OR3); if (this.farm && !this.farm.dead) dot(this.farm, 5, blink ? C.RD2 : C.RD);
+    if(this.on) {
+      dot(World.shrine, 3, C.OR3);
+      if (this.farm && !this.farm.dead) dot(this.farm, 5, blink ? C.RD2 : C.RD);
+    }
+    if(G.boss && !G.boss.dead) dot(G.boss,4,blink?C.OR2:C.RD);
     g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.strokeRect(Math.round(X + cx * k) + 0.5, Math.round(Y + cy * k) + 0.5, Math.round(VW * k), Math.round(VH * k));
-    for (const d of this.drones) dot(d, 2, C.GR2);
+    if (this.on) for (const d of this.drones) dot(d, 2, C.GR2);
     if (G.player.dead <= 0) dot(G.player, 3, C.WHITE);
   },
   nodePanel(g, t) {
@@ -9200,57 +9653,24 @@ const HW = {
   },
 };
 
-// Thailand, wider: the classic khlong district in the middle, a ring road,
-// rig pads and green outskirts around it.
-LAYOUTS.hw_th = Object.assign({}, LAYOUTS.th, {
-  zone(x, y) {
-    const lane = (x >= -70 && x < -30) || (x >= 600 && x < 640);
-    if (y >= 516 && y < 540 && x < 250) return lane ? 'bridge' : LAYOUTS.th.zone(x, y);
-    for (const [rx, ry] of HW_MAPS.th.rigs) if (Math.abs(x - rx) < 27 && Math.abs(y - ry + 4) < 15) return 'rigpad';
-    const z = LAYOUTS.th.zone(x, y); if (z) return z;
-    if (y >= 168 && (lane || (y >= 740 && y < 780))) return 'lane';
-    if (y > 168 && (x < -100 || x > 676 || y > 790 + fbm(x / 30, 3, 5) * 60) && fbm(x / 60, y / 60, 21) > 0.5) return 'grass';
-  },
-  floor(z, x, y, n, g) {
-    if (z === 'bridge' && x < 150) x += 228;
-    if (z === 'rigpad') return (md(x, 9) === 0 || md(y, 9) === 0) ? C.K : Pnt.rampAt([C.SL1, C.SL2, C.SL3, C.SL4], 0.4 + n * 0.4, x, y);
-    if (z === 'grass') return Pnt.rampAt([C.K, C.GR0, C.GR0, C.GR1], 0.2 + n * 0.6 + (g - 0.5) * 0.45, x, y);
-    if (z === 'lane') {
-      const v = y < 740 || y >= 780, a = v ? md(x + 70, 670) : y - 740;
-      if (a < 2 || a > 37) return C.SL4;
-      if ((a === 19 || a === 20) && md(v ? y : x, 28) < 14) return C.OR1;
-      return Pnt.rampAt([C.K, C.MID, C.SL1, C.SL2], 0.3 + n * 0.35 + (g - 0.5) * 0.2, x, y);
+// Rigs and the statue court sit on top of each country's actual terrain.
+for (const id of Object.keys(HW_MAPS)) {
+  const base=LAYOUTS[id], map=HW_MAPS[id], shrine=map.shrine;
+  LAYOUTS['hw_'+id]=Object.assign({},base,{
+    zone(x,y) {
+      for(const r of map.rigs) if(Math.abs(x-r[0])<27 && Math.abs(y-r[1]+4)<15) return 'rigpad';
+      const d=((x-shrine[0])/92)**2+((y-shrine[1])/40)**2;
+      if(d<1) return d<.88?'court':'courtrim';
+      return base.zone(x,y);
+    },
+    floor(z,x,y,n,g) {
+      if(z==='rigpad') return md(x,9)===0 || md(y,9)===0 ? C.K : Pnt.rampAt([C.SL1,C.SL2,C.SL3,C.SL4],.4+n*.4,x,y);
+      if(z==='courtrim') return Pnt.rampAt([C.SL4,C.SL5,C.SL6],.3+n*.5,x,y);
+      if(z==='court') return Pnt.rampAt([C.SL2,C.SL3,C.SL4],.4+Math.sin(Math.hypot(x-shrine[0],(y-shrine[1])*2.2)*.8)*.2+(g-.5)*.3,x,y);
+      return base.floor(z,x,y,n,g);
     }
-    return LAYOUTS.th.floor(z, x, y, n, g);
-  },
-});
-
-// The other three keep their classic district in the middle and get their own paths and outskirts.
-function hwAway(id, lane, wild) {
-  const B = LAYOUTS[id], M = HW_MAPS[id], S = M.shrine;
-  LAYOUTS['hw_' + id] = Object.assign({}, B, {
-    zone(x, y) {
-      for (const [rx, ry] of M.rigs) if (Math.abs(x - rx) < 27 && Math.abs(y - ry + 4) < 15) return 'rigpad';
-      const z = B.zone(x, y); if (z && z !== 'sand') return z;
-      const e = ((x - S[0]) / 92) ** 2 + ((y - S[1]) / 40) ** 2; if (e < 1) return e < 0.88 ? 'court' : 'courtrim';
-      if (y >= 168 && ((x >= -70 && x < -30) || (x >= 600 && x < 640) || (y >= 740 && y < 780))) return 'lane';
-      if (z) return z;
-      if (y > 168 && (x < -100 || x > 676 || y > 790 + fbm(x / 30, 3, 5) * 60) && fbm(x / 60, y / 60, 21) > 0.5) return 'wild';
-    },
-    floor(z, x, y, n, g) {
-      if (z === 'rigpad') return (md(x, 9) === 0 || md(y, 9) === 0) ? C.K : Pnt.rampAt([C.SL1, C.SL2, C.SL3, C.SL4], 0.4 + n * 0.4, x, y);
-      if (z === 'courtrim') return Pnt.rampAt([C.SL4, C.SL5, C.SL6], 0.3 + n * 0.5, x, y);
-      if (z === 'court') return Pnt.rampAt([C.SL2, C.SL3, C.SL4, C.SL5], 0.4 + Math.sin(Math.hypot(x - S[0], (y - S[1]) * 2.2) * 0.8) * 0.2 + (g - 0.5) * 0.3, x, y); // raked rings
-      if (z === 'wild') return Pnt.rampAt(wild, 0.2 + n * 0.6 + (g - 0.5) * 0.45, x, y);
-      if (z === 'lane') { const v = y < 740 || y >= 780; return lane(v ? md(x + 70, 670) : y - 740, v ? y : x, n, g, x, y); }
-      return B.floor(z, x, y, n, g);
-    },
   });
 }
-// lane painters: a = across (0..39), b = along
-hwAway('jp', (a, b, n, g, x, y) => a < 2 || a > 37 ? C.SL5 : (md(b, 14) === 0 || md(a + (md(b, 28) < 14 ? 0 : 9), 18) === 0) ? C.K : Pnt.rampAt([C.SL2, C.SL3, C.SL4], 0.3 + n * 0.5 + (g - 0.5) * 0.2, x, y), [C.K, C.GR0, C.GR0, C.GR1]); // flagstones, moss
-hwAway('sv', (a, b, n, g, x, y) => a < 2 || a > 37 ? C.BR1 : md(b, 7) === 0 ? C.K : Pnt.rampAt([C.BR1, C.BR2, C.BR2, C.OR1], 0.3 + n * 0.4 + (g - 0.5) * 0.25, x, y), [C.K, C.GR0, C.GR1, C.GR1]); // boardwalk, jungle
-hwAway('us', (a, b, n, g, x, y) => a < 2 || a > 37 ? C.SL5 : (a === 19 || a === 20) && md(b, 28) < 14 ? C.OR2 : Pnt.rampAt([C.K, C.MID, C.SL1, C.SL2], 0.3 + n * 0.35 + (g - 0.5) * 0.2, x, y), [C.SL2, C.SL3, C.SL4, C.SL5]); // avenues, snow drifts
 
 // ---- art
 function paintRig(st, f) { // open rack with three ASIC boxes and a cooling fan each
@@ -9464,7 +9884,7 @@ const SHOP = [
   { id: 'flamer', name: 'FEE BURNER', desc: 'FLAMETHROWER. PIERCES CROWDS, SETS THEM BURNING.', cost: () => 240, avail: p => !p.owned.flamer, buy: p => { p.owned.flamer = true; p.weapon = 'flamer'; p.ammo.flamer = playerMag(p, 'flamer'); }, tag: p => p.owned.flamer ? 'OWNED [6]' : null },
   { id: 'minigun', name: 'HASH CANNON', desc: 'MINIGUN. SPINS UP TO A BULLET STORM. SLOWS YOU WHILE FIRING.', cost: () => 380, avail: p => !p.owned.minigun, buy: p => { p.owned.minigun = true; p.weapon = 'minigun'; p.ammo.minigun = playerMag(p, 'minigun'); }, tag: p => p.owned.minigun ? 'OWNED [7]' : null },
   { id: 'rail', name: 'HASH RAILGUN', desc: 'CHARGED BEAM PIERCES EVERY TARGET IN LINE. BOSS KILLER.', cost: () => 300, avail: p => !p.owned.rail, buy: p => { p.owned.rail = true; p.weapon = 'rail'; p.ammo.rail = playerMag(p, 'rail'); }, tag: p => p.owned.rail ? 'OWNED [4]' : null },
-  { id: 'turret', name: 'SENTRY TURRET', desc: 'AUTO-TURRET GUARDS THE NODE. UP TO 4.', cost: () => Math.round(140 * Math.pow(1.35, G.turrets.length)), avail: () => G.turrets.length < 4, buy: () => { const s = TURRET_SLOTS[G.turrets.length]; G.turrets.push({ x: s[0] + OX, y: s[1], aim: 0, cd: 0, flash: 0 }); FX.ring(s[0] + OX, s[1], 16, C.CY, 0.4); }, lvl: () => G.turrets.length, max: 4 },
+  { id: 'turret', name: 'SENTRY TURRET', desc: 'AUTO-TURRET GUARDS THE NODE. UP TO 4.', cost: () => Math.round(140 * Math.pow(1.35, G.turrets.length)), avail: () => G.turrets.length < 4, buy: () => { const s = TURRET_SLOTS[G.turrets.length]; G.turrets.push({ x: s[0] + OX, y: s[1] + World.padY, aim: 0, cd: 0, flash: 0 }); FX.ring(s[0] + OX, s[1] + World.padY, 16, C.CY, 0.4); }, lvl: () => G.turrets.length, max: 4 },
   { id: 'buddy', name: 'HODL DRONE', desc: 'COMPANION DRONE ORBITS YOU AND SNIPES HOSTILES.', cost: () => 200, avail: () => !G.buddy, buy: p => { G.buddy = { x: p.x, y: p.y, t: 0, cd: 0 }; }, tag: () => G.buddy ? 'ACTIVE' : null },
   { id: 'emp', name: 'EMP GRENADE x3', desc: '[Q] THROW: STUNS + FRIES BULLETS IN AREA. MAX 9.', cost: () => 60, avail: p => (p.emp || 0) < 9, buy: p => { p.emp = Math.min(9, (p.emp || 0) + 3); } },
   { id: 'helmet', name: 'VISOR HELMET', desc: '-20% DAMAGE. VISOR HUD SHOWS ENEMY HP. WIDER BEAM.', cost: () => 120, avail: p => !p.helmet, buy: p => { p.helmet = 1; }, tag: p => p.helmet ? 'EQUIPPED' : null },
@@ -9607,12 +10027,12 @@ const G = {
         if (this.queue.length && this.spawnT <= 0 && this.enemies.length < MAX_ALIVE) {
           const gate = pick(World.gates.slice(0, 4).concat(World.gates)), grp = rndi(2, 4 + Math.floor(this.wave / 2)) + (this.surgeT > 0 ? 3 : 0);
           for (let gi = 0; gi < grp && this.queue.length; gi++) {
-            const s = this.queue.shift(); if (!s) continue; const g = s.t === 'enforcer' && gate === World.gates[4] ? World.gates[0] : gate;
+            const s = this.queue.shift(); if (!s) continue; const g = s.t === 'enforcer' && gate === World.bossGate ? World.gates[0] : gate;
             spawnEnemy(s.t, g, s.elite);
           }
           this.spawnT = this.spawnGap * rnd(0.6, 1.4) * (this.surgeT > 0 ? 0.35 : 1);
         }
-        if (this.bossPending) { this.bossT -= dt; if (this.bossT <= 0) { const g = this.bossPending !== 'printer' ? World.gates[4] : pick(World.gates.slice(0, 4)); const B = spawnEnemy(this.bossPending, g, false); if (B && isFinalWave(this.wave)) finalForm(B); this.bossPending = null; } }
+        if (this.bossPending) { this.bossT -= dt; if (this.bossT <= 0) { const g = this.bossPending !== 'printer' ? World.bossGate : pick(World.gates.slice(0, 4)); const B = spawnEnemy(this.bossPending, g, false); if (B && isFinalWave(this.wave)) finalForm(B); this.bossPending = null; } }
         if (!this.queue.length && !this.enemies.length && !this.bossPending && !this.timers.length) this.endWave();
       }
       // mining
@@ -10207,6 +10627,7 @@ function drawHUD(ctx, t, camX, camY) {
   HUD.wave(ctx,t);
   HUD.wallet(ctx);
   if (HW.on) HW.hud(ctx, t, camX, camY);
+  else HW.minimap(ctx,t,camX,camY);
   const cx=VW/2, npTop=HUD.nodes(ctx,t);
   const latched = G.enemies.filter(e => e.latched).length;
   if (latched) text(ctx, 'POWER DRAIN x' + latched, cx, npTop - 10, Math.floor(t * 6) % 2 ? C.GR2 : C.GR, 'c');

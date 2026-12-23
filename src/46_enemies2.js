@@ -241,7 +241,7 @@ function wantsPlayer(e, pd, R) { const p = G.player; return p.dead <= 0 && pd < 
 function scamHopTarget(e, pd) {
   const p = G.player;
   if (!e.entered) return [e.entry.x - e.x, e.entry.y - e.y];
-  if (wantsPlayer(e, pd, 80)) return [p.x - e.x, p.y - e.y];
+  if (wantsPlayer(e, pd, 80) && !World.crosses(e.x,e.y,p.x,p.y)) return [p.x - e.x, p.y - e.y];
   return World.flowDir(e.x, e.y);
 }
 function updateEnemy2(e, dt) {

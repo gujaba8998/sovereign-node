@@ -113,6 +113,7 @@ function updateTum(dt) {
   let tx, ty, spd = 80;
   if (T.state === 'leave') { tx = T.gate.sx; ty = T.gate.sy; }
   else { const a = G.t * 0.6; tx = p.x + Math.cos(a) * 26; ty = p.y + 12 + Math.sin(a) * 10; }
+  if (T.state !== 'leave') [tx,ty]=World.guide(T,tx,ty);
   const dx = tx - T.x, dy = ty - T.y, d = Math.hypot(dx, dy);
   T.moving = d > 6;
   if (T.moving) { const s = Math.min(d, spd * dt) / d; T.x += dx * s; T.y += dy * s; T.flip = dx < 0; if (T.state !== 'leave') { World.collideCircle(T, 5); } }

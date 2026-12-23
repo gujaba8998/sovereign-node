@@ -1,5 +1,5 @@
 // ============================================================================
-// WorldMap — 36x36 tile district, baked floor, facades, props, roofs, flow field
+// WorldMap — Classic and Hashwar districts, baked floor, facades, props, roofs, flow field
 // ============================================================================
 const World = {
   floor: null, decal: null, decalX: null, emis: null, props: [], boxes: [], roofs: [], puddles: [], lamps: [], signs: [],
@@ -9,7 +9,7 @@ const World = {
   stage: null,
   build(stage) {
     this.stage = stage || STAGES[0];
-    this.hw = HW.on; this._bg = null;
+    this.hw = HW.on; this.terrain = Terrain.plan(this.stage.id, this.hw); this.padY = this.terrain.home.y - 318; this._bg = null;
     this.PCLAMP.x1 = WORLD - 12; this.PCLAMP.y1 = WORLD - 12;
     this.layout = LAYOUTS[(HW.on ? 'hw_' : '') + this.stage.id] || null;
     const rng = mulberry32(1337);
@@ -20,9 +20,11 @@ const World = {
     ];
     if (this.layout && this.layout.puddles) this.puddles = this.layout.puddles;
     this.puddles = this.puddles.map(q => Object.assign({}, q, { x: q.x + OX })).concat(this.stage.id === 'sv' ? [] : [{ x: 50, y: 300, rx: 20, ry: 7 }, { x: 760, y: 380, rx: 26, ry: 8 }, { x: 300, y: 700, rx: 30, ry: 9 }, { x: 560, y: 760, rx: 22, ry: 7 }, { x: 700, y: 640, rx: 18, ry: 6 }]);
+    this.puddles = this.puddles.filter(q=>Terrain.clear(this,q.x,q.y,q.rx,q.ry));
     this.bakeFloor(rng);
     if (this.layout && this.layout.after) this.layout.after(this.floor.getContext('2d'));
     District.bake(this.floor.getContext('2d'),this.stage.id);
+    RegionArt.bake(this.floor.getContext('2d'),this.terrain);
     paintSlotPlates(this.floor.getContext('2d'));
     this.bakeFacade(rng);
     [this.decal, this.decalX] = mkCanvas(WORLD, WORLD);
@@ -34,10 +36,11 @@ const World = {
   zoneAt(X, y) { // floor zone by world px (absolute X → district-local x)
     const x = X - OX;
     if (y < 64) return 'facade';
+    if (y < 168 && this.stage.id !== 'us') return 'lot';
     if (y < 88) return 'walk';
     if (y < 152) return 'road';
     if (y < 168) return 'walk';
-    if (x >= 216 && x < 360 && y >= 252 && y < 376) return 'pad';
+    if (x >= 216 && x < 360 && y >= 252 + this.padY && y < 376 + this.padY) return 'pad';
     const lz = this.layout && this.layout.zone(x, y); if (lz) return lz;
     return 'lot';
   },
@@ -49,7 +52,8 @@ const World = {
     for (let y = 0; y < WORLD; y++) for (let X = 0; X < WORLD; X++) {
       const x = X - OX, z = this.zoneAt(X, y);
       const n = fbm(x / 22, y / 22, 3), g = hash2(x, y, 11);
-      let ci = this.layout ? this.layout.floor(z, x, y, n, g) : undefined;
+      let ci = RegionArt.surface(this.terrain,z,x,y,n,g);
+      if (ci===undefined && this.layout) ci=this.layout.floor(z,x,y,n,g);
       if (ci !== undefined) { /* country-specific ground */ } else if (z === 'road' || z === 'lot' || z === 'facade') {
         let t = 0.28 + n * 0.28 + (g - 0.5) * 0.18;
         if (z === 'lot') t -= 0.04;
@@ -65,19 +69,20 @@ const World = {
         ci = Pnt.rampAt(walk, t, x, y);
         if (y === 87 || y === 152) ci = C.SL6; if (y === 88 || y === 153) ci = C.K; // curbs
       } else { // node pad — steel plates + grating
-        const lx = (x - 216) % 32, ly = (y - 252) % 31;
+        const lx = (x - 216) % 32, ly = (y - 252 - this.padY) % 31;
         let t = 0.4 + n * 0.25 + (g - 0.5) * 0.1;
         if (lx === 0 || ly === 0) t = 0.02; if (lx === 1 || ly === 1) t = 0.8;
         if ((lx === 4 || lx === 27) && (ly === 4 || ly === 26)) t = 1;
         ci = Pnt.rampAt(pad, t, x, y);
-        const gx = x - 216, gy = y - 252;
+        const gx = x - 216, gy = y - 252 - this.padY;
         if (gx < 3 || gx > 140 || gy < 3 || gy > 120) ci = (((gx + gy) >> 2) & 1) ? C.BTC : C.K; // hazard edge
       }
       put(X, y, ci);
     }
     ctx.putImageData(im, 0, 0);
-    // cracks
-    for (let k = 0; k < 70; k++) {
+    // Asphalt wear belongs on the city streets.
+    const urban=this.stage.id==='us';
+    for (let k = 0; k < (urban?70:0); k++) {
       let x = rng() * WORLD, y = 70 + rng() * (WORLD - 70), a = rng() * 6.28;
       const len = 10 + rng() * 40;
       for (let i = 0; i < len; i++) {
@@ -89,7 +94,7 @@ const World = {
       }
     }
     // oil stains
-    for (let k = 0; k < 16; k++) {
+    for (let k = 0; k < (urban?16:0); k++) {
       const ox = rng() * WORLD, oy = 180 + rng() * 380, r = 5 + rng() * 9;
       if (this.zoneAt(ox, oy) === 'pad') continue;
       for (let y = -r; y < r; y++) for (let x = -r * 1.6; x < r * 1.6; x++) {
@@ -98,10 +103,10 @@ const World = {
       }
     }
     // manholes + drains
-    for (const [mx, my] of [[120, 120], [460, 126], [160, 520], [520, 260]]) {
+    if(urban) for (const [mx, my] of [[120, 120], [460, 126], [160, 520], [520, 260]]) {
       for (let y = -6; y <= 6; y++) for (let x = -8; x <= 8; x++) {
         const dd = (x * x) / 64 + (y * y) / 36; if (dd > 1) continue;
-        ctx.fillStyle = PAL[dd > 0.75 ? C.K : ((x + y) & 3) === 0 ? C.SL3 : (y < 0 ? C.SL2 : C.MID)]; ctx.fillRect(mx + x, my + y, 1, 1);
+        ctx.fillStyle = PAL[dd > 0.75 ? C.K : ((x + y) & 3) === 0 ? C.SL3 : (y < 0 ? C.SL2 : C.MID)]; ctx.fillRect(OX + mx + x, my + y, 1, 1);
       }
     }
     // puddles: dark glossy water with sheen edges
@@ -114,17 +119,6 @@ const World = {
         ctx.fillStyle = PAL[ci]; ctx.fillRect(p.x + x, p.y + y, 1, 1);
       }
     }
-    // side fences (drawn flat at map edges)
-    for (let y = 168; y < WORLD; y++) {
-      if (y > 280 && y < 312) continue; // west gate
-      ctx.fillStyle = PAL[(y % 4 === 0) ? C.SL5 : C.SL2]; ctx.fillRect(2, y, 3, 1);
-    }
-    for (let y = 168; y < WORLD; y++) {
-      if (y > 214 && y < 246) continue; // east gate
-      ctx.fillStyle = PAL[(y % 4 === 0) ? C.SL5 : C.SL2]; ctx.fillRect(WORLD - 5, y, 3, 1);
-    }
-    // painted ₿ stencil on pad
-    ctx.fillStyle = PAL[C.OR1];
     this.floor = c;
   },
 
@@ -192,6 +186,8 @@ const World = {
 
   addProp(type, x, y, spr, box, opts = {}) {
     if (!opts.abs) x += OX;
+    if (this.scattering && !['rig','shrine','landmark','post','fence','boat'].includes(type) &&
+        !Terrain.clear(this,x,y,box ? box[0]/2+3 : 6,box ? box[1]+3 : 5)) return null;
     const pr = Object.assign({ type, x, y, spr, box, flip: false, shoot: true }, opts);
     if (box) { pr.bx = x - box[0] / 2; pr.by = y - box[1]; pr.bw = box[0]; pr.bh = box[1]; this.boxes.push(pr); }
     this.props.push(pr); return pr;
@@ -201,42 +197,37 @@ const World = {
     const P = ATLAS.props;
     this.props = []; this.boxes = []; this.lamps = []; this.roofs = [];
     // the Bitcoin Node + racks + terminal
-    this.node = this.addProp('node', 288, 318, P.node, [38, 10], { friendly: true, nodeIdx: 0 });
+    const dy = this.padY;
+    this.node = this.addProp('node', 288, 318 + dy, P.node, [38, 10], { friendly: true, nodeIdx: 0 });
     this.nodeProps = [this.node];
     nodeSlots().slice(1).forEach((sl, i) => this.nodeProps.push(this.addProp('node', sl.x, sl.y, P.node, [38, 10], { friendly: true, nodeIdx: i + 1, off: true })));
     const st = this.stage;
-    this.addProp('rack', 246, 300, P.rack[0], [10, 4], { anim: P.rack, friendly: true });
-    this.addProp('rack', 330, 300, P.rack[1], [10, 4], { anim: P.rack, friendly: true });
-    this.addProp('rack', 246, 346, P.rack[1], [10, 4], { anim: P.rack, friendly: true });
-    this.terminal = this.addProp('terminal', 330, 348, P.terminal, [8, 4], { friendly: true });
+    this.addProp('rack', 246, 300 + dy, P.rack[0], [10, 4], { anim: P.rack, friendly: true });
+    this.addProp('rack', 330, 300 + dy, P.rack[1], [10, 4], { anim: P.rack, friendly: true });
+    this.addProp('rack', 246, 346 + dy, P.rack[1], [10, 4], { anim: P.rack, friendly: true });
+    this.terminal = this.addProp('terminal', 330, 348 + dy, P.terminal, [8, 4], { friendly: true });
     // pad barriers / sandbags (gaps at the 4 sides)
-    for (const [x, y] of [[238, 268], [338, 268], [238, 386], [338, 386]]) this.addProp('barrier', x, y, P.barrier, [32, 8], { shoot: false });
-    for (const [x, y] of [[206, 290], [206, 356], [372, 290], [372, 356]]) this.addProp('sandbags', x, y, P.sandbags, [24, 8], { shoot: false });
+    for (const [x, y] of [[238, 268], [338, 268], [238, 386], [338, 386]]) this.addProp('barrier', x, y + dy, P.barrier, [32, 8], { shoot: false });
+    for (const [x, y] of [[206, 290], [206, 356], [372, 290], [372, 356]]) this.addProp('sandbags', x, y + dy, P.sandbags, [24, 8], { shoot: false });
     // country-specific district (street props, lower lamps, shelters)
-    const lamp = (x, y, cy) => { const pr = this.addProp('lamp', x, y, cy ? P.lampC : P.lampO, [6, 4]); pr.light = { x: pr.x + 14, y: y, col: cy ? 'cy' : 'or', ph: Math.random() * 10, head: { x: pr.x + 9, y: y - 52 } }; this.lamps.push(pr); };
-    lamp(48, 162, 0); lamp(204, 162, 1); lamp(392, 162, 0); lamp(540, 162, 1); lamp(28, 260, 0);
+    Terrain.install(this); this.scattering = true;
+    const lamp = (x, y, cy) => { const pr = this.addProp('lamp', x, y, cy ? P.lampC : P.lampO, [6, 4]); if (!pr) return; pr.light = { x: pr.x + 14, y: y, col: cy ? 'cy' : 'or', ph: Math.random() * 10, head: { x: pr.x + 9, y: y - 52 } }; this.lamps.push(pr); };
+    lamp(48, 162, 0); if (st.id!=='jp') lamp(204, 162, 1); lamp(392, 162, 0); lamp(540, 162, 1); lamp(28, 260, 0);
     for (const [x, y] of [[100, 330], [470, 360]]) this.addProp('barrier', x, y, P.barrierS, [18, 8], { shoot: false });
     const lows = this.layout.props(this, P, ATLAS.stage);
     for (const [x, y, c] of lows) lamp(x, y, c);
     for (const [x, y, c] of (HW.on ? HW.decor(this, P, ATLAS.stage) : placeOuterDecor(this, P, ATLAS.stage))) lamp(x, y, c);
-    // south fence (gaps for gates)
-    for (let x = 0; x < WORLD && !this.layout.noFence; x += 32) {
-      if ((x >= 160 + OX && x < 192 + OX) || (x >= 416 + OX && x < 448 + OX)) continue;
-      this.addProp('fence', x, WORLD - 2, P.fenceS, null, { abs: true });
+    if (!this.layout.noFence) for (let x=0;x<WORLD;x+=32) {
+      if (this.gates.some(g=>g.sy>WORLD && Math.abs(g.sx-x)<32)) continue;
+      this.addProp('fence', x, WORLD - 2, P.fenceS, null, { abs:true });
     }
-    // gates: spawn outside → entry point inside
-    this.gates = [
-      { sx: -16, sy: 296, ex: 22, ey: 296 }, { sx: WORLD + 16, sy: 230, ex: WORLD - 22, ey: 230 },
-      { sx: 176 + OX, sy: WORLD + 18, ex: 176 + OX, ey: WORLD - 24 }, { sx: 432 + OX, sy: WORLD + 18, ex: 432 + OX, ey: WORLD - 24 },
-      { sx: 288 + OX, sy: 30, ex: 288 + OX, ey: 92 },
-      { sx: -16, sy: 650, ex: 22, ey: 650 }, { sx: WORLD + 16, sy: 620, ex: WORLD - 22, ey: 620 },
-    ];
-    if (HW.on) this.gates = HW.gates();
     placeStageProps(this, st);
+    this.scattering = false;
   },
 
   addRoof(x, y, w, h, H, style) {
     x += OX;
+    if (!Terrain.clear(this,x+w/2,y+(h-H)/2,w/2,(h+H)/2)) return;
     const P = ATLAS.props, p = new Pnt(w, h + 6);
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const sh = 0.75 - Math.floor(j / h * 3) / 3 * 0.35;
@@ -295,7 +286,7 @@ const World = {
     }
   },
   pointBlocked(x, y) {
-    for (const b of this.boxes) if (b.shoot && !b.off && x >= b.bx && x <= b.bx + b.bw && y >= b.by - 2 && y <= b.by + b.bh) return b;
+    for (const b of this.boxGridFor(x,y,x,y+2)) if (b.shoot && !b.off && x >= b.bx && x <= b.bx + b.bw && y >= b.by - 2 && y <= b.by + b.bh) return b;
     return null;
   },
   boxDist(b, x, y) { const cx = clamp(x, b.bx, b.bx + b.bw), cy = clamp(y, b.by, b.by + b.bh); return Math.hypot(x - cx, y - cy); },
@@ -314,10 +305,15 @@ const World = {
   // ---- BFS flow field toward the node
   buildFlow() {
     const N = MAP, blocked = new Uint8Array(N * N), dist = new Int32Array(N * N).fill(1e9);
-    for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
-      const cx = tx * TS + 8, cy = ty * TS + 8;
-      if (cy < 64 && !(tx === 17 || tx === 18)) { blocked[ty * N + tx] = 1; continue; }
-      for (const b of this.boxes) if (b.type !== 'node' && !b.off && cx > b.bx - 5 && cx < b.bx + b.bw + 5 && cy > b.by - 5 && cy < b.by + b.bh + 5) { blocked[ty * N + tx] = 1; break; }
+    // Rasterise each box once. Extra clearance at street furniture keeps heavy walkers
+    // out of slits between props and banks. Aligned terrain already occupies whole cells.
+    blocked.fill(1,0,4*N);
+    for (const b of this.boxes) {
+      if (b.type==='node' || b.off) continue;
+      const gap=b.type==='terrain'?0:12;
+      const x0=Math.max(0,Math.floor((b.bx-gap-8)/TS)+1), x1=Math.min(N,Math.ceil((b.bx+b.bw+gap-8)/TS));
+      const y0=Math.max(0,Math.floor((b.by-gap-8)/TS)+1), y1=Math.min(N,Math.ceil((b.by+b.bh+gap-8)/TS));
+      if (x1>x0) for(let y=y0;y<y1;y++) blocked.fill(1,y*N+x0,y*N+x1);
     }
     const q = [];
     for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
@@ -332,21 +328,59 @@ const World = {
         dist[j] = dist[i] + 1; q.push(j);
       }
     }
-    this.flow = dist; this.blocked = blocked;
+    this.flow = dist; this.blocked = blocked; this.followTile = -1;
   },
-  // desired direction for an enemy at x,y following the flow field
-  flowDir(x, y) {
-    const N = MAP, tx = clamp(Math.floor(x / TS), 0, N - 1), ty = clamp(Math.floor(y / TS), 0, N - 1);
-    const here = this.flow[ty * N + tx];
-    if (here === 0 || here >= 1e9) { const N = (this.nearNode(x, y) || { pr: this.node }).pr, nx = N.x - x, ny = N.y - 7 - y, d = Math.hypot(nx, ny) || 1; return [nx / d, ny / d]; }
-    let best = here, bx = 0, by = 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const nx = tx + dx, ny = ty + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
-      if (dx && dy && (this.blocked[ty * N + nx] || this.blocked[ny * N + tx])) continue;
-      const v = this.flow[ny * N + nx]; if (v < best) { best = v; bx = dx; by = dy; }
+  // Use the same downhill steering for ground attacks, raids and visitors.
+  flowDir(x,y,field=this.flow,target=null) {
+    const N=MAP, tx=clamp(x>>4,0,N-1), ty=clamp(y>>4,0,N-1);
+    const here=field[ty*N+tx];
+    let best=here, bx=0, by=0;
+    for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++) {
+      const nx=tx+dx, ny=ty+dy;
+      if(nx<0 || ny<0 || nx>=N || ny>=N) continue;
+      if(dx && dy && (this.blocked[ty*N+nx] || this.blocked[ny*N+tx])) continue;
+      const v=field[ny*N+nx];
+      if(v<best) { best=v; bx=dx; by=dy; }
     }
-    const txp = (tx + bx) * TS + 8 - x, typ = (ty + by) * TS + 8 - y, d = Math.hypot(txp, typ) || 1;
-    return [txp / d, typ / d];
+    let vx=(tx+bx)*TS+8-x, vy=(ty+by)*TS+8-y;
+    if(!bx && !by) {
+      const o=target || this.nearNode(x,y) || this.node;
+      vx=o.x-x; vy=o.y-y-(target?0:7);
+    }
+    const d=Math.sqrt(vx*vx+vy*vy)||1;
+    return [vx/d,vy/d];
+  },
+  // Do not lure walkers into the opposite bank. No ray test outside short chase range.
+  crosses(x,y,u,v) {
+    const n=Math.ceil(Math.max(Math.abs(u-x),Math.abs(v-y))/7);
+    for(let i=1;i<=n;i++) if(this.terrain.solid(x+(u-x)*i/n,y+(v-y)*i/n)) return true;
+    return false;
+  },
+  // Only active helpers need a route back to the operator. Reuse a single typed queue
+  // and field until the operator changes tile. Flying repair drones ignore terrain.
+  guide(o,tx,ty) {
+    const p=G.player;
+    if (!this.crosses(o.x,o.y,tx,ty)) return [tx,ty];
+    const N=MAP, goal=(p.y>>4)*N+(p.x>>4);
+    if (this.followTile!==goal) {
+      this.followTile=goal;
+      if (!this.follow || this.follow.length!==N*N) {
+        this.follow=new Int32Array(N*N); this.frontier=new Uint16Array(N*N);
+      }
+      const f=this.follow, q=this.frontier;
+      f.fill(1e9); f[goal]=0; q[0]=goal;
+      let count=1;
+      for(let i=0;i<count;i++) {
+        const a=q[i], x=a%N;
+        for(let j=0;j<4;j++) {
+          const b=a+(j===0?-N:j===1?N:j===2?-1:1);
+          if(b<0 || b>=f.length || j===2 && !x || j===3 && x===N-1 || this.blocked[b] || f[b]!==1e9) continue;
+          f[b]=f[a]+1; q[count++]=b;
+        }
+      }
+    }
+    const [dx,dy]=this.flowDir(o.x,o.y,this.follow,p);
+    return [o.x+dx*20,o.y+dy*20];
   },
 
   // ---- persistent decals

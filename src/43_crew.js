@@ -144,6 +144,7 @@ function updateCrew(dt) {
     target = nearestEnemy(K.x, K.y, 200, e => (e.type === 'scam' || e.type === 'hacker') ? 0.35 : e.boss ? 2.5 : 1);
     if (target) { tx = target.x; ty = target.y; } else { const a = G.t * 1.4; tx = p.x + Math.cos(a) * 22; ty = p.y + 8 + Math.sin(a) * 9; }
   } else { const a = G.t * 0.5 + (K.id === 'ped' ? Math.PI : 0); tx = p.x + Math.cos(a) * 28; ty = p.y + 12 + Math.sin(a) * 10; }
+  if (K.state !== 'leave') [tx,ty]=World.guide(K,tx,ty);
   const dx = tx - K.x, dy = ty - K.y, d = Math.hypot(dx, dy);
   K.moving = d > 6;
   if (K.moving) { const s = Math.min(d, spd * dt) / d; K.x += dx * s; K.y += dy * s; K.flip = dx < 0; if (K.state !== 'leave') World.collideCircle(K, 5); }

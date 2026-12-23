@@ -268,7 +268,7 @@ function updateEnemy(e, dt) {
     if (!stunned) {
       const spd = e.spd * (e.elite ? 1 : 1);
       if (!e.entered) enemyMove(e, e.entry.x, e.entry.y, spd, dt);
-      else if (alive && pd < 64) { enemyMove(e, p.x, p.y, spd * 1.1, dt); if (pd < e.r + p.r + 3 && e.atk <= 0) { hurtPlayer(p, e.elite ? 11 : 7, (p.x - e.x) / pd, (p.y - e.y) / pd); e.atk = 0.8; } }
+      else if (alive && pd < 64 && !World.crosses(e.x,e.y,p.x,p.y)) { enemyMove(e, p.x, p.y, spd * 1.1, dt); if (pd < e.r + p.r + 3 && e.atk <= 0) { hurtPlayer(p, e.elite ? 11 : 7, (p.x - e.x) / pd, (p.y - e.y) / pd); e.atk = 0.8; } }
       else if (e.raid && HW.raid(e, spd, dt)) { /* raiders go for the mining rigs */ }
       else {
         const nd = World.distToNode(e.x, e.y);
@@ -304,7 +304,7 @@ function updateEnemy(e, dt) {
     }
   } else if (e.type === 'enforcer') {
     const nd = World.distToNode(e.x, e.y);
-    const chaseP = alive && pd < 54;
+    const chaseP = alive && pd < 54 && !World.crosses(e.x,e.y,p.x,p.y);
     if (e.state === 'walk') {
       if (!stunned) {
         if (!e.entered) enemyMove(e, e.entry.x, e.entry.y, e.spd * 1.4, dt);
@@ -411,6 +411,19 @@ function chainArc(src, dmg, n, violet = false) {
 function dropPickup(type, x, y, val = 1) {
   // merge XP into a nearby shard once the floor gets crowded (fewer things to draw and light)
   if (type === 'xp' && G.picks.length > 50) { for (const k of G.picks) if (k.type === 'xp' && k.life > 5 && Math.abs(k.x - x) < 28 && Math.abs(k.y - y) < 28) { k.val += val; return; } }
+  // A flyer can die over deep water or a roof. Land its loot on the closest reachable bank.
+  if (World.terrain.solid(x,y)) {
+    const i=clamp(x>>4,0,MAP-1), j=clamp(y>>4,4,MAP-1);
+    let best=Infinity, bx=x, by=y;
+    for(let r=1;r<MAP && best===Infinity;r++) {
+      for(let v=Math.max(4,j-r);v<=Math.min(MAP-1,j+r);v++) for(let u=Math.max(0,i-r);u<=Math.min(MAP-1,i+r);u++) {
+        if (Math.max(Math.abs(v-j),Math.abs(u-i))!==r || World.flow[v*MAP+u]>=1e9) continue;
+        const d=dist2(x,y,u*TS+8,v*TS+8);
+        if (d<best) { best=d; bx=u*TS+8; by=v*TS+8; }
+      }
+    }
+    x=bx; y=by;
+  }
   const a = rnd(0, Math.PI * 2), s = rnd(20, 60);
   G.picks.push({ type, x, y, z: 8, vx: Math.cos(a) * s * (type === 'xp' ? 0.4 : 1), vy: Math.sin(a) * s * 0.7 * (type === 'xp' ? 0.4 : 1), vz: rnd(50, 90), val, t: 0, life: type === 'coin' ? 40 : type === 'xp' ? 60 : 30 });
 }
