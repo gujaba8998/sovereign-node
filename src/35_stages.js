@@ -34,7 +34,9 @@ const STAGES = [
 ];
 const FINAL_WAVE = 21;
 const BOSS_LABEL = { cbdc: 'CBDC LEVIATHAN', ai: 'A.G.I. OVERMIND', quantum: 'Q-BREAKER' };
+const finalWave = () => HW.on ? HW.FINAL : FINAL_WAVE;
 function stageBossAt(st, w) {
+  if (HW.on && !G.endless) return HW.bossAt(w);
   if (w === FINAL_WAVE && !G.endless) return st.bigs[2 % st.bigs.length];
   if (w % 10 === 0) return st.bigs[(w / 10 - 1) % st.bigs.length];
   if (w % 5 === 0) return 'printer';

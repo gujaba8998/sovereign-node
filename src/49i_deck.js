@@ -94,7 +94,7 @@ const Deck = {
     g.drawImage(LOGO,m-Math.floor(LOGO.width/2),55);
     this.rect(g,m-101,94,202,16,'#091228');
     this.type(g,'A CYPHERPUNK NODE DEFENSE',m,102,10,this.cyan,'center',198);
-    this.type(g,'V28 CREW SIGNATURES',m,44,9,this.orange,'center');
+    this.type(g,'V29 HASHWAR',m,44,9,this.orange,'center');
     g.save(); g.globalCompositeOperation='lighter';
     Visual.glow(g,m,194,'#17cfec',89,0.58,30); g.restore();
     for(let i=0;i<4;i++) {

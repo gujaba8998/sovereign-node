@@ -41,7 +41,7 @@ There is no bundler, no npm dependencies, no modules: every file shares one glob
 | `01_i18n.js`, `02_th.js` | Language toggle (L key, localStorage `sovereign-node-lang`). Thai is queued and drawn at native resolution in `present()`; dictionary + regex patterns |
 | `10_atlas.js`, `15_atlas_boss.js` | Procedural sprite baking (`ATLAS`). `bakeAtlas()` at the bottom of `10_atlas.js` lists every bake call |
 | `20_audio.js`, `20b_patches.js`, `21_music.js` | Web Audio, cached mono patches and four reactive scores (M toggles music) |
-| `30_world.js` | Map (52x52 tiles, 832 px; old 576 px district offset by `OX=128`), props, collision, spatial grid |
+| `30_world.js` | Map (52x52 tiles, 832 px; old 576 px district offset by `OX=128`; Hashwar 72x72, `OX=288`, switched by `setWorldSize()` in `G.start()`), props, collision, spatial grid |
 | `35_stages.js`, `36_layouts.js` | 4 countries (TH, JP, SV, US): landmarks, flags, enemy mix, bosses; per-country district layouts |
 | `37_nodes.js` | Main node + buildable node plates, wrecks, shelter/danger zones |
 | `38_weather.js` | Weather per wave, country storms, day/night |
@@ -66,6 +66,8 @@ There is no bundler, no npm dependencies, no modules: every file shares one glob
 | `49k_hud.js` | Operator, wave, boss, wallet, weather and node instruments |
 | `49l_sound_room.js` | V27 previews and separate effects and music levels (J from title) |
 | `49m_crew_art.js`, `49n_crew_fx.js` | V28 baked support effects, cast poses, status art, dialogue and beacon cards |
+| `49o_hashwar.js` | V29 Hashwar mode: `HW` state, wider map layout, rigs, hash share, 51% attack, state farm, Bitcoin notes, minimap and rig art |
+| `49p_shrine.js` | Pixel redraw of the owner's own figurine. Keep it respectful: never damageable, never an enemy or a joke |
 | `50_game.js` | `G` game state machine, main loop, render passes, shop inventory, `setupAutotest()` |
 
 ## Adding a helper character (most common task)
@@ -97,6 +99,7 @@ NODE_PATH=$(npm root -g) node qa/score.js             # rendered PCM for all dis
 NODE_PATH=$(npm root -g) node qa/audio-bench.js       # touch, storm, boss, wave 18 and active audio clock
 NODE_PATH=$(npm root -g) node qa/crew.js              # six visitors, both FX tiers, rescue overlap and pool reset
 NODE_PATH=$(npm root -g) CREW=jakk node qa/audio-bench.js # touch frame time with a visitor and emergency support
+NODE_PATH=$(npm root -g) node qa/hashwar.js           # mode switch, repair, link, capture, 51% attack, farm, statue, defeat rule
 NODE_PATH=$(npm root -g) node qa/render-bench.js       # synthetic touch workload, median and p95 in ms
 ```
 Needs Playwright with a Chromium (`npm i -g playwright && npx playwright install chromium`, or set `CHROME=/path/to/chrome`). `?autotest` exposes `window.__sn` (`G`, `World`, `PERF`, `ATLAS`, `Input`) and `window.__autobot(true)` (aim-bot with god-mode). The script fails on any page error.
@@ -104,6 +107,13 @@ Needs Playwright with a Chromium (`npm i -g playwright && npx playwright install
 The bot is dumb and the headless loop is harsher than real play, so it is a crash/regression check, **not** a balance gauge. Balance comes from human playtests (see HANDOFF.md).
 
 Mobile matters: the owner plays on Android Chrome (Xiaomi) and Windows. Test touch with Playwright `hasTouch` / CDP `Input.dispatchTouchEvent`, and watch memory on mobile.
+
+## Hashwar rules (V29)
+
+- `HW.want` is the menu choice, `HW.on` is the running mode. Classic code paths must stay unchanged when `HW.on` is false.
+- Keep the Bitcoin facts true: hashrate only changes the share of blocks, a 51% attack can reorg, censor and double-spend, and it can never take keys, mint past 21M or change rules. **The run ends only when every node is dead** (owner's decision).
+- `SKILLS.mech` (repair drones) has `hashwar: true`, so classic never offers it. Drones stay slower than the operator and need cover until evolved, so repairing by hand still matters.
+- Notes (`HW_FACTS`, `HW_FACTS_WAVE`) are short and checkable, each with an exact-match Thai entry.
 
 ## Conventions
 

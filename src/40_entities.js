@@ -71,7 +71,7 @@ function updatePlayer(p, dt) {
   let my = (I.k.KeyS || I.k.ArrowDown ? 1 : 0) - (I.k.KeyW || I.k.ArrowUp ? 1 : 0);
   const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
   if (Touch.on) { const [tx, ty] = touchMove(); if (tx || ty) { mx = tx; my = ty; } }
-  const spd = 86 * p.spdMult * (Weather.storming() && stormOf().slow || 1) * (p.weapon === 'minigun' && p.firing ? 0.62 : 1), acc = 14;
+  const spd = 86 * p.spdMult * (Weather.storming() && stormOf().slow || 1) * (p.weapon === 'minigun' && p.firing ? 0.62 : 1) * HW.pace(), acc = 14;
   p.vx = lerp(p.vx, mx * spd, Math.min(1, acc * dt)); p.vy = lerp(p.vy, my * spd, Math.min(1, acc * dt));
   p.x += p.vx * dt; p.y += p.vy * dt;
   World.collideCircle(p, 4); World.collideCircle(p, 4);
@@ -198,6 +198,7 @@ function spawnEnemy(type, gate, elite) {
   if (type === 'printer') Object.assign(e, { hp: 1100 * m, r: 15, spd: 20, kbRes: 0.97, state: 'walk', st: 0, sprayT: 3, printT: 5, slamT: 2, sats: 0, boss: true, hb: [17, 38, 4] });
   if (type === 'cbdc') Object.assign(e, { hp: 3000 * m, r: 20, spd: 34, kbRes: 1, state: 'idle', st: 2, z: 26, orbit: -Math.PI / 2, phase: 1, sats: 0, boss: true, hb: [22, 90, 6] });
   spawnExtra(e, type, m, elite);
+  if (HW.on) HW.enlist(e);
   e.maxhp = e.hp; G.enemies.push(e); if (e.boss) G.boss = e; return e;
 }
 function hurtEnemy(e, dmg, nx, ny, kb, src) {
@@ -213,6 +214,7 @@ function hurtEnemy(e, dmg, nx, ny, kb, src) {
 }
 function killEnemy(e, src, nx = 0, ny = 0) {
   e.dead = true; G.stats.kills++; maybeMagnet(e);
+  if (HW.on && HW.onKill(e)) return;
   if (e.boss) { killBoss(e); if (G.boss === e) G.boss = null; return; }
   Audio.foe(e,e.type+'Down',false,.94+.12*Audio.random());
   if (e.type === 'wraith') {
@@ -248,6 +250,7 @@ function enemyMove(e, tx, ty, spd, dt) {
 function updateEnemy(e, dt) {
   const p = G.player, N = World.nearNode(e.x, e.y) || World.node;
   e.t += dt; if (e.flash > 0) e.flash--; e.stun -= dt; updateBurn(e, dt); applyWeb(e, dt); ekTick(e, dt);
+  if (e.type === 'farm') { HW.farmTick(e, dt); return; }
   // knockback velocity
   e.x += e.kvx * dt; e.y += e.kvy * dt; const kd = Math.pow(0.0008, dt); e.kvx *= kd; e.kvy *= kd;
   if (!e.entered && dist(e.x, e.y, e.entry.x, e.entry.y) < 10) e.entered = true;
@@ -266,6 +269,7 @@ function updateEnemy(e, dt) {
       const spd = e.spd * (e.elite ? 1 : 1);
       if (!e.entered) enemyMove(e, e.entry.x, e.entry.y, spd, dt);
       else if (alive && pd < 64) { enemyMove(e, p.x, p.y, spd * 1.1, dt); if (pd < e.r + p.r + 3 && e.atk <= 0) { hurtPlayer(p, e.elite ? 11 : 7, (p.x - e.x) / pd, (p.y - e.y) / pd); e.atk = 0.8; } }
+      else if (e.raid && HW.raid(e, spd, dt)) { /* raiders go for the mining rigs */ }
       else {
         const nd = World.distToNode(e.x, e.y);
         if (nd < e.r + 4) { e.latched = true; damageNode((e.elite ? 3.6 : 2.6) / Math.sqrt(Math.max(1, G.latchedN || 1)) * dt, e.x, e.y - 8); Audio.foe(e); if (Math.random() < dt * 6) FX.part({ x: e.x, y: e.y, z: 10, vx: (N.x - e.x) * 0.8, vy: (N.y - 14 - e.y) * 0.8, vz: 0, life: 0.3, max: 0.3, col: C.BTC, em: true, drag: 0.9 }); }

@@ -6,8 +6,10 @@ const NODE_SLOTS = [{ x: 288, y: 318, cost: 0 }, { x: 112, y: 378, cost: 200 }, 
 const ZONES = { shelter: { w: 0, dmg: 0, col: C.CY2, edge: C.CY, label: 'SHELTER' }, normal: { w: 1, dmg: 1 }, danger: { w: 3, dmg: 2.2, col: C.RD2, edge: C.RD, label: 'DANGER' } };
 const REBUILD_COST = { main: 180, extra: 120 };
 
+const nodeSlots = () => HW.on ? HW_NODES : NODE_SLOTS;
+
 function paintSlotPlates(ctx) {
-  for (const sl of NODE_SLOTS.slice(1)) {
+  for (const sl of nodeSlots().slice(1)) {
     const x0 = sl.x + OX - 30, y0 = sl.y - 24, w = 60, h = 32;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const edge = x < 2 || y < 2 || x >= w - 2 || y >= h - 2;
@@ -49,13 +51,13 @@ function syncNodeProps() {
   World.buildFlow();
 }
 const aliveNodes = () => G.nodes.filter(n => n.state === 'alive');
-const nodeCost = n => n.state === 'empty' ? NODE_SLOTS[n.i].cost : n.main ? REBUILD_COST.main : REBUILD_COST.extra;
+const nodeCost = n => n.state === 'empty' ? nodeSlots()[n.i].cost : n.main ? REBUILD_COST.main : REBUILD_COST.extra;
 
 function damageNode(amount, x, y, pierce) {
   if (G.state !== 'play') return;
   if (G.hodlT > 0) { if (Math.random() < 0.3) FX.pop(x === undefined ? World.node.x : x, (y === undefined ? World.node.y : y) - 20, 'HODL', C.CY2); return; }
   const N = World.nearNode(x === undefined ? World.node.x : x, y === undefined ? World.node.y : y); if (!N) return;
-  N.lastHit = 0;
+  N.lastHit = 0; amount *= HW.guard(N);
   if (N.shield > 0 && !pierce) {
     N.shield -= amount; Audio.shieldHit();
     if (x !== undefined && Math.random() < 0.5) FX.sparks(x, y, 10, 3, [C.CY, C.CY2], 60);

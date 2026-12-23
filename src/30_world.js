@@ -9,7 +9,9 @@ const World = {
   stage: null,
   build(stage) {
     this.stage = stage || STAGES[0];
-    this.layout = LAYOUTS[this.stage.id] || null;
+    this.hw = HW.on; this._bg = null;
+    this.PCLAMP.x1 = WORLD - 12; this.PCLAMP.y1 = WORLD - 12;
+    this.layout = LAYOUTS[HW.on ? 'hw' : this.stage.id] || null;
     const rng = mulberry32(1337);
     this.puddles = [
       { x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 },
@@ -25,7 +27,7 @@ const World = {
     this.bakeFacade(rng);
     [this.decal, this.decalX] = mkCanvas(WORLD, WORLD);
     this.placeProps();
-    District.casters = this.props.filter(p => p.spr && ['landmark','tree','lamp','flagpole','torii'].includes(p.type));
+    District.casters = this.props.filter(p => p.spr && ['landmark','shrine','tree','lamp','flagpole','torii'].includes(p.type));
     this.buildFlow();
   },
 
@@ -169,7 +171,7 @@ const World = {
       for (let xx = -2; xx < sw + 2; xx++) { p.set(sxx + xx, 38, C.SL5); p.set(sxx + xx, 39, ((xx >> 2) & 1) ? C.RD1 : C.SL2); }
     });
     // national flags on parapet poles
-    for (const fx of [22, 124, 246, 314, 452, 556]) { p.line(fx, 1, fx, 16, C.SL5); p.set(fx, 0, C.OR2); paintFlag(p, fx + 1, 2, this.stage.flag, 11, 7, fx * 0.1); }
+    for (const fx of [22, 124, 246, 314, 452, 556].map(v => v + OX - 128)) { p.line(fx, 1, fx, 16, C.SL5); p.set(fx, 0, C.OR2); paintFlag(p, fx + 1, 2, this.stage.flag, 11, 7, fx * 0.1); }
     // facade base shadow
     for (let i = 0; i < WORLD; i++) { p.set(i, H - 1, C.K); if (hash2(i, 1, 2) > 0.5) p.set(i, H - 2, C.MID); }
     const [fc, fx] = mkCanvas(WORLD, H); fx.drawImage(p.toCanvas(), 0, 0);
@@ -184,7 +186,7 @@ const World = {
       this.signs.push({ x: x + w / 2, y: y + 4, col, flick: Math.random() });
     };
     const SG = this.stage.signs, SX0 = [40, 150, 336, 420, 494];
-    SG.forEach(([s, col, fr], i) => sign(s, SX0[i] - (i === 4 ? Math.max(0, textW(s) - 40) : 0), 27, col, fr));
+    SG.forEach(([s, col, fr], i) => sign(s, OX - 128 + SX0[i] - (i === 4 ? Math.max(0, textW(s) - 40) : 0), 27, col, fr));
     this.facadeE = ec;
   },
 
@@ -201,7 +203,7 @@ const World = {
     // the Bitcoin Node + racks + terminal
     this.node = this.addProp('node', 288, 318, P.node, [38, 10], { friendly: true, nodeIdx: 0 });
     this.nodeProps = [this.node];
-    NODE_SLOTS.slice(1).forEach((sl, i) => this.nodeProps.push(this.addProp('node', sl.x, sl.y, P.node, [38, 10], { friendly: true, nodeIdx: i + 1, off: true })));
+    nodeSlots().slice(1).forEach((sl, i) => this.nodeProps.push(this.addProp('node', sl.x, sl.y, P.node, [38, 10], { friendly: true, nodeIdx: i + 1, off: true })));
     const st = this.stage;
     this.addProp('rack', 246, 300, P.rack[0], [10, 4], { anim: P.rack, friendly: true });
     this.addProp('rack', 330, 300, P.rack[1], [10, 4], { anim: P.rack, friendly: true });
@@ -216,7 +218,7 @@ const World = {
     for (const [x, y] of [[100, 330], [470, 360]]) this.addProp('barrier', x, y, P.barrierS, [18, 8], { shoot: false });
     const lows = this.layout.props(this, P, ATLAS.stage);
     for (const [x, y, c] of lows) lamp(x, y, c);
-    for (const [x, y, c] of placeOuterDecor(this, P, ATLAS.stage)) lamp(x, y, c);
+    for (const [x, y, c] of (HW.on ? HW.decor(this, P, ATLAS.stage) : placeOuterDecor(this, P, ATLAS.stage))) lamp(x, y, c);
     // south fence (gaps for gates)
     for (let x = 0; x < WORLD && !this.layout.noFence; x += 32) {
       if ((x >= 160 + OX && x < 192 + OX) || (x >= 416 + OX && x < 448 + OX)) continue;
@@ -229,6 +231,7 @@ const World = {
       { sx: 288 + OX, sy: 30, ex: 288 + OX, ey: 92 },
       { sx: -16, sy: 650, ex: 22, ey: 650 }, { sx: WORLD + 16, sy: 620, ex: WORLD - 22, ey: 620 },
     ];
+    if (HW.on) this.gates = HW.gates();
     placeStageProps(this, st);
   },
 

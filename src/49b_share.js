@@ -18,7 +18,7 @@ function makeShareCard() {
   const T = (s, xx, yy, col, al = 'l', sc = 1) => { const keep = LANG; LANG = 'en'; text(x, s, xx, yy, col, al, sc); LANG = keep; };
   T('I SURVIVED', 10, ly + 4, C.PALE);
   T('WAVE ' + wv, 10, ly + 14, C.OR3, 'l', 2);
-  T(st.name + ' - ' + st.city, 10, ly + 34, C.CY2);
+  T(st.name + ' - ' + (HW.on ? 'HASHWAR' : st.city), 10, ly + 34, C.CY2);
   T('MY HELPERS', 10, ly + 48, C.SL6);
   (G.helpers || []).forEach((id, i) => { const H2 = HELPERS.find(h => h.id === id); if (!H2) return; const s = H2.idle()[0], hx = 22 + i * 40; drawSpr(x, s, hx, ly + 92); drawSprE(x, s, hx, ly + 92); });
   T('CAN YOU BEAT IT?', 10, ly + 98, C.OR2);
