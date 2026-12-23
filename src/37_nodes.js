@@ -6,7 +6,7 @@ const NODE_SLOTS = [{ x: 288, y: 318, cost: 0 }, { x: 112, y: 378, cost: 200 }, 
 const ZONES = { shelter: { w: 0, dmg: 0, col: C.CY2, edge: C.CY, label: 'SHELTER' }, normal: { w: 1, dmg: 1 }, danger: { w: 3, dmg: 2.2, col: C.RD2, edge: C.RD, label: 'DANGER' } };
 const REBUILD_COST = { main: 180, extra: 120 };
 
-const nodeSlots = () => HW.on ? HW_NODES : NODE_SLOTS;
+const nodeSlots = () => HW.on ? HW.map.nodes : NODE_SLOTS;
 
 function paintSlotPlates(ctx) {
   for (const sl of nodeSlots().slice(1)) {

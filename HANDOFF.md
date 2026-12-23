@@ -1,7 +1,7 @@
 # HANDOFF — Sovereign Node
 
 Context for whoever (human or AI) picks this up next. Rules and how-to are in [`CLAUDE.md`](CLAUDE.md); this file is the
-*why*: what was asked, what was decided, and what is still open. Last updated 2026-12-23 (state: v29).
+*why*: what was asked, what was decided, and what is still open. Last updated 2026-12-23 (state: v30).
 
 ## What the game is
 
@@ -66,6 +66,7 @@ Notes that are easy to get wrong:
 | v27 | 4e19bea | District Beats. Four original adaptive scores, seven distinct weapon sounds, spatial hostile warnings, boss motifs, and Sound Room (J). Music mute preference preserved. Separate volume keys use the sovereign-node-level- prefix. Audio buffers are generated on demand and warmed in idle time. See qa/audio.js, qa/score.js and qa/audio-bench.js. New games also clear any pending boss. |
 | v28 | Crew Signatures | Six support effects, cast poses, night outlines, status marks, dialogue and beacon cards. CrewArt uses a shared CPU sheet. CrewFX reuses 14 transient slots. Ajarn Tum remains crisis-only. Check qa/crew.js and run qa/audio-bench.js with CREW=jakk or CREW=ek for simultaneous helpers under load. |
 | v29 | Hashwar | Owner asked for miners to repair, nodes spread over a wider map and a 51% attack, as a separate mode on Thailand first. 12 waves, 10 rigs, 5 nodes, state farms on waves 3/6/9, CBDC Leviathan last. Owner's decision: lose only when all nodes die; 51% is a penalty. Repair drones (`SKILLS.mech`) added after the owner asked for a skill that sends a helper to fix miners. Bot runs reach about wave 7-9. **Not yet playtested by a human.** The statue is the owner's own product, model only (no price or name). |
+| v30 | Hashwar everywhere | Owner asked for Hashwar in every country after trying v29. Own map plan for JP, SV and US, final boss = the country's wave-10 boss (`bigs[0]`), separate best wave and star per country, one local Bitcoin note each. Bots die about wave 7-9 (US 4-7). No human playtest of the three new maps yet. |
 
 Systems that were removed on purpose (don't bring back without asking): pre-run helper select screen (replaced by Helper
 Beacons; `openCrewSel` now just starts the run), Tum on a fixed even-wave schedule, bleeped P'Chit catchphrase.

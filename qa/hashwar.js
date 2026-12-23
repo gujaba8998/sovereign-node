@@ -27,15 +27,38 @@ const phone = { hasTouch: true, isMobile: true, viewport: { width: 915, height: 
       };
       await press('Enter', 'TITLE_BTN.start'); await page.waitForFunction(() => G.state === 'stages');
       await press('h', 'HW.btn'); await page.waitForFunction(() => HW.want);
-      await press('2', 'stageRect(1)'); await page.waitForTimeout(150);
-      assert.equal(await page.evaluate(() => G.state), 'stages', 'only Thailand has a Hashwar map');
-      await press('1', 'stageRect(0)'); await page.waitForFunction(() => G.state === 'play');
+      await press('2', 'stageRect(1)'); await page.waitForFunction(() => G.state === 'play');
+      assert.deepEqual(await page.evaluate(() => [HW.on, World.stage.id, HW.rigs.length]), [true, 'jp', 10]);
+      await page.evaluate(() => { G.start(0); });
       assert.deepEqual(await page.evaluate(() => [HW.on, WORLD, OX, World.floor.width, World.flow.length, HW.rigs.length, G.nodes.length]), [true, 1152, 288, 1152, 72 * 72, 10, 5]);
       await page.waitForTimeout(400); await snap(page, touch ? 'touch' : 'desk');
       await page.evaluate(() => { HW.want = false; G.start(0); });
       assert.deepEqual(await page.evaluate(() => [HW.on, WORLD, OX, World.floor.width, World.gates[2].sy, World.PCLAMP.x1]), [false, 832, 128, 832, 850, 820]);
       await page.close();
     }
+    // --- every country: reachable, linkable, uncluttered, own boss, own save slot
+    const maps = await open({ viewport: { width: 960, height: 540 }, locale: 'th-TH' });
+    const m = await maps.evaluate(() => {
+      const real = G.update; G.update = () => {}; HW.want = true; Meta.d.hwWin = true; delete Meta.d.hwWins; Meta.d.sbest = {}; const bad = [], boss = [];
+      for (let i = 0; i < 4; i++) {
+        G.start(i); const id = World.stage.id, say = s => bad.push(id + ' ' + s), M = HW.map;
+        // walkable tile right next to the spot, connected to the main node
+        const near = (o, r) => { for (let y = o.y - r; y <= o.y + r; y += 8) for (let x = o.x - r; x <= o.x + r; x += 8) if (dist(x, y, o.x, o.y) < r && World.flow[Math.floor(y / TS) * MAP + Math.floor(x / TS)] < 1e9) return true; return false; };
+        HW.rigs.forEach((r, k) => { if (!near(r, 24)) say('rig ' + k + ' unreachable'); if (!G.nodes.some(n => dist(n.x, n.y, r.x, r.y) < HW.RANGE)) say('rig ' + k + ' has no node'); });
+        G.nodes.forEach((n, k) => { if (!near(n, 30)) say('node ' + k + ' unreachable'); if (!HW.rigs.some(r => dist(n.x, n.y, r.x, r.y) < HW.RANGE)) say('node ' + k + ' has no rig'); });
+        M.farms.forEach(([x, y], k) => { if (!near({ x: x + OX, y }, 30)) say('farm ' + k + ' unreachable'); }); if (!near(World.shrine, 40)) say('statue unreachable');
+        World.gates.forEach((g, k) => { if (!near({ x: g.ex, y: g.ey }, 30)) say('gate ' + k + ' unreachable'); });
+        // nothing solid or roofed sits on a rig, plate or the statue
+        for (const o of [...HW.rigs, ...G.nodes, World.shrine]) {
+          for (const b of World.boxes) if (b !== o.pr && b !== o && b.type !== 'barrier' && b.type !== 'rack' && b.type !== 'terminal' && Math.abs(b.bx + b.bw / 2 - o.x) < b.bw / 2 + 12 && Math.abs(b.by + b.bh / 2 - o.y + 4) < b.bh / 2 + 8) say(b.type + ' crowds ' + Math.round(o.x - OX) + ',' + Math.round(o.y));
+          for (const r of World.roofs) if (o.x > r.x - 14 && o.x < r.x + r.w + 14 && o.y > r.y - r.H - 4 && o.y - 20 < r.y + r.h) say('roof covers ' + Math.round(o.x - OX) + ',' + Math.round(o.y));
+        }
+        const S = World.shrine; for (const r of World.roofs) if (S.x + 44 > r.x && S.x - 44 < r.x + r.w && S.y > r.y - r.H && S.y - 128 < r.y + r.h) say('roof over the statue');
+        boss.push(stageBossAt(World.stage, HW.FINAL)); G.wave = i + 3; if (i) winRun(); Meta.bank();
+      }
+      G.update = real; return { bad, boss, wins: Object.keys(HW.wins()).sort(), best: Meta.d.sbest };
+    });
+    assert.deepEqual(m, { bad: [], boss: ['cbdc', 'ai', 'cbdc', 'quantum'], wins: ['jp', 'sv', 'th', 'us'], best: { hw: 3, hw_jp: 4, hw_sv: 5, hw_us: 6 } }); await maps.close();
     // --- rules, stepped by hand
     const page = await open({ viewport: { width: 960, height: 540 }, locale: 'th-TH' });
     const r = await page.evaluate(() => {
@@ -44,7 +67,7 @@ const phone = { hasTouch: true, isMobile: true, viewport: { width: 915, height: 
       const calm = () => { G.interT = 30; };
       // every rig, node plate, farm spot and the statue can be reached from the start
       const free = (x, y) => { const tx = Math.floor(x / TS), ty = Math.floor(y / TS); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (World.flow[(ty + b) * MAP + tx + a] < 1e9) return true; return false; };
-      out.reach = [...HW.rigs, ...G.nodes, World.shrine, ...HW_FARMS.map(([x, y]) => ({ x: x + OX, y }))].every(o => free(o.x, o.y));
+      out.reach = [...HW.rigs, ...G.nodes, World.shrine, ...HW.map.farms.map(([x, y]) => ({ x: x + OX, y }))].every(o => free(o.x, o.y));
       out.linkable = HW.rigs.every(q => G.nodes.some(n => dist(n.x, n.y, q.x, q.y) < HW.RANGE));
       const put = o => { G.player.x = o.x; G.player.y = o.y + 14; };
       const a0 = HW.shareRaw(); put(HW.rigs[0]); step(3, calm); out.repair = [HW.rigs[0].state, HW.shareRaw() < a0, !!HW.rigs[0].link];

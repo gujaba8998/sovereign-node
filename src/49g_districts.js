@@ -255,7 +255,7 @@ const District = {
       }
     }
     // Frame the original landmark and repeat the materials out by the side gates.
-    for (const [x,y] of [[144,336],[-60,228],[634,229],[136,642],[445,626]].concat(HW.on ? HW_PAVILIONS : [])) {
+    for (const [x,y] of [[144,336],[-60,228],[634,229],[136,642],[445,626]].concat(HW.on ? HW.map.pavilions : [])) {
       if (id==='sv' && y>600) continue;
       oval(x,y,53,7,'#0b1026');
       if (id==='th') pavilion(x,y);

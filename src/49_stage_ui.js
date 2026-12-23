@@ -5,7 +5,7 @@ const STAGE_UI = { x0: 9, y:39, w:Math.floor((VW-36)/4), h:177, gap:6, back:{x:9
 const stageRect = i => ({ x: STAGE_UI.x0 + i * (STAGE_UI.w + STAGE_UI.gap), y: STAGE_UI.y, w: STAGE_UI.w, h: STAGE_UI.h });
 function updateStages() {
   const I = Input;
-  if (I.pressed.KeyH || (I.clicked && inRect(I.vx, I.vy, HW.btn))) { HW.want = !HW.want; if (HW.want) G.stageSel = 0; Audio.ui(); return; }
+  if (I.pressed.KeyH || (I.clicked && inRect(I.vx, I.vy, HW.btn))) { HW.want = !HW.want; Audio.ui(); return; }
   if (G.stageSel === undefined) G.stageSel = Math.max(0, STAGES.indexOf(World.stage));
   if (I.vx !== G._lvx || I.vy !== G._lvy) { G._lvx = I.vx; G._lvy = I.vy; STAGES.forEach((st, i) => { if (inRect(I.vx, I.vy, stageRect(i))) G.stageSel = i; }); }
   if (I.pressed.ArrowLeft || I.pressed.KeyA) { G.stageSel = (G.stageSel + 3) % 4; Audio.ui(); }
@@ -19,8 +19,7 @@ function updateStages() {
   if (I.pressed.Enter || I.pressed.Space) { deployStage(G.stageSel); return; }
   if (I.pressed.Escape) G.state = 'title';
 }
-// Hashwar only has a Thailand map for now
-function deployStage(i) { if (HW.want && STAGES[i].id !== 'th') { Audio.deny(); return; } openCrewSel(i); }
+function deployStage(i) { openCrewSel(i); }
 const SKY_CACHE = [];
 function stageSky(i, w, h) {
   if (SKY_CACHE[i]) return SKY_CACHE[i];
@@ -38,7 +37,7 @@ function drawStages(ctx, t) {
   D.action(ctx,HW.btn,HW.want?'MODE: HASHWAR':'MODE: CLASSIC',HW.want?'main':'active',10);
   const sel = G.stageSel === undefined ? 0 : G.stageSel, sb = Meta.d.sbest || {};
   STAGES.forEach((st, i) => {
-    const r = stageRect(i), on = i === sel, first = TXQ.length;
+    const r = stageRect(i), on = i === sel;
     D.plate(ctx,r,on?D.raised:D.inset,on?D.orange:D.edge);
     // landmark window
     const wx = r.x + 4, wy = r.y + 4, ww = r.w - 8, wh = 96;
@@ -62,23 +61,18 @@ function drawStages(ctx, t) {
     ctx.fillStyle = PAL[on ? C.OR2 : C.SL3]; ctx.fillRect(wx, wy + wh, ww, 1);
     const cx=r.x+r.w/2, y=r.y, pad=r.x+7, end=r.x+r.w-7;
     ctx.drawImage(ATLAS.stage.flag[st.flag],pad,y+8);
-    if ((Meta.d.stars || {})[st.id]) drawStar(ctx,end-4,y+13,true,t);
+    if ((HW.want ? HW.wins() : Meta.d.stars || {})[st.id]) drawStar(ctx,end-4,y+13,true,t);
     D.type(ctx,st.name,cx,y+112,12,on?D.orange:D.ink,'center',r.w-10);
     D.type(ctx,st.city,cx,y+126,9.5,D.soft,'center',r.w-12);
     D.type(ctx,st.perk,cx,y+142,9.5,D.cyan,'center',r.w-10);
     const col=[D.good,D.orange,'#ff9954',D.warn][i];
     for(let j=0;j<4;j++) D.rect(ctx,pad+j*6,y+166-j*2,4,4+j*2,j<=i?col:D.edge);
-    D.type(ctx,'BEST W'+(sb[HW.want?'hw':st.id]||0),end,y+163,9.5,D.soft,'right',r.w-42);
+    D.type(ctx,'BEST W'+(sb[HW.want?HW.bestKey(st.id):st.id]||0),end,y+163,9.5,D.soft,'right',r.w-42);
     if(on) D.rect(ctx,r.x+4,y+r.h-3,r.w-8,2,D.orange);
-    if (HW.want && st.id !== 'th') {
-      for (let k = first; k < TXQ.length; k++) TXQ[k].a = 0.25;
-      D.rect(ctx,r.x,r.y,r.w,r.h,'rgba(5,10,22,.72)');
-      D.type(ctx,'CLASSIC ONLY',cx,y+80,10,D.soft,'center',r.w-10);
-    }
   });
   const st=STAGES[sel];
   D.type(ctx,HW.want?'REPAIR MINERS. LINK THEM TO NODES. STOP THE 51% ATTACK.':st.tag,10,231,10,D.ink,'left',VW-151);
-  D.type(ctx,HW.want?'12 WAVES   STATE MINING FARMS ON WAVES 3, 6, 9':'WAVE 10 BOSS '+BOSS_LABEL[st.bigs[0]]+'   WAVE 5 MONEY PRINTER',10,249,9.5,D.soft,'left',VW-151);
+  D.type(ctx,HW.want?'12 WAVES   STATE FARMS ON 3, 6, 9   FINAL BOSS '+BOSS_LABEL[st.bigs[0]]:'WAVE 10 BOSS '+BOSS_LABEL[st.bigs[0]]+'   WAVE 5 MONEY PRINTER',10,249,9.5,D.soft,'left',VW-151);
   D.type(ctx,Touch.on?'TAP TO DEPLOY':'ENTER / CLICK',VW-11,240,11,D.orange,'right',124);
 }
 // ---- weather particles (screen space). Returns true when rain should be skipped.

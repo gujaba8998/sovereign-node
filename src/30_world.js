@@ -11,7 +11,7 @@ const World = {
     this.stage = stage || STAGES[0];
     this.hw = HW.on; this._bg = null;
     this.PCLAMP.x1 = WORLD - 12; this.PCLAMP.y1 = WORLD - 12;
-    this.layout = LAYOUTS[HW.on ? 'hw' : this.stage.id] || null;
+    this.layout = LAYOUTS[(HW.on ? 'hw_' : '') + this.stage.id] || null;
     const rng = mulberry32(1337);
     this.puddles = [
       { x: 150, y: 230, rx: 22, ry: 8 }, { x: 410, y: 248, rx: 28, ry: 9 }, { x: 300, y: 128, rx: 34, ry: 7 },
