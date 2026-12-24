@@ -37,7 +37,8 @@ const RegionArt = {
         const row=md(y,10), a=md(x+8*Math.floor(y/10),16);
         return !a || !row ? C.BR1 : row===1 ? C.SK0 : f>.345 ? C.SK0 : C.BR2;
       }
-      return Pnt.rampAt([C.MID,C.SL2,C.CY0,C.SL3],.2+f,x,y);
+      // Warm packed earth. Cool tones are kept for the khlong so the walkable side reads at a glance.
+      return Pnt.rampAt([C.BR1,C.MET,C.SK0,C.MET],.2+f,x,y);
     }
     if (p.id==='jp') {
       if (z==='gravel' || z==='stone') return;
@@ -248,7 +249,7 @@ const RegionArt = {
     if (p[key]) return p[key];
     const [c,g]=mkCanvas(60,60), k=60/p.size;
     const colors={
-      th:['#405064','#0d1b37','#d39056'], jp:['#664259','#142333','#a48a9c'],
+      th:['#5b463c','#0d1b37','#d39056'], jp:['#664259','#142333','#a48a9c'],
       sv:['#336659','#103753','#63aba8'], us:['#425274','#0a162e','#7792b5']
     }[p.id];
     for(let y=0;y<60;y++) for(let x=0;x<60;x++) {

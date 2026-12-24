@@ -104,13 +104,18 @@ const fsEl = () => document.fullscreenElement || document.webkitFullscreenElemen
 const fsAvail = () => { const d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen) && document.fullscreenEnabled !== false; };
 const standalone = () => { try { return matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches; } catch (e) { return false; } };
 function fsButton() { if (Deck.help || Outfit.draft || G.zap || G.terminal || G.cards || (G.state!=='play' && G.state!=='title') || !Touch.on || fsEl() || standalone() || !fsAvail()) return false; FS_BTN.x = VW - 16; FS_BTN.y = G.state === 'play' ? 106 : 19; return true; }
+// Enter once by itself; if the browser refuses, the next tap tries again.
+function autoFullscreen() {
+  if (!Touch.on || Touch.fsTried || fsEl() || standalone() || !fsAvail()) return;
+  Touch.fsTried = true; goFullscreen();
+}
 function goFullscreen() {
   const d = document.documentElement;
   try {
     const r = d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : d.webkitRequestFullscreen && d.webkitRequestFullscreen();
     const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } };
-    if (r && r.then) r.then(lock).catch(() => { }); else lock();
-  } catch (e) { }
+    if (r && r.then) r.then(lock, () => { Touch.fsTried = false; }); else lock();
+  } catch (e) { Touch.fsTried = false; }
 }
 function drawFsButton(ctx, t) {
   if (!fsButton()) return;
@@ -128,6 +133,7 @@ function setupTouch() {
   addEventListener('touchstart', ev => {
     ev.preventDefault(); Audio.init();
     Touch.on = true;
+    if (Touch.portrait) return; // the rotate screen hides the menu, so a tap there only enters fullscreen
     for (const tc of ev.changedTouches) {
       const [x, y] = touchToVirtual(tc);
       if (fsButton() && Math.hypot(x - FS_BTN.x, y - FS_BTN.y) < FS_BTN.r + 6) { Touch.fsTap = true; continue; }
@@ -165,10 +171,8 @@ function setupTouch() {
     }
   }, opts);
   const end = ev => {
-    if (Touch.fsTap || (!Touch.fsTried && !standalone())) {
-      Touch.fsTried=true; Touch.fsTap=false;
-      if (!fsEl() && ev.type==='touchend') goFullscreen();
-    }
+    if (ev.type==='touchend') { if (Touch.fsTap) Touch.fsTried=false; autoFullscreen(); }
+    Touch.fsTap=false;
     for (const tc of ev.changedTouches) {
       const q=Touch.pending;
       if (q && tc.identifier===q.id) {
@@ -183,6 +187,16 @@ function setupTouch() {
     }
   };
   addEventListener('touchend', end, opts); addEventListener('touchcancel', end, opts);
+  // Turning the phone sideways may enter fullscreen without a tap, but Chrome only allows it
+  // synchronously inside this event (not window.orientationchange, not after a timeout).
+  try {
+    screen.orientation.addEventListener('change', () => {
+      if (!/^landscape/.test(screen.orientation.type)) return;
+      Touch.fsTried = false; autoFullscreen();
+    });
+  } catch (e) { }
+  // Android drops fullscreen when the player switches apps: the first tap back restores it.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) Touch.fsTried = false; });
   addEventListener('mousemove', () => { if (Touch.on && !('ontouchstart' in window)) Touch.on = false; });
 }
 // movement vector from joystick
@@ -234,10 +248,14 @@ function drawTouchUI(ctx, t) {
     }
   }
 }
-function drawRotate(dx, w, h) {
+function drawRotate(dx, w, h) { // first screen on a phone held upright, so native-resolution type
+  const u = w / 100, m = w / 2, y = h * 0.42;
   dx.fillStyle = '#07070d'; dx.fillRect(0, 0, w, h);
-  const s = Math.max(2, Math.floor(Math.min(w / 160, h / 120)));
-  const [c, x] = mkCanvas(160, 80);
-  text(x, 'ROTATE YOUR PHONE', 80, 20, C.BTC, 'c'); text(x, 'SOVEREIGN NODE PLAYS', 80, 40, C.PALE, 'c'); text(x, 'IN LANDSCAPE', 80, 50, C.PALE, 'c');
-  dx.imageSmoothingEnabled = false; dx.drawImage(c, Math.round((w - 160 * s) / 2), Math.round((h - 80 * s) / 2), 160 * s, 80 * s);
+  dx.strokeStyle = PAL[C.BTC]; dx.lineWidth = Math.max(2, u * 0.9); dx.strokeRect(m - 17 * u, y - 26 * u, 34 * u, 18 * u);
+  dx.fillStyle = PAL[C.BTC]; dx.fillRect(m - 14.5 * u, y - 19 * u, u, 4 * u);
+  dx.textAlign = 'center'; dx.textBaseline = 'middle';
+  const line = (s, size, dy, col) => { dx.font = `600 ${Math.round(size * u)}px ${TH_FONT}`; dx.fillStyle = PAL[col]; dx.fillText(tr(s), m, y + dy * u, 92 * u); };
+  line('ROTATE YOUR PHONE', 8, 4, C.BTC); line('SOVEREIGN NODE PLAYS IN LANDSCAPE', 4.4, 14, C.PALE);
+  if (fsAvail() && !fsEl()) line('OR JUST TAP THE SCREEN', 5, 25, C.CY2);
+  dx.textAlign = 'left';
 }
