@@ -240,7 +240,7 @@ const CrewFX = {
   },
   // Keep simultaneous radio messages away from the reticle, boss and node HUD.
   dialogue(g,t,tk,id,y) {
-    if(HW.on) y+=62; // below the minimap
+    y+=62; // below the minimap, which both modes draw since V31
     const x=5, w=Math.min(178,Math.round(VW*.31)), col=CrewArt.accents[id];
     const name=id==='tum'?'AJARN TUM':CREW[id].name;
     const rows=Deck.wrap(tk.msg,9,w-43), h=rows.length>1?42:34;

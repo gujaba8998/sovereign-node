@@ -42,7 +42,7 @@ TH_DICT = {
   'TAP / CLICK TO RESYNC': 'แตะเพื่อเล่นอีกรอบ', 'ENTER / CLICK': 'ENTER / คลิก',
   'COLD VAULT - PERMANENT UPGRADES': 'คลังถาวร - อัปเกรดติดตัวทุกรอบ',
   'CHOOSE YOUR JURISDICTION': 'เลือกประเทศที่จะปกป้อง', 'TAP TO DEPLOY': 'แตะเพื่อเริ่ม',
-  'ROTATE YOUR PHONE': 'หมุนโทรศัพท์', 'IN LANDSCAPE': 'เป็นแนวนอน', 'FULLSCREEN': 'เต็มจอ',
+  'ROTATE YOUR PHONE': 'หมุนโทรศัพท์', 'SOVEREIGN NODE PLAYS IN LANDSCAPE': 'SOVEREIGN NODE เล่นแนวนอน', 'OR JUST TAP THE SCREEN': 'หรือแตะจอหนึ่งครั้ง', 'FULLSCREEN': 'เต็มจอ',
   // stages
   'THAILAND': 'ประเทศไทย', 'JAPAN': 'ญี่ปุ่น', 'EL SALVADOR': 'เอลซัลวาดอร์', 'USA': 'อเมริกา',
   'BANGKOK': 'กรุงเทพฯ', 'TOKYO': 'โตเกียว', 'SAN SALVADOR': 'ซานซัลวาดอร์', 'NEW YORK': 'นิวยอร์ก',

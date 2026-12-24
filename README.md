@@ -195,3 +195,10 @@ Country cards show the routes for the selected mode. The minimap marks the opera
 - **New York** has solid buildings, service alleys, crosswalks and two active subway entrances. Buildings stop ordinary bullets.
 
 Classic uses 52×52 tiles and Hashwar uses 72×72. Each Hashwar map keeps its 10 rigs, 5 node sites, state farms, statue and records. The game paints terrain once per district and builds both maps from the same data used for movement.
+
+## v31.1 - First Play
+
+- **Automatic fullscreen.** On Android Chrome, turning the phone sideways fills the screen. If the browser refuses, the next tap does it. Tapping the rotate screen also works with auto-rotate off. Leaving fullscreen on purpose is respected until the next rotation or app switch. Browsers without the Fullscreen API need Add to Home Screen.
+- **HODL Drone and Sentry Turret** no longer shoot into New York buildings. They pick a target they can hit, and the drone stays out of walls.
+- **Helper messages** appear below the minimap in Classic too.
+- **Bangkok ground** is warm earth, so the canal is easy to tell apart.

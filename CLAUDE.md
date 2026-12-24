@@ -102,6 +102,7 @@ NODE_PATH=$(npm root -g) node qa/crew.js              # six visitors, both FX ti
 NODE_PATH=$(npm root -g) CREW=jakk node qa/audio-bench.js # touch frame time with a visitor and emergency support
 NODE_PATH=$(npm root -g) node qa/terrain.js           # eight maps, collision, gate routes, outposts, boss arrivals
 NODE_PATH=$(npm root -g) node qa/hashwar.js           # mode switch, repair, link, capture, 51% attack, farm, statue, defeat rule
+NODE_PATH=$(npm root -g) node qa/firstplay.js         # fullscreen on rotation, rotate screen, dialogue, shop guns, khlong contrast
 NODE_PATH=$(npm root -g) node qa/render-bench.js       # synthetic touch workload, median and p95 in ms
 ```
 Needs Playwright with a Chromium (`npm i -g playwright && npx playwright install chromium`, or set `CHROME=/path/to/chrome`). `?autotest` exposes `window.__sn` (`G`, `World`, `PERF`, `ATLAS`, `Input`) and `window.__autobot(true)` (aim-bot with god-mode). The script fails on any page error.

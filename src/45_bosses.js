@@ -145,10 +145,22 @@ function nearestEnemy(x, y, range) {
   for (const e of G.enemies) { if (e.dead || !e.entered) continue; const d = dist2(x, y, e.x, e.y - (e.hb ? 14 : 0)); if (d < bd) { bd = d; best = e; } }
   return best;
 }
+// Shop guns shoot straight, so they only pick targets with no city block in the way.
+// Other terrain (water, garden banks, rock) lets shots through. Test the ray last: it is the slow part.
+function clearTarget(x, y, range) {
+  let best = null, bd = range * range;
+  const city = World.stage.id === 'us';
+  for (const e of G.enemies) {
+    if (e.dead || !e.entered) continue;
+    const d = dist2(x, y, e.x, e.y - (e.hb ? 14 : 0));
+    if (d < bd && !(city && World.crosses(x, y, e.x, e.y))) { bd = d; best = e; }
+  }
+  return best;
+}
 function updateHelpers(dt) {
   for (const t of G.turrets) {
     t.cd -= dt; t.flash -= dt;
-    const e = nearestEnemy(t.x, t.y, 140);
+    const e = clearTarget(t.x, t.y, 140);
     if (e) {
       const ty = e.y - (e.hb ? 18 : e.type === 'drone' ? e.z * 0.4 : 4);
       t.aim = Math.atan2(ty - (t.y - 12), e.x - t.x);
@@ -163,9 +175,11 @@ function updateHelpers(dt) {
   const b = G.buddy, p = G.player;
   if (b) {
     b.t += dt; b.cd -= dt;
-    const tx = p.x + Math.cos(b.t * 1.4) * 20, ty = p.y + Math.sin(b.t * 1.4) * 12;
+    let tx = p.x + Math.cos(b.t * 1.4) * 20, ty = p.y + Math.sin(b.t * 1.4) * 12;
+    // beside a building the orbit would dip into the wall and jam the gun: hold over the operator
+    if (World.stage.id === 'us' && World.crosses(p.x, p.y, tx, ty)) { tx = p.x; ty = p.y; }
     b.x = lerp(b.x, tx, Math.min(1, dt * 4)); b.y = lerp(b.y, ty, Math.min(1, dt * 4));
-    const e = p.dead <= 0 ? nearestEnemy(b.x, b.y, 130) : null;
+    const e = p.dead <= 0 ? clearTarget(b.x, b.y, 130) : null;
     if (e && b.cd <= 0) {
       b.cd = 0.55; const ty2 = e.y - (e.hb ? 18 : 2), a = Math.atan2(ty2 - b.y, e.x - b.x);
       G.proj.push({ x: b.x, y: b.y, z: 16, vx: Math.cos(a) * 400, vy: Math.sin(a) * 400, life: 0.5, dmg: 13 * p.dmgMult, kb: 50, owner: 'p', kind: 'pulse', wpn: 'buddy', px: b.x, py: b.y });

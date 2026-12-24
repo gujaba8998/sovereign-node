@@ -312,7 +312,7 @@ TH_DICT = {
   'TAP / CLICK TO RESYNC': 'แตะเพื่อเล่นอีกรอบ', 'ENTER / CLICK': 'ENTER / คลิก',
   'COLD VAULT - PERMANENT UPGRADES': 'คลังถาวร - อัปเกรดติดตัวทุกรอบ',
   'CHOOSE YOUR JURISDICTION': 'เลือกประเทศที่จะปกป้อง', 'TAP TO DEPLOY': 'แตะเพื่อเริ่ม',
-  'ROTATE YOUR PHONE': 'หมุนโทรศัพท์', 'IN LANDSCAPE': 'เป็นแนวนอน', 'FULLSCREEN': 'เต็มจอ',
+  'ROTATE YOUR PHONE': 'หมุนโทรศัพท์', 'SOVEREIGN NODE PLAYS IN LANDSCAPE': 'SOVEREIGN NODE เล่นแนวนอน', 'OR JUST TAP THE SCREEN': 'หรือแตะจอหนึ่งครั้ง', 'FULLSCREEN': 'เต็มจอ',
   // stages
   'THAILAND': 'ประเทศไทย', 'JAPAN': 'ญี่ปุ่น', 'EL SALVADOR': 'เอลซัลวาดอร์', 'USA': 'อเมริกา',
   'BANGKOK': 'กรุงเทพฯ', 'TOKYO': 'โตเกียว', 'SAN SALVADOR': 'ซานซัลวาดอร์', 'NEW YORK': 'นิวยอร์ก',
@@ -3081,7 +3081,8 @@ const RegionArt = {
         const row=md(y,10), a=md(x+8*Math.floor(y/10),16);
         return !a || !row ? C.BR1 : row===1 ? C.SK0 : f>.345 ? C.SK0 : C.BR2;
       }
-      return Pnt.rampAt([C.MID,C.SL2,C.CY0,C.SL3],.2+f,x,y);
+      // Warm packed earth. Cool tones are kept for the khlong so the walkable side reads at a glance.
+      return Pnt.rampAt([C.BR1,C.MET,C.SK0,C.MET],.2+f,x,y);
     }
     if (p.id==='jp') {
       if (z==='gravel' || z==='stone') return;
@@ -3292,7 +3293,7 @@ const RegionArt = {
     if (p[key]) return p[key];
     const [c,g]=mkCanvas(60,60), k=60/p.size;
     const colors={
-      th:['#405064','#0d1b37','#d39056'], jp:['#664259','#142333','#a48a9c'],
+      th:['#5b463c','#0d1b37','#d39056'], jp:['#664259','#142333','#a48a9c'],
       sv:['#336659','#103753','#63aba8'], us:['#425274','#0a162e','#7792b5']
     }[p.id];
     for(let y=0;y<60;y++) for(let x=0;x<60;x++) {
@@ -5050,10 +5051,22 @@ function nearestEnemy(x, y, range) {
   for (const e of G.enemies) { if (e.dead || !e.entered) continue; const d = dist2(x, y, e.x, e.y - (e.hb ? 14 : 0)); if (d < bd) { bd = d; best = e; } }
   return best;
 }
+// Shop guns shoot straight, so they only pick targets with no city block in the way.
+// Other terrain (water, garden banks, rock) lets shots through. Test the ray last: it is the slow part.
+function clearTarget(x, y, range) {
+  let best = null, bd = range * range;
+  const city = World.stage.id === 'us';
+  for (const e of G.enemies) {
+    if (e.dead || !e.entered) continue;
+    const d = dist2(x, y, e.x, e.y - (e.hb ? 14 : 0));
+    if (d < bd && !(city && World.crosses(x, y, e.x, e.y))) { bd = d; best = e; }
+  }
+  return best;
+}
 function updateHelpers(dt) {
   for (const t of G.turrets) {
     t.cd -= dt; t.flash -= dt;
-    const e = nearestEnemy(t.x, t.y, 140);
+    const e = clearTarget(t.x, t.y, 140);
     if (e) {
       const ty = e.y - (e.hb ? 18 : e.type === 'drone' ? e.z * 0.4 : 4);
       t.aim = Math.atan2(ty - (t.y - 12), e.x - t.x);
@@ -5068,9 +5081,11 @@ function updateHelpers(dt) {
   const b = G.buddy, p = G.player;
   if (b) {
     b.t += dt; b.cd -= dt;
-    const tx = p.x + Math.cos(b.t * 1.4) * 20, ty = p.y + Math.sin(b.t * 1.4) * 12;
+    let tx = p.x + Math.cos(b.t * 1.4) * 20, ty = p.y + Math.sin(b.t * 1.4) * 12;
+    // beside a building the orbit would dip into the wall and jam the gun: hold over the operator
+    if (World.stage.id === 'us' && World.crosses(p.x, p.y, tx, ty)) { tx = p.x; ty = p.y; }
     b.x = lerp(b.x, tx, Math.min(1, dt * 4)); b.y = lerp(b.y, ty, Math.min(1, dt * 4));
-    const e = p.dead <= 0 ? nearestEnemy(b.x, b.y, 130) : null;
+    const e = p.dead <= 0 ? clearTarget(b.x, b.y, 130) : null;
     if (e && b.cd <= 0) {
       b.cd = 0.55; const ty2 = e.y - (e.hb ? 18 : 2), a = Math.atan2(ty2 - b.y, e.x - b.x);
       G.proj.push({ x: b.x, y: b.y, z: 16, vx: Math.cos(a) * 400, vy: Math.sin(a) * 400, life: 0.5, dmg: 13 * p.dmgMult, kb: 50, owner: 'p', kind: 'pulse', wpn: 'buddy', px: b.x, py: b.y });
@@ -6020,13 +6035,18 @@ const fsEl = () => document.fullscreenElement || document.webkitFullscreenElemen
 const fsAvail = () => { const d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen) && document.fullscreenEnabled !== false; };
 const standalone = () => { try { return matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches; } catch (e) { return false; } };
 function fsButton() { if (Deck.help || Outfit.draft || G.zap || G.terminal || G.cards || (G.state!=='play' && G.state!=='title') || !Touch.on || fsEl() || standalone() || !fsAvail()) return false; FS_BTN.x = VW - 16; FS_BTN.y = G.state === 'play' ? 106 : 19; return true; }
+// Enter once by itself; if the browser refuses, the next tap tries again.
+function autoFullscreen() {
+  if (!Touch.on || Touch.fsTried || fsEl() || standalone() || !fsAvail()) return;
+  Touch.fsTried = true; goFullscreen();
+}
 function goFullscreen() {
   const d = document.documentElement;
   try {
     const r = d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : d.webkitRequestFullscreen && d.webkitRequestFullscreen();
     const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } };
-    if (r && r.then) r.then(lock).catch(() => { }); else lock();
-  } catch (e) { }
+    if (r && r.then) r.then(lock, () => { Touch.fsTried = false; }); else lock();
+  } catch (e) { Touch.fsTried = false; }
 }
 function drawFsButton(ctx, t) {
   if (!fsButton()) return;
@@ -6044,6 +6064,7 @@ function setupTouch() {
   addEventListener('touchstart', ev => {
     ev.preventDefault(); Audio.init();
     Touch.on = true;
+    if (Touch.portrait) return; // the rotate screen hides the menu, so a tap there only enters fullscreen
     for (const tc of ev.changedTouches) {
       const [x, y] = touchToVirtual(tc);
       if (fsButton() && Math.hypot(x - FS_BTN.x, y - FS_BTN.y) < FS_BTN.r + 6) { Touch.fsTap = true; continue; }
@@ -6081,10 +6102,8 @@ function setupTouch() {
     }
   }, opts);
   const end = ev => {
-    if (Touch.fsTap || (!Touch.fsTried && !standalone())) {
-      Touch.fsTried=true; Touch.fsTap=false;
-      if (!fsEl() && ev.type==='touchend') goFullscreen();
-    }
+    if (ev.type==='touchend') { if (Touch.fsTap) Touch.fsTried=false; autoFullscreen(); }
+    Touch.fsTap=false;
     for (const tc of ev.changedTouches) {
       const q=Touch.pending;
       if (q && tc.identifier===q.id) {
@@ -6099,6 +6118,16 @@ function setupTouch() {
     }
   };
   addEventListener('touchend', end, opts); addEventListener('touchcancel', end, opts);
+  // Turning the phone sideways may enter fullscreen without a tap, but Chrome only allows it
+  // synchronously inside this event (not window.orientationchange, not after a timeout).
+  try {
+    screen.orientation.addEventListener('change', () => {
+      if (!/^landscape/.test(screen.orientation.type)) return;
+      Touch.fsTried = false; autoFullscreen();
+    });
+  } catch (e) { }
+  // Android drops fullscreen when the player switches apps: the first tap back restores it.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) Touch.fsTried = false; });
   addEventListener('mousemove', () => { if (Touch.on && !('ontouchstart' in window)) Touch.on = false; });
 }
 // movement vector from joystick
@@ -6150,12 +6179,16 @@ function drawTouchUI(ctx, t) {
     }
   }
 }
-function drawRotate(dx, w, h) {
+function drawRotate(dx, w, h) { // first screen on a phone held upright, so native-resolution type
+  const u = w / 100, m = w / 2, y = h * 0.42;
   dx.fillStyle = '#07070d'; dx.fillRect(0, 0, w, h);
-  const s = Math.max(2, Math.floor(Math.min(w / 160, h / 120)));
-  const [c, x] = mkCanvas(160, 80);
-  text(x, 'ROTATE YOUR PHONE', 80, 20, C.BTC, 'c'); text(x, 'SOVEREIGN NODE PLAYS', 80, 40, C.PALE, 'c'); text(x, 'IN LANDSCAPE', 80, 50, C.PALE, 'c');
-  dx.imageSmoothingEnabled = false; dx.drawImage(c, Math.round((w - 160 * s) / 2), Math.round((h - 80 * s) / 2), 160 * s, 80 * s);
+  dx.strokeStyle = PAL[C.BTC]; dx.lineWidth = Math.max(2, u * 0.9); dx.strokeRect(m - 17 * u, y - 26 * u, 34 * u, 18 * u);
+  dx.fillStyle = PAL[C.BTC]; dx.fillRect(m - 14.5 * u, y - 19 * u, u, 4 * u);
+  dx.textAlign = 'center'; dx.textBaseline = 'middle';
+  const line = (s, size, dy, col) => { dx.font = `600 ${Math.round(size * u)}px ${TH_FONT}`; dx.fillStyle = PAL[col]; dx.fillText(tr(s), m, y + dy * u, 92 * u); };
+  line('ROTATE YOUR PHONE', 8, 4, C.BTC); line('SOVEREIGN NODE PLAYS IN LANDSCAPE', 4.4, 14, C.PALE);
+  if (fsAvail() && !fsEl()) line('OR JUST TAP THE SCREEN', 5, 25, C.CY2);
+  dx.textAlign = 'left';
 }
 
 // ---- 49_stage_ui.js
@@ -9147,7 +9180,7 @@ const CrewFX = {
   },
   // Keep simultaneous radio messages away from the reticle, boss and node HUD.
   dialogue(g,t,tk,id,y) {
-    if(HW.on) y+=62; // below the minimap
+    y+=62; // below the minimap, which both modes draw since V31
     const x=5, w=Math.min(178,Math.round(VW*.31)), col=CrewArt.accents[id];
     const name=id==='tum'?'AJARN TUM':CREW[id].name;
     const rows=Deck.wrap(tk.msg,9,w-43), h=rows.length>1?42:34;
