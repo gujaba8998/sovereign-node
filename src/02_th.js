@@ -83,7 +83,7 @@ TH_DICT = {
   'SOVEREIGN TERMINAL': 'เทอร์มินัล (ร้านค้า)', 'TAP AN ITEM TO BUY': 'แตะไอเทมเพื่อซื้อ', 'TAP SHOP TO UPGRADE': 'แตะร้านค้าเพื่ออัปเกรด',
   'INSUFFICIENT SATS': 'sats ไม่พอ', 'EQUIPPED': 'ใส่แล้ว', 'INSTALLED': 'ติดตั้งแล้ว', 'ACTIVE': 'ทำงานอยู่', 'OWNED': 'มีแล้ว', 'MAX': 'เต็ม',
   'BLOCKS MINED': 'บล็อกที่ขุดได้', 'SATS EARNED': 'sats ที่หาได้', 'WAVES SURVIVED': 'เวฟที่รอด', 'HALVINGS': 'จำนวน Halving',
-  'EXFILTRATED': 'หนีไปแล้ว', 'RUG PULL!': 'ชิ่งหนี!', 'RUGGED': 'โดนชิ่ง', 'DISCONNECTED': 'ตัดการเชื่อมต่อ', 'LIQUIDATED': 'ถูกชำระบัญชี', 'MARGIN CALL': 'มาร์จิ้นคอล',
+  'EXFILTRATED': 'หนีไปแล้ว', 'RUG PULL!': 'ชิ่งหนี!', 'RUGGED': 'โดนชิ่ง', 'DISCONNECTED': 'ตัดการเชื่อมต่อ', 'STAGGERED': 'ชะงัก!', 'LIQUIDATED': 'ถูกชำระบัญชี', 'MARGIN CALL': 'มาร์จิ้นคอล',
   'SKILL EVOLVED': 'สกิลวิวัฒนาการแล้ว',
   // waves / banners
   'INFLATION WRAITHS INBOUND': 'ฝูงวิญญาณเงินเฟ้อกำลังมา',

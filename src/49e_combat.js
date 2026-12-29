@@ -175,13 +175,6 @@ const Combat = {
         dot('#dcefff', x, y+s);
       }
     });
-    stamp('ice', i => {
-      const h = 5 + i*3;
-      for (let y = 0; y < h; y++) {
-        const w = Math.round(3*(1-y/h));
-        dot('#5369c4', -w, -y, 2*w+1); dot('#a7eaff', -w, -y, w+1); dot(white, -w, -y);
-      }
-    });
     stamp('ember', (i,s) => {
       line('#ff4020',-2,0,s*2,-6-i,3);
       line('#ffae26',-1,0,s*2,-5-i,2); dot('#ffe481',0,-2,2,3);
@@ -263,15 +256,9 @@ const Combat = {
   },
   ring(g, r) {
     const k = r.t / r.life, rad = r.max * easeOut(k);
-    const n = (r.style === 'nova' ? 8 : 6) * (Visual.level ? 2 : 1);
+    const n = 6 * (Visual.level ? 2 : 1);
     g.globalAlpha = Math.min(1, 3 * (1-k));
-    if (r.style === 'nova') {
-      g.fillStyle = '#81caff'; pxRing(g,r.x,r.y,rad,0.62);
-      for (let i = 0; i < n; i++) {
-        const a = i * Math.PI * 2 / n;
-        this.draw(g, 'ice', Math.min(3,Math.floor(k*6)), r.x+rad*Math.cos(a), r.y+rad*Math.sin(a)*0.62, Math.cos(a)*0.42);
-      }
-    } else if (r.style === 'emp') {
+    if (r.style === 'emp') {
       g.fillStyle = '#46fff4'; pxRing(g,r.x,r.y,rad,0.62,5);
       for (let i = 0; i < n; i++) {
         const a = i * Math.PI * 2 / n + k*0.7, dx = Math.cos(a), dy = Math.sin(a)*0.62;

@@ -355,7 +355,7 @@ function render(alpha) {
   }
   for (const e of G.enemies) {
     if (!inView(e.x, e.y, e.boss ? 104 : 64)) continue;
-    const s = enemySprite(e), z = e.type === 'wraith' ? 3 + Math.round(Math.sin(e.t * 4) * 1.5) : e.fly ? Math.round(e.z) : e.hz ? Math.round(e.hz) : 0;
+    const s = Afflict.pose(e, enemySprite(e)), z = e.type === 'wraith' ? 3 + Math.round(Math.sin(e.t * 4) * 1.5) : e.fly ? Math.round(e.z) : e.hz ? Math.round(e.hz) : 0;
     if (e.type === 'aidecoy') {
       shadows.push([e.x,e.y,12]);
       addDraw(e.y, () => {}, g => { Threat.decoy(g,e,s,z); if(e.web>0||e.exposed>0) CrewFX.status(g,e,t); }, false);
@@ -365,6 +365,7 @@ function render(alpha) {
     shadows.push([e.x, e.y, e.boss ? 24 : e.type === 'enforcer' ? 11 : e.type === 'scam' ? 4 + Math.floor(e.pump) * 2 : 6]);
     addDraw(e.fly ? e.y + z + 40 : e.y, g => {
       drawSpr(g, s, e.x + jx, e.y - z, e.flip);
+      Afflict.tint(g, e, s, e.x + jx, e.y - z);
       // Keep the original silhouette and attack pose readable through sustained fire.
       if (e.flash > 0 || e.state === 'rug') {
         g.globalAlpha = e.state === 'rug' ? 0.24 + Math.sin(t*15)*0.17 : e.burn > 0 ? 0.24 : e.flash === 1 ? 0.32 : 0.58;
@@ -373,6 +374,7 @@ function render(alpha) {
       }
     }, g => {
       drawSprE(g,s,e.x+jx,e.y-z,e.flip);
+      Afflict.draw(g, e, e.x, e.y - z, t);
       if(e.web>0||e.exposed>0) CrewFX.status(g,e,t);
     }, true);
   }
@@ -462,7 +464,8 @@ function render(alpha) {
   for (const r of G.rings) {
     if (r.style) {
       if (inView(r.x,r.y,r.max+24)) {
-        if (r.style === 'emp' || r.style === 'blast' || r.style === 'nova') Combat.ring(ctx, r);
+        if (r.style === 'nova') Afflict.nova(ctx, r);
+        else if (r.style === 'emp' || r.style === 'blast') Combat.ring(ctx, r);
         else Threat.burst(ctx,r);
       }
       continue;
@@ -893,7 +896,7 @@ function frame(now) {
 
 function boot() {
   DISP = document.getElementById('game'); DX = DISP.getContext('2d');
-  Outfit.init(); bakeAtlas(); bakeRadar(); Combat.bake(); Threat.bake(); CrewFX.bake(); World.build(); initRender();
+  Outfit.init(); bakeAtlas(); bakeRadar(); Combat.bake(); Afflict.bake(); Threat.bake(); CrewFX.bake(); World.build(); initRender();
   G.reset(); G.state = 'title';
   // title camera: drift around node
   G.cam.x = World.node.x - VW / 2; G.cam.y = World.node.y - VH / 2 - 30;
