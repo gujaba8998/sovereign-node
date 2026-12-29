@@ -3861,7 +3861,7 @@ function melee(p) {
     hits++;
     const nx = dx / (d || 1), ny = dy / (d || 1);
     hurtEnemy(e, 22 * p.dmgMult, nx, ny, 300, 'melee');
-    e.stun = Math.max(e.stun, e.boss ? 0.1 : 0.7);
+    stunEnemy(e, e.boss ? 0.1 : 0.7, 'zap');
     FX.sparks(e.x, e.y, 10, 8, [C.CY, C.CY2, C.WHITE], 110, Math.atan2(ny, nx), 0.7);
   }
   const ex = gx + Math.cos(p.aim) * 16, ey = gy + Math.sin(p.aim) * 16;
@@ -4101,7 +4101,7 @@ function chainArc(src, dmg, n, violet = false) {
     if (!best) break;
     FX.arc(cur.x, cur.y - 10 - (cur.z || 0), best.x, best.y - 10 - (best.z || 0), violet);
     hit.add(best); const dx = best.x - cur.x, dy = best.y - cur.y, d = Math.hypot(dx, dy) || 1;
-    hurtEnemy(best, dmg, dx / d, dy / d, 40, 'arc'); best.stun = Math.max(best.stun, 0.15);
+    hurtEnemy(best, dmg, dx / d, dy / d, 40, 'arc'); stunEnemy(best, 0.15, 'zap');
     FX.flash(best.x, best.y - 8, 26, violet ? 'vi' : 'cy', 0.06);
     cur = best;
   }
@@ -4354,7 +4354,7 @@ function tumArrive(c) {
   G.tum = { x: ax + 18, y: ay + 6, gate, state: 'help', t: 0, shotT: 0.3, flip: true, moving: false, gave: false, line: null, lineT: 0, rescue: c ? (nodeIn ? 'node' : 'player') : null };
   // arrival burst: stun and push back hostiles around the one in danger
   CrewFX.emit('tum',ax,ay-13,.82,1.36); FX.shake(0.4);
-  for (const e of G.enemies) { const d = dist(e.x, e.y, ax, ay); if (d < 90) { e.stun = Math.max(e.stun, e.boss ? 0.4 : 2); if (!e.boss && d > 1) { e.x += (e.x - ax) / d * 14; e.y += (e.y - ay) / d * 14; } } }
+  for (const e of G.enemies) { const d = dist(e.x, e.y, ax, ay); if (d < 90) { stunEnemy(e, e.boss ? 0.4 : 2, 'zap'); if (!e.boss && d > 1) { e.x += (e.x - ax) / d * 14; e.y += (e.y - ay) / d * 14; } } }
   G.toast(c ? 'AJARN TUM TO THE RESCUE!' : 'AJARN TUM HAS ARRIVED TO HELP!', C.OR3, 3);
   Audio.osc('triangle', 660, 990, 0.12, 0.08); Audio.osc('triangle', 990, 1320, 0.12, 0.08, Audio.sfx, 0.12);
   tumSay(c ? pick(['HOLD ON! I GOT YOU!', 'DONT PANIC SELL!', 'STAY CALM AND HODL!']) : pick(TUM_LINES));
@@ -5117,7 +5117,7 @@ function empBlast(x, y) {
   for (const e of G.enemies) {
     if (e.dead || Math.hypot(e.x - x, (e.y - y) / 0.62) > R + e.r) continue;
     const d = dist(x, y, e.x, e.y) || 1;
-    e.stun = Math.max(e.stun, e.boss ? 1.2 : 2.6);
+    stunEnemy(e, e.boss ? 1.2 : 2.6, 'zap');
     if (e.type === 'drone' && e.state === 'lock') e.state = 'move';
     FX.arc(x, y - 6, e.x, e.y - 10 - (e.z || 0));
     hurtEnemy(e, 30 * G.player.dmgMult, (e.x - x) / d, (e.y - y) / d, 160, 'emp');
@@ -5835,7 +5835,7 @@ function updateSkills(dt) {
         const e = cand.splice((Math.random() * cand.length) | 0, 1)[0], ty = e.y - (e.z || 0) - 8;
         FX.arc(e.x + rnd(-10, 10), ty - 140, e.x, ty); FX.arc(e.x + rnd(-6, 6), ty - 140, e.x, ty);
         FX.flash(e.x, e.y, 50, 'cy', 0.12, 1.2); FX.sparks(e.x, e.y, 4, 8, [C.CY2, C.WHITE], 90);
-        hurtEnemy(e, (22 + 10 * S.bolt) * p.dmgMult, 0, 0, 40, 'bolt'); e.stun = Math.max(e.stun, e.boss ? 0.05 : 0.3); if (p.evo.bolt && !e.dead) chainArc(e, (14 + 6 * S.bolt) * p.dmgMult, 2);
+        hurtEnemy(e, (22 + 10 * S.bolt) * p.dmgMult, 0, 0, 40, 'bolt'); stunEnemy(e, e.boss ? 0.05 : 0.3, 'zap'); if (p.evo.bolt && !e.dead) chainArc(e, (14 + 6 * S.bolt) * p.dmgMult, 2);
       }
       Audio.zap(); Audio.osc('sawtooth', 1800, 100, 0.2, 0.06);
     }
@@ -5845,10 +5845,10 @@ function updateSkills(dt) {
     k.novaT -= dt;
     if (k.novaT <= 0) {
       k.novaT = p.evo.nova ? 2 : Math.max(2.2, 5.2 - S.nova * 0.5); const R2 = 46 + S.nova * 9 + (p.evo.nova ? 34 : 0);
-      FX.ring(p.x, p.y, R2, C.CY2, 0.35, 'nova'); FX.ring(p.x, p.y, R2 * 0.7, C.WHITE, 0.25); FX.flash(p.x, p.y, R2 * 1.6, 'cy', 0.2);
+      FX.ring(p.x, p.y, R2, C.CY2, 0.8, 'nova'); FX.flash(p.x, p.y, R2 * 1.6, 'cy', 0.2);
       FX.sparks(p.x, p.y, 4, 18, [C.CY, C.CY2, C.WHITE], 140);
       Audio.osc('triangle', 2400, 300, 0.3, 0.08); Audio.noise(0.3, 0.2, 'highpass', 4000, 1500);
-      for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - p.x, (e.y - p.y) / 0.62) < R2 + e.r) { const d = dist(p.x, p.y, e.x, e.y) || 1; hurtEnemy(e, (18 + 8 * S.nova) * p.dmgMult, (e.x - p.x) / d, (e.y - p.y) / d, 160, 'nova'); e.stun = Math.max(e.stun, e.boss ? 0.2 : p.evo.nova ? 2 : 0.7 + S.nova * 0.1); }
+      for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - p.x, (e.y - p.y) / 0.62) < R2 + e.r) { const d = dist(p.x, p.y, e.x, e.y) || 1; hurtEnemy(e, (18 + 8 * S.nova) * p.dmgMult, (e.x - p.x) / d, (e.y - p.y) / d, 160, 'nova'); stunEnemy(e, e.boss ? 0.2 : p.evo.nova ? 2 : 0.7 + S.nova * 0.1, 'ice'); }
     }
   }
 }
@@ -7082,13 +7082,6 @@ const Combat = {
         dot('#dcefff', x, y+s);
       }
     });
-    stamp('ice', i => {
-      const h = 5 + i*3;
-      for (let y = 0; y < h; y++) {
-        const w = Math.round(3*(1-y/h));
-        dot('#5369c4', -w, -y, 2*w+1); dot('#a7eaff', -w, -y, w+1); dot(white, -w, -y);
-      }
-    });
     stamp('ember', (i,s) => {
       line('#ff4020',-2,0,s*2,-6-i,3);
       line('#ffae26',-1,0,s*2,-5-i,2); dot('#ffe481',0,-2,2,3);
@@ -7170,15 +7163,9 @@ const Combat = {
   },
   ring(g, r) {
     const k = r.t / r.life, rad = r.max * easeOut(k);
-    const n = (r.style === 'nova' ? 8 : 6) * (Visual.level ? 2 : 1);
+    const n = 6 * (Visual.level ? 2 : 1);
     g.globalAlpha = Math.min(1, 3 * (1-k));
-    if (r.style === 'nova') {
-      g.fillStyle = '#81caff'; pxRing(g,r.x,r.y,rad,0.62);
-      for (let i = 0; i < n; i++) {
-        const a = i * Math.PI * 2 / n;
-        this.draw(g, 'ice', Math.min(3,Math.floor(k*6)), r.x+rad*Math.cos(a), r.y+rad*Math.sin(a)*0.62, Math.cos(a)*0.42);
-      }
-    } else if (r.style === 'emp') {
+    if (r.style === 'emp') {
       g.fillStyle = '#46fff4'; pxRing(g,r.x,r.y,rad,0.62,5);
       for (let i = 0; i < n; i++) {
         const a = i * Math.PI * 2 / n + k*0.7, dx = Math.cos(a), dy = Math.sin(a)*0.62;
@@ -9904,6 +9891,154 @@ function paintShrine() {
   return p.outline(C.K);
 }
 
+// ---- 49q_afflict.js
+'use strict';
+// V31.2 Visible afflictions: ice, shock and fire on hostiles, plus the Cold Storage crystals.
+// Rendering only. The one gameplay field, e.stun, keeps its old values; stunEnemy() just remembers the cause.
+// Everything is baked once into one CPU-backed sheet, so an affliction costs a single drawImage.
+function stunEnemy(e, dur, fx) {
+  if (dur >= e.stun) e.stunFx = fx;
+  e.stun = Math.max(e.stun, dur);
+}
+const Afflict = {
+  W: 80, H: 64, sheet: null,
+  rows: { ice: 0, zap: 1, burn: 2 },
+  // Half width and height of the body each size wraps: walkers, heavies, bosses.
+  sizes: [[8, 20], [14, 32], [27, 48]],
+  crystals: [],
+  bake() {
+    const { W, H } = this, [sheet, g] = mkCanvas(W * 12, H * 3 + 24);
+    this.sheet = sheet;
+    const dot = (c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+    const line = (c, x, y, u, v, s = 1) => { g.fillStyle = c; pxLine(g, x, y, u, v, s); };
+    const noise = n => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
+    // Faceted shard, lit from the left, leaning by `lean` pixels at the tip.
+    const shard = (x, y, h, w, lean) => {
+      for (let j = 0; j < h; j++) {
+        const k = 1 - j / h, r = Math.max(0, Math.round(w * k)), cx = Math.round(x + lean * j / h);
+        dot('#2c58aa', cx - r, y - j, 2 * r + 1);
+        dot('#62c8f4', cx - r, y - j, r + 1);
+        dot(j > h * 0.6 ? '#ffffff' : '#a6ecff', cx - r, y - j);
+      }
+    };
+    const cell = (kind, size, f, paint) => {
+      g.save(); g.translate((size * 4 + f) * W + W / 2, this.rows[kind] * H + H - 8);
+      g.beginPath(); g.rect(-W / 2, 8 - H, W, H); g.clip(); paint(); g.restore();
+    };
+    this.sizes.forEach(([bw, bh], z) => {
+      for (let f = 0; f < 4; f++) {
+        // Shards grip the feet and leave the face readable. A glint climbs one shard per frame.
+        cell('ice', z, f, () => {
+          const n = 4 + z * 2;
+          for (let i = 0; i < n; i++) {
+            const u = i / (n - 1) * 2 - 1, h = Math.round(bh * (0.22 + 0.16 * noise(i + z * 9) + 0.12 * Math.abs(u)));
+            shard(u * bw, 3 - Math.abs(u) * 3, h, 1.4 + z * 0.6, u * 4);
+            if (i % 4 === f) {
+              const x = Math.round(u * (bw + 2)), y = Math.round(3 - Math.abs(u) * 3 - h * 0.7);
+              dot('#ffffff', x - 2, y, 5); dot('#ffffff', x, y - 2, 1, 5);
+            }
+          }
+          for (let i = 0; i < 3 + z; i++) dot('#dcfbff', (noise(i + 31) * 2 - 1) * bw, -bh * (0.35 + 0.6 * noise(i + 57)) + f, 1, 1 + i % 2);
+        });
+        // Short arcs climb the sides of the body and jump to a new place every frame.
+        cell('zap', z, f, () => {
+          for (let i = 0; i < 2 + z; i++) {
+            const q = f * 7 + i * 3 + z * 41, s = (i + f) % 2 ? 1 : -1;
+            let x = s * bw * (0.8 + 0.4 * noise(q)), y = -bh * 0.55 * noise(q + 1);
+            for (let j = 0; j < 4 + z; j++) {
+              const u = x + (j % 2 ? s : -s) * (2 + noise(q + j + 5) * 3), v = y - 2 - noise(q + j + 11) * (2 + z);
+              line('#2b7be0', x, y + 1, u, v + 1); line('#8ff6ff', x, y, u, v); x = u; y = v;
+            }
+            dot('#ffffff', x - 1, y); dot('#ffffff', x, y - 1, 1, 3); dot('#ffffff', x + 1, y);
+          }
+          line('#47f7ff', -bw + f * 2, 2, -bw + 4 + f * 2, 3); line('#47f7ff', bw - f * 2, 2, bw - 4 - f * 2, 3);
+        });
+        // Separate licks at the feet, hip and shoulder, each on its own beat.
+        cell('burn', z, f, () => {
+          const n = 3 + z;
+          for (let i = 0; i < n; i++) {
+            const u = i / (n - 1) * 2 - 1, y0 = i % 2 ? -bh * 0.42 : 1, h = 6 + z * 3 + Math.round(4 * Math.abs(Math.sin(f * 0.785 + i * 1.9)));
+            for (let j = 0; j < h; j++) {
+              const k = 1 - j / h, r = Math.round((1.8 + z * 0.7) * Math.min(1, k * 1.5)), x = Math.round((i % 2 && n % 2 ? u * bw + bw * 0.55 : u * bw * 0.9) + Math.sin(j * 0.7 + f * 1.57 + i) * j / h * 3);
+              dot('#e32e14', x - r, y0 - j, 2 * r + 1);
+              if (r > 0 && k > 0.25) dot('#ff8a14', x - r + 1, y0 - j, 2 * r - 1);
+              if (k > 0.55) dot('#ffe546', x, y0 - j);
+            }
+          }
+        });
+      }
+    });
+    // Nova crystals: three heights, each with rise, hold, glint and break frames (24x24, foot at 12,21).
+    for (let z = 0; z < 3; z++) for (let f = 0; f < 4; f++) {
+      g.save(); g.translate((z * 4 + f) * 24 + 12, H * 3 + 21);
+      const h = [7, 11, 16][z];
+      if (f < 3) {
+        const k = f ? 1 : 0.55;
+        if (z) { shard(-3, 1, Math.round(h * 0.55 * k), 1.2, -2); shard(3, 1, Math.round(h * 0.45 * k), 1, 2); }
+        shard(0, 0, Math.round(h * k), 1.4 + z * 0.5, z === 1 ? 1 : 0);
+        if (f === 2) { dot('#ffffff', -2, -h + 3, 5); dot('#ffffff', 0, -h + 1, 1, 5); }
+      } else for (let i = 0; i < 4 + z * 2; i++) {
+        const x = (noise(i + z * 17) * 2 - 1) * (4 + z * 2), y = -noise(i + 71) * h;
+        dot(i % 2 ? '#a6ecff' : '#ffffff', x, y, 1 + i % 2, 1); dot('#3a8bd8', x, y + 1);
+      }
+      g.restore();
+    }
+    // Unit positions for three loose rings, sorted back to front once.
+    for (const [q, n, z] of [[0.38, 6, 0], [0.68, 9, 1], [0.97, 18, 2]]) for (let i = 0; i < n; i++) {
+      const a = (i + noise(i + n) * (z === 2 ? 0.3 : 0.6)) / n * Math.PI * 2, r = q + (noise(i * 3 + n) - 0.5) * (z === 2 ? 0.02 : 0.12);
+      this.crystals.push({ x: Math.cos(a) * r, y: Math.sin(a) * r * 0.62, r, z, i });
+    }
+    this.crystals.sort((a, b) => a.y - b.y);
+  },
+  // Which stun, if any, the body should show. A heavy already swinging still lands its slam, so never paint it as held.
+  held(e) {
+    if (!(e.stun > 0) || !e.stunFx || e.dead || (e.type === 'enforcer' && e.state !== 'walk')) return '';
+    return e.stunFx;
+  },
+  // Frozen bodies stop mid-step. Bosses shrug it off and keep moving.
+  pose(e, sprite) {
+    if (e.boss || this.held(e) !== 'ice') { e.iceSpr = null; return sprite; }
+    return (e.iceSpr ||= sprite);
+  },
+  tint(g, e, s, x, y) {
+    if (this.held(e) !== 'ice' || (!Visual.level && G.enemies.length >= 75)) return; // crowds on Low keep only the shards
+    g.globalAlpha = Math.min(0.5, e.stun * 2);
+    g.drawImage(e.flip ? s.xf : s.xc, Math.round(x) - (e.flip ? s.w - s.ox : s.ox), Math.round(y) - s.oy);
+    g.globalAlpha = 1;
+  },
+  draw(g, e, x, y, t) {
+    const fx = this.held(e);
+    if (fx) this.stamp(g, fx, e, x, y, t * (fx === 'ice' ? 6 : 16), Math.min(1, e.stun * 5));
+    if (e.burn > 0 && !e.dead) this.stamp(g, 'burn', e, x, y, t * 11, Math.min(0.9, e.burn * 4));
+  },
+  stamp(g, kind, e, x, y, f, alpha) {
+    const { W, H } = this, z = e.boss ? 2 : e.r > 9 ? 1 : 0;
+    // Offset by the entity's own clock so a crowd does not flicker in step.
+    const i = z * 4 + (Math.floor(f + e.x * 0.13) & 3);
+    g.globalAlpha = alpha;
+    g.drawImage(this.sheet, i * W, this.rows[kind] * H, W, H, Math.round(x) - W / 2, Math.round(y) + 8 - H, W, H);
+    g.globalAlpha = 1;
+  },
+  // The front reaches full radius in the first 0.3 s, as before. Crystals stand behind it, then break.
+  nova(g, r) {
+    const age = r.t, front = easeOut(Math.min(1, age / 0.3)), end = r.life;
+    if (age < 0.36) {
+      g.globalAlpha = Math.min(1, (0.36 - age) * 8);
+      g.fillStyle = '#81caff'; pxRing(g, r.x, r.y, r.max * front, 0.62);
+      g.fillStyle = '#ffffff'; pxRing(g, r.x, r.y, r.max * front * 0.96, 0.62, 3);
+    }
+    for (const c of this.crystals) {
+      if (c.r > front + 0.03 || (!Visual.level && c.i % 2)) continue;
+      const left = end - age - (c.i % 3) * 0.04;
+      if (left <= 0) continue;
+      const f = left < 0.12 ? 3 : front - c.r < 0.08 && age < 0.3 ? 0 : (Math.floor(age * 14) + c.i) % 5 === 0 ? 2 : 1;
+      g.globalAlpha = f === 3 ? left / 0.12 : 0.92;
+      g.drawImage(this.sheet, (c.z * 4 + f) * 24, this.H * 3, 24, 24, Math.round(r.x + c.x * r.max) - 12, Math.round(r.y + c.y * r.max) - 21, 24, 24);
+    }
+    g.globalAlpha = 1;
+  }
+};
+
 // ---- 50_game.js
 // ============================================================================
 // Game — state, waves, Bitcoin economy, halving, terminal UI, renderer, loop
@@ -10262,7 +10397,7 @@ function render(alpha) {
   }
   for (const e of G.enemies) {
     if (!inView(e.x, e.y, e.boss ? 104 : 64)) continue;
-    const s = enemySprite(e), z = e.type === 'wraith' ? 3 + Math.round(Math.sin(e.t * 4) * 1.5) : e.fly ? Math.round(e.z) : e.hz ? Math.round(e.hz) : 0;
+    const s = Afflict.pose(e, enemySprite(e)), z = e.type === 'wraith' ? 3 + Math.round(Math.sin(e.t * 4) * 1.5) : e.fly ? Math.round(e.z) : e.hz ? Math.round(e.hz) : 0;
     if (e.type === 'aidecoy') {
       shadows.push([e.x,e.y,12]);
       addDraw(e.y, () => {}, g => { Threat.decoy(g,e,s,z); if(e.web>0||e.exposed>0) CrewFX.status(g,e,t); }, false);
@@ -10272,6 +10407,7 @@ function render(alpha) {
     shadows.push([e.x, e.y, e.boss ? 24 : e.type === 'enforcer' ? 11 : e.type === 'scam' ? 4 + Math.floor(e.pump) * 2 : 6]);
     addDraw(e.fly ? e.y + z + 40 : e.y, g => {
       drawSpr(g, s, e.x + jx, e.y - z, e.flip);
+      Afflict.tint(g, e, s, e.x + jx, e.y - z);
       // Keep the original silhouette and attack pose readable through sustained fire.
       if (e.flash > 0 || e.state === 'rug') {
         g.globalAlpha = e.state === 'rug' ? 0.24 + Math.sin(t*15)*0.17 : e.burn > 0 ? 0.24 : e.flash === 1 ? 0.32 : 0.58;
@@ -10280,6 +10416,7 @@ function render(alpha) {
       }
     }, g => {
       drawSprE(g,s,e.x+jx,e.y-z,e.flip);
+      Afflict.draw(g, e, e.x, e.y - z, t);
       if(e.web>0||e.exposed>0) CrewFX.status(g,e,t);
     }, true);
   }
@@ -10369,7 +10506,8 @@ function render(alpha) {
   for (const r of G.rings) {
     if (r.style) {
       if (inView(r.x,r.y,r.max+24)) {
-        if (r.style === 'emp' || r.style === 'blast' || r.style === 'nova') Combat.ring(ctx, r);
+        if (r.style === 'nova') Afflict.nova(ctx, r);
+        else if (r.style === 'emp' || r.style === 'blast') Combat.ring(ctx, r);
         else Threat.burst(ctx,r);
       }
       continue;
@@ -10800,7 +10938,7 @@ function frame(now) {
 
 function boot() {
   DISP = document.getElementById('game'); DX = DISP.getContext('2d');
-  Outfit.init(); bakeAtlas(); bakeRadar(); Combat.bake(); Threat.bake(); CrewFX.bake(); World.build(); initRender();
+  Outfit.init(); bakeAtlas(); bakeRadar(); Combat.bake(); Afflict.bake(); Threat.bake(); CrewFX.bake(); World.build(); initRender();
   G.reset(); G.state = 'title';
   // title camera: drift around node
   G.cam.x = World.node.x - VW / 2; G.cam.y = World.node.y - VH / 2 - 30;

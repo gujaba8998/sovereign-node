@@ -158,7 +158,7 @@ function melee(p) {
     hits++;
     const nx = dx / (d || 1), ny = dy / (d || 1);
     hurtEnemy(e, 22 * p.dmgMult, nx, ny, 300, 'melee');
-    e.stun = Math.max(e.stun, e.boss ? 0.1 : 0.7);
+    stunEnemy(e, e.boss ? 0.1 : 0.7, 'zap');
     FX.sparks(e.x, e.y, 10, 8, [C.CY, C.CY2, C.WHITE], 110, Math.atan2(ny, nx), 0.7);
   }
   const ex = gx + Math.cos(p.aim) * 16, ey = gy + Math.sin(p.aim) * 16;
@@ -398,7 +398,7 @@ function chainArc(src, dmg, n, violet = false) {
     if (!best) break;
     FX.arc(cur.x, cur.y - 10 - (cur.z || 0), best.x, best.y - 10 - (best.z || 0), violet);
     hit.add(best); const dx = best.x - cur.x, dy = best.y - cur.y, d = Math.hypot(dx, dy) || 1;
-    hurtEnemy(best, dmg, dx / d, dy / d, 40, 'arc'); best.stun = Math.max(best.stun, 0.15);
+    hurtEnemy(best, dmg, dx / d, dy / d, 40, 'arc'); stunEnemy(best, 0.15, 'zap');
     FX.flash(best.x, best.y - 8, 26, violet ? 'vi' : 'cy', 0.06);
     cur = best;
   }

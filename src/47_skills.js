@@ -126,7 +126,7 @@ function updateSkills(dt) {
         const e = cand.splice((Math.random() * cand.length) | 0, 1)[0], ty = e.y - (e.z || 0) - 8;
         FX.arc(e.x + rnd(-10, 10), ty - 140, e.x, ty); FX.arc(e.x + rnd(-6, 6), ty - 140, e.x, ty);
         FX.flash(e.x, e.y, 50, 'cy', 0.12, 1.2); FX.sparks(e.x, e.y, 4, 8, [C.CY2, C.WHITE], 90);
-        hurtEnemy(e, (22 + 10 * S.bolt) * p.dmgMult, 0, 0, 40, 'bolt'); e.stun = Math.max(e.stun, e.boss ? 0.05 : 0.3); if (p.evo.bolt && !e.dead) chainArc(e, (14 + 6 * S.bolt) * p.dmgMult, 2);
+        hurtEnemy(e, (22 + 10 * S.bolt) * p.dmgMult, 0, 0, 40, 'bolt'); stunEnemy(e, e.boss ? 0.05 : 0.3, 'zap'); if (p.evo.bolt && !e.dead) chainArc(e, (14 + 6 * S.bolt) * p.dmgMult, 2);
       }
       Audio.zap(); Audio.osc('sawtooth', 1800, 100, 0.2, 0.06);
     }
@@ -136,10 +136,10 @@ function updateSkills(dt) {
     k.novaT -= dt;
     if (k.novaT <= 0) {
       k.novaT = p.evo.nova ? 2 : Math.max(2.2, 5.2 - S.nova * 0.5); const R2 = 46 + S.nova * 9 + (p.evo.nova ? 34 : 0);
-      FX.ring(p.x, p.y, R2, C.CY2, 0.35, 'nova'); FX.ring(p.x, p.y, R2 * 0.7, C.WHITE, 0.25); FX.flash(p.x, p.y, R2 * 1.6, 'cy', 0.2);
+      FX.ring(p.x, p.y, R2, C.CY2, 0.8, 'nova'); FX.flash(p.x, p.y, R2 * 1.6, 'cy', 0.2);
       FX.sparks(p.x, p.y, 4, 18, [C.CY, C.CY2, C.WHITE], 140);
       Audio.osc('triangle', 2400, 300, 0.3, 0.08); Audio.noise(0.3, 0.2, 'highpass', 4000, 1500);
-      for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - p.x, (e.y - p.y) / 0.62) < R2 + e.r) { const d = dist(p.x, p.y, e.x, e.y) || 1; hurtEnemy(e, (18 + 8 * S.nova) * p.dmgMult, (e.x - p.x) / d, (e.y - p.y) / d, 160, 'nova'); e.stun = Math.max(e.stun, e.boss ? 0.2 : p.evo.nova ? 2 : 0.7 + S.nova * 0.1); }
+      for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - p.x, (e.y - p.y) / 0.62) < R2 + e.r) { const d = dist(p.x, p.y, e.x, e.y) || 1; hurtEnemy(e, (18 + 8 * S.nova) * p.dmgMult, (e.x - p.x) / d, (e.y - p.y) / d, 160, 'nova'); stunEnemy(e, e.boss ? 0.2 : p.evo.nova ? 2 : 0.7 + S.nova * 0.1, 'ice'); }
     }
   }
 }

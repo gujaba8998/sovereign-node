@@ -211,7 +211,7 @@ function empBlast(x, y) {
   for (const e of G.enemies) {
     if (e.dead || Math.hypot(e.x - x, (e.y - y) / 0.62) > R + e.r) continue;
     const d = dist(x, y, e.x, e.y) || 1;
-    e.stun = Math.max(e.stun, e.boss ? 1.2 : 2.6);
+    stunEnemy(e, e.boss ? 1.2 : 2.6, 'zap');
     if (e.type === 'drone' && e.state === 'lock') e.state = 'move';
     FX.arc(x, y - 6, e.x, e.y - 10 - (e.z || 0));
     hurtEnemy(e, 30 * G.player.dmgMult, (e.x - x) / d, (e.y - y) / d, 160, 'emp');

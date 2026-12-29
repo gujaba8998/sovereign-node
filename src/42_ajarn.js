@@ -94,7 +94,7 @@ function tumArrive(c) {
   G.tum = { x: ax + 18, y: ay + 6, gate, state: 'help', t: 0, shotT: 0.3, flip: true, moving: false, gave: false, line: null, lineT: 0, rescue: c ? (nodeIn ? 'node' : 'player') : null };
   // arrival burst: stun and push back hostiles around the one in danger
   CrewFX.emit('tum',ax,ay-13,.82,1.36); FX.shake(0.4);
-  for (const e of G.enemies) { const d = dist(e.x, e.y, ax, ay); if (d < 90) { e.stun = Math.max(e.stun, e.boss ? 0.4 : 2); if (!e.boss && d > 1) { e.x += (e.x - ax) / d * 14; e.y += (e.y - ay) / d * 14; } } }
+  for (const e of G.enemies) { const d = dist(e.x, e.y, ax, ay); if (d < 90) { stunEnemy(e, e.boss ? 0.4 : 2, 'zap'); if (!e.boss && d > 1) { e.x += (e.x - ax) / d * 14; e.y += (e.y - ay) / d * 14; } } }
   G.toast(c ? 'AJARN TUM TO THE RESCUE!' : 'AJARN TUM HAS ARRIVED TO HELP!', C.OR3, 3);
   Audio.osc('triangle', 660, 990, 0.12, 0.08); Audio.osc('triangle', 990, 1320, 0.12, 0.08, Audio.sfx, 0.12);
   tumSay(c ? pick(['HOLD ON! I GOT YOU!', 'DONT PANIC SELL!', 'STAY CALM AND HODL!']) : pick(TUM_LINES));

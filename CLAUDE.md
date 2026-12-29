@@ -69,6 +69,7 @@ There is no bundler, no npm dependencies, no modules: every file shares one glob
 | `49m_crew_art.js`, `49n_crew_fx.js` | V28 baked support effects, cast poses, status art, dialogue and beacon cards |
 | `49o_hashwar.js` | V29 Hashwar mode: `HW` state, `HW_MAPS` (plates, rigs, farms and statue per country), wider map layouts, rigs, hash share, 51% attack, state farm, Bitcoin notes, minimap and rig art |
 | `49p_shrine.js` | Pixel redraw of the owner's own figurine. Keep it respectful: never damageable, never an enemy or a joke |
+| `49q_afflict.js` | V31.2 ice, shock and fire on hostiles, Cold Storage crystals. Stun a hostile with `stunEnemy(e, seconds, 'ice' or 'zap')`, not by writing `e.stun`, or the player sees nothing |
 | `50_game.js` | `G` game state machine, main loop, render passes, shop inventory, `setupAutotest()` |
 
 ## Adding a helper character (most common task)
@@ -102,6 +103,7 @@ NODE_PATH=$(npm root -g) node qa/crew.js              # six visitors, both FX ti
 NODE_PATH=$(npm root -g) CREW=jakk node qa/audio-bench.js # touch frame time with a visitor and emergency support
 NODE_PATH=$(npm root -g) node qa/terrain.js           # eight maps, collision, gate routes, outposts, boss arrivals
 NODE_PATH=$(npm root -g) node qa/hashwar.js           # mode switch, repair, link, capture, 51% attack, farm, statue, defeat rule
+NODE_PATH=$(npm root -g) node qa/afflict.js           # ice, shock and fire on hostiles, Cold Storage crystals, all tiers
 NODE_PATH=$(npm root -g) node qa/firstplay.js         # fullscreen on rotation, rotate screen, dialogue, shop guns, khlong contrast
 NODE_PATH=$(npm root -g) node qa/render-bench.js       # synthetic touch workload, median and p95 in ms
 ```
