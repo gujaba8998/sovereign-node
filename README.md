@@ -207,4 +207,5 @@ Classic uses 52×52 tiles and Hashwar uses 72×72. Each Hashwar map keeps its 10
 
 - **You can see who is stunned.** Cold Storage Nova freezes enemies in place with ice at their feet. EMP, Lightning Network and the baton leave arcs running over them. Fee Burner sets them visibly on fire.
 - **Cold Storage Nova** raises ice crystals across its whole area, which stand for a moment and then shatter.
+- **A solid stun stops an Enforcer's slam.** EMP, Cold Storage Nova, the baton and Ajarn Tum break the wind-up. Lightning jolts and the Fee Aura do not.
 - Damage, stun times and ranges are unchanged.

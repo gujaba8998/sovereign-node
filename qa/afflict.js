@@ -50,6 +50,15 @@ const fs = require('fs');
       foes = setup(); empBlast(G.player.x, G.player.y); step(1);
       check(foes.filter(e => Afflict.held(e) === 'zap').length >= 4, 'EMP not shown');
       const heavy = foes[0]; heavy.state = 'wind'; check(!Afflict.held(heavy), 'A live slam looks held'); heavy.state = 'walk';
+      // Every solid stun breaks a wind-up; short jolts and the aura tick do not.
+      for (const [name, dur, breaks] of [['emp',2.6,true],['nova',0.8,true],['baton',0.7,true],['bolt',0.3,false],['chain',0.15,false]]) {
+        heavy.state = 'wind'; heavy.st = 1; heavy.stun = 0; stunEnemy(heavy, dur, 'zap');
+        check((heavy.state === 'walk') === breaks, 'Stagger rule broken for '+name);
+      }
+      heavy.state = 'wind'; heavy.st = 0.1; heavy.stun = 0; let slammed = false;
+      stunEnemy(heavy, 2.6, 'zap'); for (let i=0;i<60;i++) { step(1); slammed ||= heavy.state === 'slam'; }
+      check(!slammed, 'Slam landed through an EMP'); check(tr('STAGGERED') !== 'STAGGERED' || LANG !== 'th', 'No Thai');
+      foes = setup(); empBlast(G.player.x, G.player.y); step(1);
       step(5); shot(1,0); step(18); shot(1,1); step(22); shot(1,2);
 
       foes = setup(); foes.forEach(e => { e.burn = 9; e.burnD = 0; });

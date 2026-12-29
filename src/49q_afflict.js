@@ -1,10 +1,16 @@
 'use strict';
 // V31.2 Visible afflictions: ice, shock and fire on hostiles, plus the Cold Storage crystals.
-// Rendering only. The one gameplay field, e.stun, keeps its old values; stunEnemy() just remembers the cause.
+// stunEnemy() keeps the old stun times, remembers the cause for drawing and lets a solid stun break a slam.
 // Everything is baked once into one CPU-backed sheet, so an affliction costs a single drawImage.
+const STAGGER = 0.5;
 function stunEnemy(e, dur, fx) {
   if (dur >= e.stun) e.stunFx = fx;
   e.stun = Math.max(e.stun, dur);
+  // EMP, nova, baton and Tum stop an enforcer's wind-up. Bolt and chain jolts do not, or it could never swing.
+  if (dur >= STAGGER && !e.dead && e.type === 'enforcer' && e.state === 'wind') {
+    e.state = 'walk'; e.st = dur + 0.6;
+    FX.pop(e.x, e.y - 44, 'STAGGERED', C.CY2);
+  }
 }
 const Afflict = {
   W: 80, H: 64, sheet: null,
@@ -96,7 +102,7 @@ const Afflict = {
     }
     this.crystals.sort((a, b) => a.y - b.y);
   },
-  // Which stun, if any, the body should show. A heavy already swinging still lands its slam, so never paint it as held.
+  // Which stun, if any, the body should show. A short jolt does not stop a heavy's swing, so never paint a live slam as held.
   held(e) {
     if (!(e.stun > 0) || !e.stunFx || e.dead || (e.type === 'enforcer' && e.state !== 'walk')) return '';
     return e.stunFx;
